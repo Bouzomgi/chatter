@@ -3,6 +3,11 @@ name: PR
 on:
   pull_request:
 
+# Least privilege by default: the jobs below only need to read the repo. The
+# staging job overrides this with the extra id-token permission OIDC needs.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
