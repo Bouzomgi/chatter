@@ -44,13 +44,12 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
 **Variables** (same page, Variables tab):
 - `AWS_REGION` — e.g. `us-east-1`. Must be `us-east-1` if you use a custom domain.
 - `DOMAIN_NAME` — optional, e.g. `chitchatter.link`. See "Custom domain" below.
-- `CLIENT_ORIGIN` — optional; leave unset unless you serve the client from an origin other than the stack's own (see step 4)
 
 ## 4. First deploy
 
 Push to `main` (or run the workflow manually). Nothing else is needed: without `DOMAIN_NAME` or `CLIENT_ORIGIN`, the stack points the API's CORS config at its own CloudFront domain, which CloudFormation resolves during the same deploy.
 
-`CLIENT_ORIGIN` is now only an optional override, for serving the client from an origin other than the stack's own (e.g. a `www` alias).
+The workflow doesn't set `CLIENT_ORIGIN`. It's still honored as an env var on a local `cdk deploy`, as an override for serving the client from an origin other than the stack's own (e.g. a `www` alias).
 
 ## Custom domain (optional)
 
