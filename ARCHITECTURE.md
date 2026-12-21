@@ -172,7 +172,7 @@ flowchart LR
 - **Order matters:** the client is built after the stack deploys because it bakes in the stack's own API URLs.
 - **Infra and client are decoupled:** CDK only provisions the bucket and distribution. The built client is synced by the workflow, not by CDK.
 - **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`).
-- **First-deploy bootstrap:** `CLIENT_ORIGIN` (for CORS) isn't known until CloudFront exists, so the first deploy uses a localhost default, then it's redeployed with the real domain. See `DEPLOY.md`.
+- **CORS origin:** the API allows the client's origin, which defaults to the stack's own CloudFront domain. It's a CloudFormation reference resolved in the same deploy, so a first deploy needs no bootstrap. `CLIENT_ORIGIN` / `DOMAIN_NAME` override it. See `DEPLOY.md`.
 
 ## Cost profile
 
