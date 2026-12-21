@@ -87,4 +87,4 @@ Use a different `JWT_SECRET` from prod, so a staging token is never valid in pro
 
 ## What the pipeline actually does
 
-See `.github/workflows/deploy.yml`: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client with that deploy's own API URLs baked in via `VITE_API_URL`/`VITE_WS_URL`, syncs the build to S3, and invalidates the CloudFront cache. Backend and frontend can't deploy in parallel here — the client build depends on knowing the backend's URLs first.
+See `.github/workflows/deploy.yml`: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client with that deploy's own API URLs baked in via `VITE_API_URL`/`VITE_WS_URL`, syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. The smoke tests are read-only, so they're safe on prod; a failure fails the run but can't roll the deploy back. Backend and frontend can't deploy in parallel here — the client build depends on knowing the backend's URLs first.
