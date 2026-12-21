@@ -12,7 +12,7 @@ Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', .
 |---|---|
 | A message persists and the recipient can read it | A starts a chat with B and sends a message. After B reloads, B finds it in the conversation. |
 | Messages in an existing conversation arrive live, both directions | After both reload, A's message shows up for B without a reload, and B's reply shows up for A. |
-| A brand-new conversation delivers replies live without a reload *(expected failure)* | Known bug: creating a conversation doesn't join the recipient's open socket to it, so they don't see it until a reload. Marked `test.fail`; remove that line when fixed. |
+| A brand-new conversation delivers replies live without a reload | Neither user reloads. A starts a conversation; B's list picks it up live (creating it joins both users' open sockets), B opens it, sees the first message, replies, and A receives the reply. |
 
 ## `auth.spec.ts`
 
