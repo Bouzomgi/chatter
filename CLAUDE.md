@@ -21,7 +21,7 @@ Each step below is one branch/PR, in order:
 3. ~~**WebSocket connect/disconnect**~~ — `$connect`/`$disconnect` Lambdas, `Connections` table. *(done)*
 4. ~~**Send message**~~ — `sendMessage` Lambda: write to `Messages`, fan out via `postToConnection`. *(done)*
 5. ~~**REST conversations/users routes**~~ — `getConversations`, `getMessages`, `createConversation`, `updateMe`, `markRead`. *(done)*
-6. ~~**Client rewiring**~~ — native `WebSocket` in place of `socket.io-client`; `api.ts`/raw `fetch` calls point at `VITE_API_URL`. *(done)*
+6. ~~**Client rewiring**~~ — native `WebSocket` in place of `socket.io-client`; `api.ts`/raw `fetch` calls go to `/api` on the client's own origin (CloudFront forwards to API Gateway). *(done)*
 7. **Deploy pipeline** — `cdk deploy` on merge to `main`; static client build to S3 + CloudFront. See `DEPLOY.md` for the one-time AWS/OIDC setup this needs before it can run.
 8. **Video chat signaling** *(stretch)* — `call:offer`/`call:answer`/`call:ice-candidate` WebSocket routes, same shape as `sendMessage`.
 

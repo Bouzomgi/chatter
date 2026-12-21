@@ -11,4 +11,3 @@ function required(name: string): string {
 export const API_URL = required('API_URL')
 export const WS_URL = required('WS_URL')
 export const CLIENT_URL = required('CLIENT_URL')
-export const CLIENT_ORIGIN = new URL(CLIENT_URL).origin

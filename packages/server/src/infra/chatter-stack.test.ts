@@ -5,7 +5,7 @@ import { ChatterStack } from '../../lib/chatter-stack.js'
 
 // Skip esbuild bundling of the Lambda handlers — these tests only care about
 // the hosting resources, and bundling every function makes them slow.
-function synth(props: { domainName?: string; zoneName?: string; stage?: string; clientOrigin?: string; region?: string }) {
+function synth(props: { domainName?: string; zoneName?: string; stage?: string; region?: string }) {
   const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } })
   const stack = new ChatterStack(app, 'TestStack', {
     jwtSecret: 'test-secret-do-not-use-in-real-life-0123456789',
@@ -23,18 +23,7 @@ describe('ChatterStack custom domain', () => {
     template.resourceCountIs('AWS::Route53::RecordSet', 0)
   })
 
-  it("defaults CORS to the stack's own CloudFront domain without a domain or origin", () => {
-    const template = synth({})
-
-    const [distributionId] = Object.keys(template.findResources('AWS::CloudFront::Distribution'))
-    template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
-      CorsConfiguration: Match.objectLike({
-        AllowOrigins: [{ 'Fn::Join': ['', ['https://', { 'Fn::GetAtt': [distributionId, 'DomainName'] }]] }],
-      }),
-    })
-  })
-
-  it('attaches a certificate, aliases, and a matching CORS origin when a domain is set', () => {
+  it('attaches a certificate and aliases when a domain is set', () => {
     const template = synth({ domainName: 'chitchatter.link' })
 
     template.hasResourceProperties('AWS::CertificateManager::Certificate', {
@@ -45,17 +34,6 @@ describe('ChatterStack custom domain', () => {
       DistributionConfig: Match.objectLike({ Aliases: ['chitchatter.link'] }),
     })
     template.resourceCountIs('AWS::Route53::RecordSet', 2)
-    template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
-      CorsConfiguration: Match.objectLike({ AllowOrigins: ['https://chitchatter.link'] }),
-    })
-  })
-
-  it('lets an explicit clientOrigin override the domain default', () => {
-    const template = synth({ domainName: 'chitchatter.link', clientOrigin: 'https://www.chitchatter.link' })
-
-    template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
-      CorsConfiguration: Match.objectLike({ AllowOrigins: ['https://www.chitchatter.link'] }),
-    })
   })
 
   it('refuses a custom domain outside us-east-1', () => {
@@ -92,12 +70,52 @@ describe('ChatterStack stages', () => {
     })
     template.hasResourceProperties('AWS::Route53::RecordSet', { Name: 'staging.chitchatter.link.', Type: 'A' })
     template.hasResourceProperties('AWS::Route53::RecordSet', { Name: 'staging.chitchatter.link.', Type: 'AAAA' })
-    template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
-      CorsConfiguration: Match.objectLike({ AllowOrigins: ['https://staging.chitchatter.link'] }),
-    })
   })
 
   it('rejects a domain outside the given hosted zone', () => {
     expect(() => synth({ domainName: 'staging.example.com', zoneName: 'chitchatter.link' })).toThrow(/not inside the hosted zone/)
+  })
+})
+
+describe('ChatterStack same-origin API routing', () => {
+  const distributionConfig = (template: Template) =>
+    Object.values(template.findResources('AWS::CloudFront::Distribution'))[0].Properties.DistributionConfig
+
+  it('routes /api/* and /ws through the distribution to the two APIs, uncached, over HTTPS', () => {
+    const config = distributionConfig(synth({}))
+    const byPattern = Object.fromEntries(config.CacheBehaviors.map((b: { PathPattern: string }) => [b.PathPattern, b]))
+
+    expect(Object.keys(byPattern).sort()).toEqual(['/api/*', '/ws'])
+    for (const behavior of Object.values(byPattern) as Array<Record<string, unknown>>) {
+      expect(behavior.ViewerProtocolPolicy).toBe('https-only')
+      expect(behavior.AllowedMethods).toEqual(['GET', 'HEAD', 'OPTIONS', 'PUT', 'PATCH', 'POST', 'DELETE'])
+      // Managed CachingDisabled and AllViewerExceptHostHeader policies.
+      expect(behavior.CachePolicyId).toBe('4135ea2d-6df8-44a3-9df3-4b5a84be39ad')
+      expect(behavior.OriginRequestPolicyId).toBe('b689b0a8-53d0-40ab-baf2-68738e2966ac')
+      expect(behavior.FunctionAssociations).toHaveLength(1)
+    }
+  })
+
+  it("points the WebSocket origin at the API's stage", () => {
+    const template = synth({ stage: 'staging' })
+    const origins = distributionConfig(template).Origins as Array<{ OriginPath?: string }>
+
+    expect(origins.map((o) => o.OriginPath).filter(Boolean)).toEqual(['/staging'])
+  })
+
+  it('serves client-side routes via a function on the client behavior, not distribution-wide error pages', () => {
+    const config = distributionConfig(synth({}))
+
+    // A distribution-level 403/404 -> index.html rewrite would also turn the
+    // API's own 403/404 responses into HTML.
+    expect(config.CustomErrorResponses).toBeUndefined()
+    expect(config.DefaultCacheBehavior.FunctionAssociations).toHaveLength(1)
+  })
+
+  it('has no CORS configuration (everything is same-origin)', () => {
+    const template = synth({})
+
+    template.hasResourceProperties('AWS::ApiGatewayV2::Api', { Name: 'HttpApi' })
+    expect(JSON.stringify(template.toJSON())).not.toContain('CorsConfiguration')
   })
 })

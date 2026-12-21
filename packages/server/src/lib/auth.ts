@@ -13,13 +13,22 @@ export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] =
 
 // Mirrors the original project's COOKIE_OPTS, expressed as a Set-Cookie
 // string — HTTP API's `cookies` response field takes one string per cookie.
+//
+// Always Secure: this only ever runs behind HTTPS (CloudFront redirects HTTP,
+// API Gateway serves HTTPS only), and the browser must never send the session
+// over plain HTTP. (The original Express project made this conditional on
+// NODE_ENV to allow http://localhost; Lambda doesn't set NODE_ENV, so that
+// condition was always false in every deployed environment.)
+//
+// SameSite=Strict works because the API is served from the client's own
+// origin (CloudFront routes /api/* and /ws to API Gateway) — it would be
+// rejected on a cross-site response.
 export function tokenCookie(token: string): string {
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : ''
-  return `token=${token}; HttpOnly; SameSite=Strict; Max-Age=${SEVEN_DAYS_SECONDS}; Path=/${secure}`
+  return `token=${token}; HttpOnly; Secure; SameSite=Strict; Max-Age=${SEVEN_DAYS_SECONDS}; Path=/`
 }
 
 export function clearTokenCookie(): string {
-  return 'token=; HttpOnly; SameSite=Strict; Max-Age=0; Path=/'
+  return 'token=; HttpOnly; Secure; SameSite=Strict; Max-Age=0; Path=/'
 }
 
 function extractToken(cookies: string[] | undefined): string | null {

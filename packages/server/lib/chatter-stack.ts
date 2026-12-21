@@ -1,6 +1,6 @@
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { CfnOutput, Stack, StackProps, RemovalPolicy, Duration, Tags } from 'aws-cdk-lib'
+import { CfnOutput, Fn, Stack, StackProps, RemovalPolicy, Duration, Tags } from 'aws-cdk-lib'
 import { Construct } from 'constructs'
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb'
 import * as s3 from 'aws-cdk-lib/aws-s3'
@@ -11,7 +11,7 @@ import * as route53 from 'aws-cdk-lib/aws-route53'
 import * as targets from 'aws-cdk-lib/aws-route53-targets'
 import { Runtime } from 'aws-cdk-lib/aws-lambda'
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs'
-import { HttpApi, HttpMethod, CorsHttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
+import { HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import {
   HttpLambdaIntegration,
   WebSocketLambdaIntegration,
@@ -27,20 +27,11 @@ export interface ChatterStackProps extends StackProps {
    */
   jwtSecret: string
   /**
-   * The deployed client's origin, for credentialed CORS (which the spec
-   * forbids combining with a wildcard). Optional override: when unset, it
-   * defaults to `https://<domainName>` if a custom domain is set, else this
-   * stack's own CloudFront domain (resolved by CloudFormation at deploy
-   * time, so no second deploy is needed).
-   */
-  clientOrigin?: string
-  /**
    * Custom domain (e.g. `chitchatter.link` or `staging.chitchatter.link`) to
    * serve the client from. Must be the apex of a Route 53 hosted zone in this
    * account, or a name inside the zone given by `zoneName`. When set, the
    * stack issues a DNS-validated certificate, attaches it to the
-   * distribution, and adds alias records — and `clientOrigin` defaults to
-   * `https://<domainName>`, so no two-step bootstrap is needed. Requires the
+   * distribution, and adds alias records. Requires the
    * stack to be deployed to us-east-1 (CloudFront only accepts certs there)
    * with a concrete `env`, since the zone is looked up at synth time.
    */
@@ -147,75 +138,11 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
     })
 
-    // --- Static client hosting ---
-    // CDK only provisions the bucket and distribution — the actual build
-    // artifacts are synced in by the deploy workflow (aws s3 sync + a
-    // CloudFront invalidation), not by CDK itself. That decouples "infra
-    // changed" deploys from "client code changed" deploys, and avoids the
-    // ordering problem of needing the client already built (with this
-    // stack's own API URLs baked in) before this stack finishes deploying.
-    const clientBucket = new s3.Bucket(this, 'ClientBucket', {
-      removalPolicy: RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
-      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
-    })
-
-    let zone: route53.IHostedZone | undefined
-    let certificate: acm.ICertificate | undefined
-    if (props.domainName) {
-      if (this.region !== 'us-east-1') {
-        throw new Error('A custom domain requires deploying to us-east-1 (CloudFront certificates must live there)')
-      }
-      const zoneName = props.zoneName ?? props.domainName
-      if (props.domainName !== zoneName && !props.domainName.endsWith(`.${zoneName}`)) {
-        throw new Error(`domainName "${props.domainName}" is not inside the hosted zone "${zoneName}"`)
-      }
-      zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: zoneName })
-      certificate = new acm.Certificate(this, 'ClientCertificate', {
-        domainName: props.domainName,
-        validation: acm.CertificateValidation.fromDns(zone),
-      })
-    }
-
-    const distribution = new cloudfront.Distribution(this, 'ClientDistribution', {
-      domainNames: props.domainName ? [props.domainName] : undefined,
-      certificate,
-      defaultRootObject: 'index.html',
-      defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(clientBucket),
-        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-      },
-      // React Router does client-side routing — any path CloudFront can't
-      // find in the bucket (e.g. /settings on a hard refresh) should still
-      // serve index.html and let the client router take over.
-      errorResponses: [
-        { httpStatus: 403, responseHttpStatus: 200, responsePagePath: '/index.html' },
-        { httpStatus: 404, responseHttpStatus: 200, responsePagePath: '/index.html' },
-      ],
-    })
-
-    // With no explicit origin and no custom domain, point CORS at this
-    // stack's own CloudFront domain. It's a CloudFormation reference, not a
-    // string — resolved at deploy time, after the distribution is created —
-    // so a from-scratch deploy gets the right origin in one pass. (The
-    // distribution doesn't depend on the API, so there's no cycle.)
-    const clientOrigin =
-      props.clientOrigin ??
-      (props.domainName ? `https://${props.domainName}` : `https://${distribution.distributionDomainName}`)
-
     // --- API layer ---
-    const httpApi = new HttpApi(this, 'HttpApi', {
-      corsPreflight: {
-        allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT, CorsHttpMethod.PATCH],
-        allowHeaders: ['content-type'],
-        // Cookie auth requires credentialed CORS, which the spec forbids
-        // combining with a wildcard origin — so this has to be a real origin
-        // even before there's a real deployment. Swap in the CloudFront
-        // domain once the client is deployed (roadmap step 7).
-        allowCredentials: true,
-        allowOrigins: [clientOrigin],
-      },
-    })
+    // No CORS config: the browser reaches this API through the client's own
+    // origin (CloudFront /api/* -> here), so requests are same-origin. See the
+    // distribution below.
+    const httpApi = new HttpApi(this, 'HttpApi')
 
     const healthFn = new NodejsFunction(this, 'HealthFn', {
       entry: path.join(__dirname, '../src/http/health.ts'),
@@ -413,6 +340,102 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
     })
 
+    // --- Static client hosting ---
+    // CDK only provisions the bucket and distribution — the actual build
+    // artifacts are synced in by the deploy workflow (aws s3 sync + a
+    // CloudFront invalidation), not by CDK itself. That decouples "infra
+    // changed" deploys from "client code changed" deploys, and avoids the
+    // ordering problem of needing the client already built (with this
+    // stack's own API URLs baked in) before this stack finishes deploying.
+    const clientBucket = new s3.Bucket(this, 'ClientBucket', {
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+    })
+
+    let zone: route53.IHostedZone | undefined
+    let certificate: acm.ICertificate | undefined
+    if (props.domainName) {
+      if (this.region !== 'us-east-1') {
+        throw new Error('A custom domain requires deploying to us-east-1 (CloudFront certificates must live there)')
+      }
+      const zoneName = props.zoneName ?? props.domainName
+      if (props.domainName !== zoneName && !props.domainName.endsWith(`.${zoneName}`)) {
+        throw new Error(`domainName "${props.domainName}" is not inside the hosted zone "${zoneName}"`)
+      }
+      zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: zoneName })
+      certificate = new acm.Certificate(this, 'ClientCertificate', {
+        domainName: props.domainName,
+        validation: acm.CertificateValidation.fromDns(zone),
+      })
+    }
+
+    // The browser only ever talks to this distribution. Besides serving the
+    // client from S3, it forwards /api/* to the HTTP API and /ws to the
+    // WebSocket API, which makes the whole app same-origin: the httpOnly
+    // SameSite=Strict session cookie is first-party (a cookie set by a
+    // different site's API, like *.execute-api.amazonaws.com, is rejected by
+    // browsers), and CORS isn't needed at all.
+    const apiOrigin = new origins.HttpOrigin(Fn.select(2, Fn.split('/', httpApi.apiEndpoint)), {
+      protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+    })
+    // webSocketStage.url is wss://<host>/<stage>; the stage is the origin path
+    // because the WebSocket API only answers under it.
+    const wsOrigin = new origins.HttpOrigin(Fn.select(2, Fn.split('/', webSocketStage.url)), {
+      protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+      originPath: `/${webSocketStage.stageName}`,
+    })
+
+    // The APIs' routes have no prefix (/auth/login, not /api/auth/login), so
+    // the prefix CloudFront routed on is stripped before forwarding.
+    const stripPrefixFn = new cloudfront.Function(this, 'StripApiPrefixFn', {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
+  var request = event.request;
+  request.uri = request.uri.replace(/^\\/(api|ws)(?=\\/|$)/, '') || '/';
+  return request;
+}`),
+    })
+
+    // React Router does client-side routing, so a path with no file in the
+    // bucket (e.g. /settings on a hard refresh) must serve index.html. This
+    // is done on the client behavior only: a distribution-level error
+    // response would also rewrite the API's own 403/404 responses into HTML.
+    const spaRewriteFn = new cloudfront.Function(this, 'SpaRewriteFn', {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
+  var request = event.request;
+  if (request.uri.indexOf('.') === -1) request.uri = '/index.html';
+  return request;
+}`),
+    })
+
+    // Uncached, everything forwarded (cookies, query string, headers — except
+    // Host, which must be the origin's own for API Gateway to route it).
+    const apiBehavior = (origin: origins.HttpOrigin): cloudfront.BehaviorOptions => ({
+      origin,
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+      cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+      originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+      functionAssociations: [{ function: stripPrefixFn, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
+    })
+
+    const distribution = new cloudfront.Distribution(this, 'ClientDistribution', {
+      domainNames: props.domainName ? [props.domainName] : undefined,
+      certificate,
+      defaultRootObject: 'index.html',
+      defaultBehavior: {
+        origin: origins.S3BucketOrigin.withOriginAccessControl(clientBucket),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        functionAssociations: [{ function: spaRewriteFn, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
+      },
+      additionalBehaviors: {
+        '/api/*': apiBehavior(apiOrigin),
+        '/ws': apiBehavior(wsOrigin),
+      },
+    })
+
     if (zone && props.domainName) {
       const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(distribution))
       new route53.ARecord(this, 'ClientAliasA', { zone, recordName: props.domainName, target })
@@ -427,6 +450,7 @@ export class ChatterStack extends Stack {
     new CfnOutput(this, 'ClientBucketName', { value: clientBucket.bucketName })
     new CfnOutput(this, 'ClientDistributionId', { value: distribution.distributionId })
     new CfnOutput(this, 'ClientDistributionDomain', { value: distribution.distributionDomainName })
+    new CfnOutput(this, 'ApiUrl', { value: `https://${props.domainName ?? distribution.distributionDomainName}/api` })
     new CfnOutput(this, 'ClientUrl', { value: `https://${props.domainName ?? distribution.distributionDomainName}` })
   }
 }
