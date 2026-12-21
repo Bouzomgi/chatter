@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb'
 import { BatchGetCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb'
@@ -45,7 +45,7 @@ describe('createConversation handler', () => {
       .on(BatchGetCommand)
       .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
     ddbMock.on(TransactWriteCommand).resolves({})
-    ddbMock.on(QueryCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Items: [] })
+    ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
 
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
@@ -65,7 +65,7 @@ describe('createConversation handler', () => {
     ddbMock.on(TransactWriteCommand).resolves({})
     ddbMock.on(PutCommand).resolves({})
     // user-1 (the caller) has one socket open, user-2 has two (two tabs).
-    ddbMock.on(QueryCommand, { TableName: 'ConnectionUsersTableTest' }).callsFake((input) => ({
+    ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).callsFake((input) => ({
       Items:
         input.ExpressionAttributeValues[':userId'] === 'user-1'
           ? [{ connectionId: 'conn-a' }]
@@ -90,8 +90,30 @@ describe('createConversation handler', () => {
         { conversationId: id, connectionId: 'conn-b2' },
       ]),
     )
-    // It looked up the sockets through the by-user index.
-    expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toMatchObject({ IndexName: 'ByUserIndex' })
+    // It looked the sockets up by user.
+    expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toMatchObject({ TableName: 'UserConnectionsTableTest' })
+  })
+
+  it('still succeeds when joining the open sockets fails', async () => {
+    ddbMock
+      .on(BatchGetCommand)
+      .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+    ddbMock.on(TransactWriteCommand).resolves({})
+    // e.g. the lookup table is unreachable: the conversation exists already,
+    // so this must not become a 500 for a request that did its job.
+    ddbMock.on(QueryCommand).rejects(new Error('dynamodb unavailable'))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const result = await handler(
+      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 201 })
+    expect(JSON.parse((result as { body: string }).body).participants).toHaveLength(1)
+    expect(logged).toHaveBeenCalled()
+    logged.mockRestore()
   })
 
   it('does not touch sockets when the conversation already existed', async () => {

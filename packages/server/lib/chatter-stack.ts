@@ -140,11 +140,13 @@ export class ChatterStack extends Stack {
 
     // The reverse lookup: "which sockets does this user have open." Creating a
     // conversation uses it to join the participants' already-open sockets to
-    // the new conversation (see joinUsersConnectionsToConversation).
-    connectionUsersTable.addGlobalSecondaryIndex({
-      indexName: 'ByUserIndex',
+    // the new conversation (see joinUsersConnectionsToConversation). A table,
+    // not a GSI on the one above: a new GSI can't be queried while it
+    // backfills, which fails requests right after a deploy.
+    const userConnectionsTable = new dynamodb.Table(this, 'UserConnectionsTable', {
+      ...tableDefaults,
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
-      projectionType: dynamodb.ProjectionType.KEYS_ONLY,
+      sortKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
     })
 
     // --- API layer ---
@@ -235,6 +237,7 @@ export class ChatterStack extends Stack {
       MESSAGES_TABLE: messagesTable.tableName,
       CONNECTIONS_TABLE: connectionsTable.tableName,
       CONNECTION_USERS_TABLE: connectionUsersTable.tableName,
+      USER_CONNECTIONS_TABLE: userConnectionsTable.tableName,
     }
 
     const wsFn = (name: string, entry: string) =>
@@ -251,16 +254,19 @@ export class ChatterStack extends Stack {
     participantsTable.grantReadData(onConnectFn)
     connectionsTable.grantWriteData(onConnectFn)
     connectionUsersTable.grantWriteData(onConnectFn)
+    userConnectionsTable.grantWriteData(onConnectFn)
 
     participantsTable.grantReadData(onDisconnectFn)
     connectionsTable.grantWriteData(onDisconnectFn)
     connectionUsersTable.grantReadWriteData(onDisconnectFn)
+    userConnectionsTable.grantWriteData(onDisconnectFn)
 
     const sendMessageFn = wsFn('SendMessageFn', '../src/ws/sendMessage.ts')
     participantsTable.grantReadWriteData(sendMessageFn) // read to check membership, write for markUnreadForOthers
     messagesTable.grantWriteData(sendMessageFn)
     connectionsTable.grantReadWriteData(sendMessageFn) // read to fan out, write to drop stale connections
     connectionUsersTable.grantReadWriteData(sendMessageFn) // read to identify the sender, write to drop stale ones
+    userConnectionsTable.grantWriteData(sendMessageFn) // drop stale ones
 
     const webSocketApi = new WebSocketApi(this, 'WebSocketApi', {
       connectRouteOptions: { integration: new WebSocketLambdaIntegration('OnConnectIntegration', onConnectFn) },
@@ -320,8 +326,8 @@ export class ChatterStack extends Stack {
     conversationsByKeyTable.grantReadWriteData(createConversationFn)
     // Joins the participants' open sockets to a new conversation.
     createConversationFn.addEnvironment('CONNECTIONS_TABLE', connectionsTable.tableName)
-    createConversationFn.addEnvironment('CONNECTION_USERS_TABLE', connectionUsersTable.tableName)
-    connectionUsersTable.grantReadData(createConversationFn)
+    createConversationFn.addEnvironment('USER_CONNECTIONS_TABLE', userConnectionsTable.tableName)
+    userConnectionsTable.grantReadData(createConversationFn)
     connectionsTable.grantWriteData(createConversationFn)
 
     usersTable.grantReadData(getConversationsFn)

@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
-import { PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
+import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
 import { ddb } from './dynamo.js'
-import { getConnectionIdsForUser, joinUsersConnectionsToConversation } from './connections.js'
+import {
+  forgetConnectionUser,
+  getConnectionIdsForUser,
+  joinUsersConnectionsToConversation,
+  rememberConnectionUser,
+} from './connections.js'
 
 const ddbMock = mockClient(ddb)
 
@@ -11,16 +16,17 @@ beforeEach(() => {
 })
 
 describe('getConnectionIdsForUser', () => {
-  it("lists a user's open sockets through the by-user index", async () => {
+  it("lists a user's open sockets from the user-connections table", async () => {
     ddbMock.on(QueryCommand).resolves({ Items: [{ connectionId: 'c1' }, { connectionId: 'c2' }] })
 
     expect(await getConnectionIdsForUser('user-1')).toEqual(['c1', 'c2'])
 
     expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toMatchObject({
-      TableName: 'ConnectionUsersTableTest',
-      IndexName: 'ByUserIndex',
+      TableName: 'UserConnectionsTableTest',
       ExpressionAttributeValues: { ':userId': 'user-1' },
     })
+    // A table of its own, not an index (a new index can't be read while it backfills).
+    expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input.IndexName).toBeUndefined()
   })
 
   it('returns an empty list for a user with no open sockets', async () => {
@@ -60,3 +66,59 @@ describe('joinUsersConnectionsToConversation', () => {
     expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0)
   })
 })
+
+describe('remembering and forgetting a connection', () => {
+  it("records the owner in both directions", async () => {
+    ddbMock.on(PutCommand).resolves({})
+
+    await rememberConnectionUser('conn-1', 'user-1')
+
+    const puts = ddbMock.commandCalls(PutCommand).map((c) => c.args[0].input)
+    expect(puts).toHaveLength(2)
+    expect(puts.find((p) => p.TableName === 'ConnectionUsersTableTest')?.Item).toMatchObject({
+      connectionId: 'conn-1',
+      userId: 'user-1',
+    })
+    expect(puts.find((p) => p.TableName === 'UserConnectionsTableTest')?.Item).toEqual({
+      userId: 'user-1',
+      connectionId: 'conn-1',
+    })
+  })
+
+  it('forgets both directions, using the owner it was given', async () => {
+    ddbMock.on(DeleteCommand).resolves({})
+
+    await forgetConnectionUser('conn-1', 'user-1')
+
+    expect(ddbMock.commandCalls(GetCommand)).toHaveLength(0)
+    const deletes = ddbMock.commandCalls(DeleteCommand).map((c) => c.args[0].input)
+    expect(deletes).toHaveLength(2)
+    expect(deletes.find((d) => d.TableName === 'UserConnectionsTableTest')?.Key).toEqual({
+      userId: 'user-1',
+      connectionId: 'conn-1',
+    })
+  })
+
+  it('looks the owner up when it was not given one', async () => {
+    ddbMock.on(GetCommand).resolves({ Item: { connectionId: 'conn-1', userId: 'user-9' } })
+    ddbMock.on(DeleteCommand).resolves({})
+
+    await forgetConnectionUser('conn-1')
+
+    expect(
+      ddbMock.commandCalls(DeleteCommand).find((c) => c.args[0].input.TableName === 'UserConnectionsTableTest')?.args[0]
+        .input.Key,
+    ).toEqual({ userId: 'user-9', connectionId: 'conn-1' })
+  })
+
+  it('still clears the connection when its owner is unknown', async () => {
+    ddbMock.on(GetCommand).resolves({})
+    ddbMock.on(DeleteCommand).resolves({})
+
+    await forgetConnectionUser('conn-1')
+
+    const deletes = ddbMock.commandCalls(DeleteCommand).map((c) => c.args[0].input.TableName)
+    expect(deletes).toEqual(['ConnectionUsersTableTest'])
+  })
+})
+

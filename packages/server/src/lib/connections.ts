@@ -1,5 +1,5 @@
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
-import { ddb, IndexNames, TableNames } from './dynamo.js'
+import { ddb, TableNames } from './dynamo.js'
 
 // ConnectionsTable (conversationId, connectionId) is Socket.io's room
 // membership made durable — "who's currently listening to this
@@ -40,13 +40,23 @@ export async function getConnectionIdsForConversation(conversationId: string): P
 // ConnectionUsersTable (connectionId -> userId) has no Socket.io equivalent —
 // it exists because $disconnect only gets a connectionId, and there's
 // nothing else that maps a bare connectionId back to the user it belongs to.
+//
+// UserConnectionsTable (userId, connectionId) is its mirror image: "which
+// sockets does this user have open right now." Creating a conversation needs
+// it to join the participants' already-open sockets. It's a table of its own
+// rather than a GSI on ConnectionUsersTable because a new index can't be
+// queried while it backfills (minutes, right after a deploy), whereas a new
+// table is usable the moment it exists.
 export async function rememberConnectionUser(connectionId: string, userId: string): Promise<void> {
-  await ddb.send(
-    new PutCommand({
-      TableName: TableNames.connectionUsers,
-      Item: { connectionId, userId, connectedAt: new Date().toISOString() },
-    }),
-  )
+  await Promise.all([
+    ddb.send(
+      new PutCommand({
+        TableName: TableNames.connectionUsers,
+        Item: { connectionId, userId, connectedAt: new Date().toISOString() },
+      }),
+    ),
+    ddb.send(new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId } })),
+  ])
 }
 
 export async function getConnectionUser(connectionId: string): Promise<string | null> {
@@ -56,17 +66,22 @@ export async function getConnectionUser(connectionId: string): Promise<string | 
   return (result.Item?.userId as string | undefined) ?? null
 }
 
-export async function forgetConnectionUser(connectionId: string): Promise<void> {
-  await ddb.send(new DeleteCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } }))
+// Pass `userId` when the caller already looked it up, to skip a read.
+export async function forgetConnectionUser(connectionId: string, userId?: string | null): Promise<void> {
+  const owner = userId ?? (await getConnectionUser(connectionId))
+  await Promise.all([
+    ddb.send(new DeleteCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } })),
+    owner
+      ? ddb.send(new DeleteCommand({ TableName: TableNames.userConnections, Key: { userId: owner, connectionId } }))
+      : undefined,
+  ])
 }
 
-// Which sockets this user has open right now: the reverse of
-// getConnectionUser, answered by the ByUserIndex GSI.
+// Which sockets this user has open right now.
 export async function getConnectionIdsForUser(userId: string): Promise<string[]> {
   const result = await ddb.send(
     new QueryCommand({
-      TableName: TableNames.connectionUsers,
-      IndexName: IndexNames.connectionUsersByUser,
+      TableName: TableNames.userConnections,
       KeyConditionExpression: 'userId = :userId',
       ExpressionAttributeValues: { ':userId': userId },
       ProjectionExpression: 'connectionId',

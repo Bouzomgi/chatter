@@ -17,6 +17,7 @@ export const TableNames = {
   messages: process.env.MESSAGES_TABLE!,
   connections: process.env.CONNECTIONS_TABLE!,
   connectionUsers: process.env.CONNECTION_USERS_TABLE!,
+  userConnections: process.env.USER_CONNECTIONS_TABLE!,
   conversations: process.env.CONVERSATIONS_TABLE!,
   conversationsByKey: process.env.CONVERSATIONS_BY_KEY_TABLE!,
 }
@@ -27,10 +28,4 @@ export const IndexNames = {
   // conversation"; this index answers the reverse — "what conversations is
   // this user in" — which is what $connect needs to rejoin rooms.
   participantsByUser: 'ByUserIndex',
-
-  // GSI on ConnectionUsersTable: partitionKey userId. The table's own key
-  // (connectionId) answers "whose connection is this"; this index answers the
-  // reverse: "which sockets does this user have open right now". A new
-  // conversation needs it to join the participants' already-open sockets.
-  connectionUsersByUser: 'ByUserIndex',
 }

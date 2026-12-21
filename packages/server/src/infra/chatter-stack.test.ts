@@ -160,23 +160,25 @@ describe('ChatterStack password hashing', () => {
 })
 
 describe('ChatterStack live conversations', () => {
-  it('indexes open sockets by user, so a new conversation can join them', () => {
-    const template = synth({})
+  const tablesNamed = (template: Template, name: string) =>
+    Object.entries(template.findResources('AWS::DynamoDB::Table')).filter(([id]) => id.startsWith(name))
 
-    const tables = Object.values(template.findResources('AWS::DynamoDB::Table'))
-    const withIndex = tables.filter((t) =>
-      (t.Properties.GlobalSecondaryIndexes ?? []).some(
-        (g: { IndexName: string; KeySchema: Array<{ AttributeName: string; KeyType: string }> }) =>
-          g.IndexName === 'ByUserIndex' && g.KeySchema.length === 1 && g.KeySchema[0].AttributeName === 'userId',
-      ),
-    )
-    // ParticipantsTable has a ByUserIndex too (userId + conversationId); the
-    // sockets table's index is the single-key one.
-    const socketsIndex = withIndex.filter((t) =>
-      t.Properties.KeySchema.some((k: { AttributeName: string }) => k.AttributeName === 'connectionId') &&
-      t.Properties.KeySchema.length === 1,
-    )
-    expect(socketsIndex).toHaveLength(1)
+  it('keeps a table of open sockets by user, so a new conversation can join them', () => {
+    const [[, table]] = tablesNamed(synth({}), 'UserConnectionsTable')
+
+    expect(table.Properties.KeySchema).toEqual([
+      { AttributeName: 'userId', KeyType: 'HASH' },
+      { AttributeName: 'connectionId', KeyType: 'RANGE' },
+    ])
+  })
+
+  it('does not add an index to the sockets table', () => {
+    // A new global secondary index can't be queried while it backfills, which
+    // failed requests right after a deploy. The lookup table has no such
+    // window, so the sockets table must stay index-free.
+    const [[, sockets]] = tablesNamed(synth({}), 'ConnectionUsersTable')
+
+    expect(sockets.Properties.GlobalSecondaryIndexes).toBeUndefined()
   })
 
   it('gives only the create-conversation function the socket tables among the REST functions', () => {
@@ -188,11 +190,10 @@ describe('ChatterStack live conversations', () => {
       return vars.CONVERSATIONS_TABLE !== undefined && vars.CONNECTIONS_TABLE !== undefined
     })
     expect(restWithSockets).toHaveLength(1)
-    const vars = restWithSockets[0].Properties.Environment.Variables
-    expect(vars.CONNECTION_USERS_TABLE).toBeDefined()
+    expect(restWithSockets[0].Properties.Environment.Variables.USER_CONNECTIONS_TABLE).toBeDefined()
   })
 
-  it('lets that function query the by-user index and write connection rows', () => {
+  it('lets that function read the by-user table and write connection rows, no more', () => {
     const template = synth({})
 
     const policies = template.findResources('AWS::IAM::Policy')
@@ -200,18 +201,35 @@ describe('ChatterStack live conversations', () => {
       .filter(([logicalId]) => logicalId.startsWith('CreateConversationFn'))
       .map(([, p]) => p)
     const statements = policy.Properties.PolicyDocument.Statement as Array<{ Action: string | string[]; Resource: unknown }>
+    // Match the quoted logical id so 'ConnectionsTable' doesn't also match
+    // inside 'UserConnectionsTable'.
     const actionsFor = (table: string) =>
       statements
-        .filter((st) => JSON.stringify(st.Resource).includes(table))
+        .filter((st) => JSON.stringify(st.Resource).includes(`"${table}`))
         .flatMap((st) => (Array.isArray(st.Action) ? st.Action : [st.Action]))
 
-    // Reads the sockets table, including its index (Query on .../index/*)...
-    const socketTable = actionsFor('ConnectionUsersTable')
-    expect(socketTable).toContain('dynamodb:Query')
-    expect(JSON.stringify(statements.filter((st) => JSON.stringify(st.Resource).includes('ConnectionUsersTable')))).toContain('/index/*')
-    // ...and can write, but not read, the conversation-membership table.
+    const byUser = actionsFor('UserConnectionsTable')
+    expect(byUser).toContain('dynamodb:Query')
+    expect(byUser).not.toContain('dynamodb:PutItem')
+    // Writes, but can't read, the conversation-membership table.
     const membership = actionsFor('ConnectionsTable')
     expect(membership).toContain('dynamodb:PutItem')
     expect(membership).not.toContain('dynamodb:Query')
+  })
+
+  it('lets $connect, $disconnect and sendMessage maintain the by-user table', () => {
+    const template = synth({})
+
+    const policies = template.findResources('AWS::IAM::Policy')
+    for (const fn of ['OnConnectFn', 'OnDisconnectFn', 'SendMessageFn']) {
+      const [policy] = Object.entries(policies)
+        .filter(([logicalId]) => logicalId.startsWith(fn))
+        .map(([, p]) => p)
+      const statements = policy.Properties.PolicyDocument.Statement as Array<{ Action: string | string[]; Resource: unknown }>
+      const actions = statements
+        .filter((st) => JSON.stringify(st.Resource).includes('UserConnectionsTable'))
+        .flatMap((st) => (Array.isArray(st.Action) ? st.Action : [st.Action]))
+      expect(actions, fn).toContain(fn === 'OnConnectFn' ? 'dynamodb:PutItem' : 'dynamodb:DeleteItem')
+    }
   })
 })

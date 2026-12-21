@@ -33,7 +33,14 @@ describe('onDisconnect handler', () => {
     const result = await handler(fakeEvent(), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 200 })
-    // one to forget the connection's owner, one per conversation left
-    expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(3)
+    // the connection's owner (both directions), then one per conversation left
+    const deletes = ddbMock.commandCalls(DeleteCommand)
+    expect(deletes).toHaveLength(4)
+    expect(deletes.find((c) => c.args[0].input.TableName === 'UserConnectionsTableTest')?.args[0].input.Key).toEqual({
+      userId: 'user-1',
+      connectionId: 'conn-1',
+    })
+    // The owner is already known, so there's no second lookup.
+    expect(ddbMock.commandCalls(GetCommand)).toHaveLength(1)
   })
 })

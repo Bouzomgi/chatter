@@ -16,7 +16,7 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   const conversationIds = await getConversationIdsForUser(userId)
 
   await Promise.all([
-    forgetConnectionUser(connectionId),
+    forgetConnectionUser(connectionId, userId),
     ...conversationIds.map((conversationId) => leaveConversation(conversationId, connectionId)),
   ])
 

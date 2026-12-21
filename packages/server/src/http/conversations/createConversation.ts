@@ -30,8 +30,15 @@ export const handler = withAuth(async (event, auth) => {
   // Sockets that are already open were joined only to the conversations that
   // existed when they connected, so join everyone's live sockets to this one.
   // (An existing conversation needs nothing: they joined it at connect.)
+  // This is best effort: the conversation already exists, so a failure here
+  // must not turn into an error for a request that succeeded. The cost of
+  // missing is only that live delivery waits for a reload, as before.
   if (isNew) {
-    await joinUsersConnectionsToConversation(conversation.conversationId, [auth.userId, ...participantIds])
+    try {
+      await joinUsersConnectionsToConversation(conversation.conversationId, [auth.userId, ...participantIds])
+    } catch (err) {
+      console.error('could not join open sockets to the new conversation', err)
+    }
   }
 
   const participants = targets
