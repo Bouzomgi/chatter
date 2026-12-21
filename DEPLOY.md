@@ -62,6 +62,29 @@ The stack then issues a DNS-validated certificate (validation records are added 
 
 The first deploy waits on certificate validation, usually a few minutes. Pointing the apex at CloudFront replaces any existing record for that name, so take down or migrate whatever currently serves the domain first.
 
+## Staging
+
+A second, isolated copy of the stack for testing against real AWS before (and apart from) prod. It's the same CDK code, selected with the `STAGE` env var:
+
+| | prod (default) | staging |
+|---|---|---|
+| Stack id | `ChatterStack` | `ChatterStack-staging` |
+| Client URL | `https://<DOMAIN_NAME>` | `https://staging.<DOMAIN_NAME>` |
+| API / WebSocket | generated `execute-api` URLs | generated `execute-api` URLs (own APIs, own tables) |
+| WebSocket stage name | `prod` | `staging` |
+| Tags | none | `stage=staging` on every resource |
+
+Staging lives in the same Route 53 zone as prod: with `DOMAIN_NAME=chitchatter.link` it gets its own ACM certificate and `staging.chitchatter.link` alias records. Nothing under the apex is touched. It ignores `CLIENT_ORIGIN` (that override is prod's), so its API's CORS origin is always its own client. The stage name is lowercase letters/digits/hyphens (max 20).
+
+```sh
+cd packages/server
+STAGE=staging DOMAIN_NAME=chitchatter.link JWT_SECRET=<a different secret than prod> pnpm exec cdk deploy
+```
+
+With no `DOMAIN_NAME` (as in CI synth, which has no AWS credentials) staging falls back to generated `cloudfront.net` URLs. `pnpm --filter server run synth:staging` synthesizes it.
+
+Use a different `JWT_SECRET` from prod, so a staging token is never valid in prod. Tear it down with `STAGE=staging DOMAIN_NAME=chitchatter.link pnpm exec cdk destroy`.
+
 ## What the pipeline actually does
 
 See `.github/workflows/deploy.yml`: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client with that deploy's own API URLs baked in via `VITE_API_URL`/`VITE_WS_URL`, syncs the build to S3, and invalidates the CloudFront cache. Backend and frontend can't deploy in parallel here — the client build depends on knowing the backend's URLs first.

@@ -1,6 +1,6 @@
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { CfnOutput, Stack, StackProps, RemovalPolicy, Duration } from 'aws-cdk-lib'
+import { CfnOutput, Stack, StackProps, RemovalPolicy, Duration, Tags } from 'aws-cdk-lib'
 import { Construct } from 'constructs'
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb'
 import * as s3 from 'aws-cdk-lib/aws-s3'
@@ -35,8 +35,9 @@ export interface ChatterStackProps extends StackProps {
    */
   clientOrigin?: string
   /**
-   * Custom domain (e.g. `chitchatter.link`) to serve the client from. Must
-   * be the apex of a Route 53 hosted zone in this account. When set, the
+   * Custom domain (e.g. `chitchatter.link` or `staging.chitchatter.link`) to
+   * serve the client from. Must be the apex of a Route 53 hosted zone in this
+   * account, or a name inside the zone given by `zoneName`. When set, the
    * stack issues a DNS-validated certificate, attaches it to the
    * distribution, and adds alias records — and `clientOrigin` defaults to
    * `https://<domainName>`, so no two-step bootstrap is needed. Requires the
@@ -44,6 +45,19 @@ export interface ChatterStackProps extends StackProps {
    * with a concrete `env`, since the zone is looked up at synth time.
    */
   domainName?: string
+  /**
+   * Apex of the Route 53 hosted zone to look up, when `domainName` is a
+   * subdomain of it (e.g. zone `chitchatter.link`, domain
+   * `staging.chitchatter.link`). Defaults to `domainName`, i.e. serving the
+   * apex itself.
+   */
+  zoneName?: string
+  /**
+   * Which environment this stack is. `prod` (the default) is the original
+   * stack and gets no extra tagging; any other value tags every resource with
+   * `stage` and names the WebSocket stage after it.
+   */
+  stage?: string
 }
 
 // Table shapes mirror the data model in the Lambda design doc. Fields land
@@ -51,6 +65,10 @@ export interface ChatterStackProps extends StackProps {
 export class ChatterStack extends Stack {
   constructor(scope: Construct, id: string, props: ChatterStackProps) {
     super(scope, id, props)
+
+    const stage = props.stage ?? 'prod'
+    // Prod stays untagged so its template is unchanged by this feature.
+    if (stage !== 'prod') Tags.of(this).add('stage', stage)
 
     // --- Data layer ---
     // DESTROY is fine while there's no real data in these tables; revisit
@@ -148,7 +166,11 @@ export class ChatterStack extends Stack {
       if (this.region !== 'us-east-1') {
         throw new Error('A custom domain requires deploying to us-east-1 (CloudFront certificates must live there)')
       }
-      zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: props.domainName })
+      const zoneName = props.zoneName ?? props.domainName
+      if (props.domainName !== zoneName && !props.domainName.endsWith(`.${zoneName}`)) {
+        throw new Error(`domainName "${props.domainName}" is not inside the hosted zone "${zoneName}"`)
+      }
+      zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: zoneName })
       certificate = new acm.Certificate(this, 'ClientCertificate', {
         domainName: props.domainName,
         validation: acm.CertificateValidation.fromDns(zone),
@@ -308,7 +330,7 @@ export class ChatterStack extends Stack {
 
     const webSocketStage = new WebSocketStage(this, 'WebSocketStage', {
       webSocketApi,
-      stageName: 'prod',
+      stageName: stage,
       autoDeploy: true,
     })
 

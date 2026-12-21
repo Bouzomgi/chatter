@@ -1,6 +1,8 @@
 node_modules/
 dist/
 cdk.out/
+# Written by hosted-zone lookups; holds account-specific IDs.
+cdk.context.json
 .env
 .env.*
 !.env.example
