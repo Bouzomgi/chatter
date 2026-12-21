@@ -1,0 +1,52 @@
+# Browser E2E tests
+
+Playwright tests in `browser/` that drive real Chromium against a **deployed non-prod stack** (staging). Each test registers its own throwaway users (`e2e-<label>-<unique id>`), so they can be run any number of times and never touch existing accounts. See `README.md` for how to run them.
+
+These cover journeys that cross client, API, database and WebSocket. UI details (validation, formatting, layout) belong in the client's unit tests, not here.
+
+Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', ...)` registers several users, each in its own browser context.
+
+## `messaging.spec.ts`
+
+| Test | What it checks |
+|---|---|
+| A message persists and the recipient can read it | A starts a chat with B and sends a message. After B reloads, B finds it in the conversation. |
+| Messages in an existing conversation arrive live, both directions | After both reload, A's message shows up for B without a reload, and B's reply shows up for A. |
+| A brand-new conversation delivers replies live without a reload *(expected failure)* | Known bug: creating a conversation doesn't join the recipient's open socket to it, so they don't see it until a reload. Marked `test.fail`; remove that line when fixed. |
+
+## `auth.spec.ts`
+
+| Test | What it checks |
+|---|---|
+| Stays logged in across a reload | After registering and reloading, the user is still logged in (cookie stored and sent, `/auth/me` works). |
+| Log out, then log back in | Logging out ends the session (protected pages redirect to login); the same user can log in again. |
+| Wrong password | Shows "Invalid credentials", stays on login, and no session is created. |
+| Username or email taken | Registering the same details again shows "username or email taken". |
+| Logged out, protected pages redirect to login | `/` and `/settings` send an anonymous visitor to `/login`. |
+| Logged in, guest pages redirect to the chat | `/login` and `/register` send a logged-in user to `/`. |
+| Unknown route | An unknown path is served by the app (CloudFront's SPA fallback) and lands on login, not a CDN error page. |
+
+## `conversations.spec.ts`
+
+| Test | What it checks |
+|---|---|
+| Unread message and tab title | While B views another conversation, A's message sets the tab title to `chatter!!!` and marks A's conversation unread. Opening it clears both, and stays cleared after a reload (saved on the server). |
+| Reconnect after a dropped connection | B's WebSocket is closed by the test (via a pass-through proxy, so it still talks to the real server). The client reconnects on its own, and a message sent afterward arrives live. |
+| Group conversation | A starts a chat with B and C. After reloading, a message from A reaches both, and a reply from B reaches A and C. |
+
+## `settings.spec.ts`
+
+| Test | What it checks |
+|---|---|
+| Changed avatar is saved and visible to others | A picks a different avatar and saves. It survives a reload (`/settings`), and B sees it on A's entry in their conversation list. |
+
+## `scroll.spec.ts`
+
+Seeds a conversation of 25 messages through the API (`seed.ts`), so the thread overflows the screen, then checks the reader's view in a real browser.
+
+| Test | What it checks |
+|---|---|
+| Opens at the most recent message | The latest message is in view, the oldest has scrolled off, and the thread is at the bottom. |
+| New message while at the bottom | A live message appears in view and the thread stays at the bottom. |
+| New message while scrolled up | With the reader scrolled to the middle, a live message arrives but the scroll position doesn't move. |
+
