@@ -3,8 +3,15 @@
   "compilerOptions": {
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "noEmit": true
   },
-  "include": ["smoke", "vitest.config.ts"]
+  "include": [
+    "smoke",
+    "browser",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
 }

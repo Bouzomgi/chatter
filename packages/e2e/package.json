@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "smoke": "vitest run"
+    "smoke": "vitest run",
+    "browser": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^20.0.0",
     "@types/ws": "^8.5.0",
     "typescript": "^5.5.0",
