@@ -21,3 +21,20 @@ jobs:
       # before they ever reach a real account.
       - run: pnpm --filter server run synth
       - run: pnpm --filter server run synth:staging
+
+  # Deploys the PR to the shared staging stack and smoke-tests it, so infra and
+  # client changes are proven against real AWS before they can merge. Skipped
+  # for fork and Dependabot PRs, which don't get repo secrets (and shouldn't
+  # get AWS access).
+  staging:
+    needs: test
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/deploy-stack.yml
+    with:
+      stage: staging
+    secrets:
+      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      JWT_SECRET: ${{ secrets.STAGING_JWT_SECRET }}

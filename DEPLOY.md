@@ -40,6 +40,7 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
 **Secrets** (Settings → Secrets and variables → Actions → Secrets):
 - `AWS_DEPLOY_ROLE_ARN` — the role's ARN from step 2
 - `JWT_SECRET` — a real secret, e.g. `openssl rand -base64 32`. **Must** be at least 32 characters (the server throws at cold-start otherwise, same as the original project).
+- `STAGING_JWT_SECRET` — the same kind of secret for the staging stack. **Use a different value from `JWT_SECRET`**, so a token from one environment is never valid in the other. Also at least 32 characters; the deploy workflow fails early if either is missing or too short.
 
 **Variables** (same page, Variables tab):
 - `AWS_REGION` — e.g. `us-east-1`. Must be `us-east-1` if you use a custom domain.
@@ -87,4 +88,17 @@ Use a different `JWT_SECRET` from prod, so a staging token is never valid in pro
 
 ## What the pipeline actually does
 
-See `.github/workflows/deploy.yml`: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client with that deploy's own API URLs baked in via `VITE_API_URL`/`VITE_WS_URL`, syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. The smoke tests are read-only, so they're safe on prod; a failure fails the run but can't roll the deploy back. Backend and frontend can't deploy in parallel here — the client build depends on knowing the backend's URLs first.
+Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`, which deploys a single environment end to end: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client with that deploy's own API URLs baked in via `VITE_API_URL`/`VITE_WS_URL`, syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. Backend and frontend can't deploy in parallel here — the client build depends on knowing the backend's URLs first. The smoke tests are read-only, so they're safe on prod.
+
+- **Pull requests** (`pr.yml`): after `test` passes, the `staging` job deploys the PR to the shared staging stack and smoke-tests it, so infra and client changes are proven against real AWS before they merge. It's skipped for fork and Dependabot PRs, which don't get repo secrets.
+- **Merge to `main`** (`deploy.yml`): `staging` deploys first, and `prod` only runs if it succeeded (`needs: staging`). A smoke failure on prod fails the run but can't roll the deploy back.
+- **One deploy per environment at a time.** Runs queue on a `deploy-<stage>` concurrency group. GitHub keeps only one waiting run per group, so if several PRs deploy at once, the older waiting runs are cancelled in favor of the newest. Re-run a cancelled one if you need it. This includes a merge-to-`main` run: if its `staging` job is cancelled while queued behind a PR deploy, `prod` is skipped, so check the Actions tab after merging and run `gh workflow run deploy.yml` if that happened.
+- **Staging is shared, not per-PR.** It always holds whichever deploy ran last.
+
+### Make staging a required check
+
+Branch protection only gates on checks you mark as required. If `test` is the only one, auto-merge can fire as soon as `test` passes, while the staging deploy is still running or has failed. After the `staging` job has run once, add its check (named like `staging / deploy`) under Settings → Branches (or Rulesets) → Require status checks.
+
+### Security note
+
+The deploy role's trust policy accepts any ref from this repository, so any PR branch in the repo (including a PR that edits the workflows) can assume it and deploy code to this AWS account. Only people who can push branches to the repo can do this, and fork PRs are skipped. That's reasonable for a personal repo; tighten the role's `sub` condition (or use GitHub Environments with required reviewers) if more people get write access.

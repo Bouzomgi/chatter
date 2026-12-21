@@ -14,73 +14,21 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    # A stuck CloudFormation wait (e.g. an ACM cert that can't validate) would
-    # otherwise hang until the OIDC session expires after an hour.
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with: { version: 9.15.4 }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: { node-version: 20, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+  # Staging first, with the same steps and smoke tests prod gets. Prod only
+  # deploys once this has succeeded.
+  staging:
+    uses: ./.github/workflows/deploy-stack.yml
+    with:
+      stage: staging
+    secrets:
+      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      JWT_SECRET: ${{ secrets.STAGING_JWT_SECRET }}
 
-      # TODO: pin to a commit SHA once verified, matching every other action
-      # in this repo (see DEPLOY.md for the role/secrets this depends on).
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-
-      # Provisions/updates the backend first — the client build below needs
-      # this deploy's own API URLs, so backend and frontend can't deploy in
-      # parallel the way the two CI jobs for testing usually would.
-      - name: Deploy backend (CDK)
-        working-directory: packages/server
-        env:
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          # Optional custom domain (apex of a Route 53 zone in this account).
-          # CORS defaults to this origin, or to the stack's own CloudFront
-          # domain when unset — see DEPLOY.md.
-          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
-        run: pnpm exec cdk deploy --require-approval never --outputs-file cdk-outputs.json
-
-      - name: Read stack outputs
-        id: outputs
-        working-directory: packages/server
-        run: |
-          echo "http_api_url=$(jq -r '.ChatterStack.HttpApiUrl' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
-          echo "ws_url=$(jq -r '.ChatterStack.WebSocketUrl' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
-          echo "bucket=$(jq -r '.ChatterStack.ClientBucketName' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
-          echo "distribution_id=$(jq -r '.ChatterStack.ClientDistributionId' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
-          echo "distribution_domain=$(jq -r '.ChatterStack.ClientDistributionDomain' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
-          echo "client_url=$(jq -r '.ChatterStack.ClientUrl' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
-
-      - name: Build client
-        working-directory: packages/client
-        env:
-          VITE_API_URL: ${{ steps.outputs.outputs.http_api_url }}
-          VITE_WS_URL: ${{ steps.outputs.outputs.ws_url }}
-        run: pnpm run build
-
-      - name: Sync client to S3
-        run: aws s3 sync packages/client/dist "s3://${{ steps.outputs.outputs.bucket }}" --delete
-
-      - name: Invalidate CloudFront cache
-        run: aws cloudfront create-invalidation --distribution-id "${{ steps.outputs.outputs.distribution_id }}" --paths "/*"
-
-      # Read-only checks against what was just deployed (see
-      # packages/e2e/README.md). The client check retries for a couple of
-      # minutes, since the invalidation above is asynchronous. A failure fails
-      # the run but can't roll the deploy back — it's an alarm, not a gate.
-      - name: Smoke test
-        env:
-          API_URL: ${{ steps.outputs.outputs.http_api_url }}
-          WS_URL: ${{ steps.outputs.outputs.ws_url }}
-          CLIENT_URL: ${{ steps.outputs.outputs.client_url }}
-        run: pnpm --filter @chatter/e2e run smoke
-
-      - name: Print deployed URL
-        run: echo "Client deployed to https://${{ steps.outputs.outputs.distribution_domain }}"
+  prod:
+    needs: staging
+    uses: ./.github/workflows/deploy-stack.yml
+    with:
+      stage: prod
+    secrets:
+      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
