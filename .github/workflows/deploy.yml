@@ -56,6 +56,7 @@ jobs:
           echo "bucket=$(jq -r '.ChatterStack.ClientBucketName' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
           echo "distribution_id=$(jq -r '.ChatterStack.ClientDistributionId' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
           echo "distribution_domain=$(jq -r '.ChatterStack.ClientDistributionDomain' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
+          echo "client_url=$(jq -r '.ChatterStack.ClientUrl' cdk-outputs.json)" >> "$GITHUB_OUTPUT"
 
       - name: Build client
         working-directory: packages/client
@@ -69,6 +70,17 @@ jobs:
 
       - name: Invalidate CloudFront cache
         run: aws cloudfront create-invalidation --distribution-id "${{ steps.outputs.outputs.distribution_id }}" --paths "/*"
+
+      # Read-only checks against what was just deployed (see
+      # packages/e2e/README.md). The client check retries for a couple of
+      # minutes, since the invalidation above is asynchronous. A failure fails
+      # the run but can't roll the deploy back — it's an alarm, not a gate.
+      - name: Smoke test
+        env:
+          API_URL: ${{ steps.outputs.outputs.http_api_url }}
+          WS_URL: ${{ steps.outputs.outputs.ws_url }}
+          CLIENT_URL: ${{ steps.outputs.outputs.client_url }}
+        run: pnpm --filter @chatter/e2e run smoke
 
       - name: Print deployed URL
         run: echo "Client deployed to https://${{ steps.outputs.outputs.distribution_domain }}"
