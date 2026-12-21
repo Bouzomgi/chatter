@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 
 export interface TestUser {
@@ -7,13 +8,14 @@ export interface TestUser {
 }
 
 // Unique per call, so repeated runs against the same environment never
-// collide and never touch an existing account.
+// collide and never touch an existing account. The id also seeds the password,
+// so it comes from a CSPRNG rather than Math.random().
 export function newUser(label: string): TestUser {
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  const id = `${Date.now().toString(36)}${randomBytes(4).toString('hex')}`
   return {
     username: `e2e-${label}-${id}`,
     email: `e2e-${label}-${id}@example.com`,
-    password: `pw-${id}-Aa1!`,
+    password: `pw-${randomBytes(12).toString('hex')}-Aa1!`,
   }
 }
 
