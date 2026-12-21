@@ -41,11 +41,9 @@ jobs:
         working-directory: packages/server
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          # Optional override. When unset, CORS defaults to DOMAIN_NAME's
-          # origin if set, else the stack's own CloudFront domain (resolved
-          # by CloudFormation in the same deploy — see DEPLOY.md).
-          CLIENT_ORIGIN: ${{ vars.CLIENT_ORIGIN }}
           # Optional custom domain (apex of a Route 53 zone in this account).
+          # CORS defaults to this origin, or to the stack's own CloudFront
+          # domain when unset — see DEPLOY.md.
           DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
         run: pnpm exec cdk deploy --require-approval never --outputs-file cdk-outputs.json
 
