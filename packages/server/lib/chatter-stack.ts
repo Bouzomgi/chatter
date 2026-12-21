@@ -161,16 +161,24 @@ export class ChatterStack extends Stack {
       USERS_BY_USERNAME_TABLE: usersByUsernameTable.tableName,
     }
 
-    const authFn = (name: string, entry: string) =>
+    // Lambda gives CPU in proportion to memory, and 1769 MB is one full vCPU.
+    // bcrypt (cost 12, pure JS) is CPU-bound: at the 128 MB default it took
+    // ~5.5s per register/login; with a full vCPU it's a fraction of that.
+    // Billing is memory x duration, so the bigger size costs about the same.
+    // Only the two functions that hash passwords need it.
+    const HASHING_MEMORY_MB = 1769
+
+    const authFn = (name: string, entry: string, memorySize?: number) =>
       new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
         runtime: Runtime.NODEJS_20_X,
         timeout: Duration.seconds(10),
+        memorySize,
         environment: authEnv,
       })
 
-    const registerFn = authFn('RegisterFn', '../src/http/auth/register.ts')
-    const loginFn = authFn('LoginFn', '../src/http/auth/login.ts')
+    const registerFn = authFn('RegisterFn', '../src/http/auth/register.ts', HASHING_MEMORY_MB)
+    const loginFn = authFn('LoginFn', '../src/http/auth/login.ts', HASHING_MEMORY_MB)
     const logoutFn = authFn('LogoutFn', '../src/http/auth/logout.ts')
     const meFn = authFn('MeFn', '../src/http/auth/me.ts')
     const wsTicketFn = authFn('WsTicketFn', '../src/http/auth/wsTicket.ts')
