@@ -9,30 +9,58 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  # The checks run as parallel jobs (each pays its own ~15s setup, but the
+  # slowest one now sets the pace instead of their sum). The `test` job below
+  # is the single status the main ruleset requires, so it keeps its name.
+  static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with: { version: 9.15.4 }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 20, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm --filter client run lint
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
       - run: pnpm test
-      # cdk synth compiles the infra stack and renders CloudFormation locally —
-      # no AWS credentials needed, but it catches broken constructs/imports
-      # before they ever reach a real account.
+
+  # cdk synth compiles the infra stack and renders CloudFormation locally —
+  # no AWS credentials needed, but it catches broken constructs/imports
+  # before they ever reach a real account.
+  synth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
       - run: pnpm --filter server run synth
       - run: pnpm --filter server run synth:staging
+
+  # The required check. It only passes when every job above passed; `if:
+  # always()` makes it report a failure instead of being skipped when one of
+  # them fails (a skipped required check would block the merge forever).
+  test:
+    needs: [static, unit, synth]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = "success" ] || exit 1; done
 
   # Deploys the PR to the shared staging stack and smoke-tests it, so infra and
   # client changes are proven against real AWS before they can merge. Skipped
   # for fork and Dependabot PRs, which don't get repo secrets (and shouldn't
   # get AWS access).
+  # Needs the three checks directly rather than `test`, so it starts the
+  # moment they pass instead of after the (instant) aggregate job too.
   staging:
-    needs: test
+    needs: [static, unit, synth]
     if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     permissions:
       id-token: write

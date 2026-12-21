@@ -20,9 +20,12 @@ export default defineConfig({
   outputDir: './test-results',
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  // One worker: the tests share a real backend and should read cleanly in logs.
-  fullyParallel: false,
-  workers: 1,
+  // Tests don't share state: each makes its own uniquely named users, so they
+  // can run side by side against the one backend. 3 workers fits a 4-vCPU CI
+  // runner (each test drives two browsers); E2E_WORKERS overrides it, e.g.
+  // E2E_WORKERS=1 to read a single run cleanly in the logs.
+  fullyParallel: true,
+  workers: Number(process.env.E2E_WORKERS ?? 3),
   // No retries: a flaky pass would hide exactly the realtime races these
   // tests exist to catch.
   retries: 0,
