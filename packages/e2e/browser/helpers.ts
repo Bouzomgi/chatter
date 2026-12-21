@@ -59,6 +59,11 @@ export function threadMessage(page: Page, text: string) {
   return page.getByTestId('message-thread').getByText(text, { exact: true })
 }
 
+// The conversation list entry for a conversation that includes `other`.
+export function conversationWith(page: Page, other: TestUser) {
+  return page.getByRole('button', { name: new RegExp(`^Conversation with .*${other.username}`) })
+}
+
 export async function openConversationWith(page: Page, other: TestUser) {
   await page.getByRole('button', { name: new RegExp(`^Conversation with ${other.username}`) }).click()
 }

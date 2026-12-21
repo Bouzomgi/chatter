@@ -1,5 +1,5 @@
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
-import { ddb, TableNames } from './dynamo.js'
+import { ddb, IndexNames, TableNames } from './dynamo.js'
 
 // ConnectionsTable (conversationId, connectionId) is Socket.io's room
 // membership made durable — "who's currently listening to this
@@ -58,4 +58,27 @@ export async function getConnectionUser(connectionId: string): Promise<string | 
 
 export async function forgetConnectionUser(connectionId: string): Promise<void> {
   await ddb.send(new DeleteCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } }))
+}
+
+// Which sockets this user has open right now: the reverse of
+// getConnectionUser, answered by the ByUserIndex GSI.
+export async function getConnectionIdsForUser(userId: string): Promise<string[]> {
+  const result = await ddb.send(
+    new QueryCommand({
+      TableName: TableNames.connectionUsers,
+      IndexName: IndexNames.connectionUsersByUser,
+      KeyConditionExpression: 'userId = :userId',
+      ExpressionAttributeValues: { ':userId': userId },
+      ProjectionExpression: 'connectionId',
+    }),
+  )
+  return (result.Items ?? []).map((item) => item.connectionId as string)
+}
+
+// $connect joins a socket to the conversations that exist when it opens. A
+// conversation created later has to be joined by hand, or its participants'
+// open sockets never receive its messages until they reload.
+export async function joinUsersConnectionsToConversation(conversationId: string, userIds: string[]): Promise<void> {
+  const connectionIds = (await Promise.all(userIds.map(getConnectionIdsForUser))).flat()
+  await Promise.all(connectionIds.map((connectionId) => joinConversation(conversationId, connectionId)))
 }

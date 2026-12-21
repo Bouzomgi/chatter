@@ -138,6 +138,15 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
     })
 
+    // The reverse lookup: "which sockets does this user have open." Creating a
+    // conversation uses it to join the participants' already-open sockets to
+    // the new conversation (see joinUsersConnectionsToConversation).
+    connectionUsersTable.addGlobalSecondaryIndex({
+      indexName: 'ByUserIndex',
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.KEYS_ONLY,
+    })
+
     // --- API layer ---
     // No CORS config: the browser reaches this API through the client's own
     // origin (CloudFront /api/* -> here), so requests are same-origin. See the
@@ -309,6 +318,11 @@ export class ChatterStack extends Stack {
     participantsTable.grantReadWriteData(createConversationFn)
     conversationsTable.grantReadWriteData(createConversationFn)
     conversationsByKeyTable.grantReadWriteData(createConversationFn)
+    // Joins the participants' open sockets to a new conversation.
+    createConversationFn.addEnvironment('CONNECTIONS_TABLE', connectionsTable.tableName)
+    createConversationFn.addEnvironment('CONNECTION_USERS_TABLE', connectionUsersTable.tableName)
+    connectionUsersTable.grantReadData(createConversationFn)
+    connectionsTable.grantWriteData(createConversationFn)
 
     usersTable.grantReadData(getConversationsFn)
     participantsTable.grantReadData(getConversationsFn)

@@ -27,4 +27,10 @@ export const IndexNames = {
   // conversation"; this index answers the reverse — "what conversations is
   // this user in" — which is what $connect needs to rejoin rooms.
   participantsByUser: 'ByUserIndex',
+
+  // GSI on ConnectionUsersTable: partitionKey userId. The table's own key
+  // (connectionId) answers "whose connection is this"; this index answers the
+  // reverse: "which sockets does this user have open right now". A new
+  // conversation needs it to join the participants' already-open sockets.
+  connectionUsersByUser: 'ByUserIndex',
 }

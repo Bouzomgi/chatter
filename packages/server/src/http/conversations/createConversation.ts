@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { joinUsersConnectionsToConversation } from '../../lib/connections.js'
 import { findOrCreateConversation } from '../../lib/conversations.js'
 import { json, parseJsonBody } from '../../lib/http.js'
 import { getUsersByIds } from '../../lib/users.js'
@@ -25,6 +26,13 @@ export const handler = withAuth(async (event, auth) => {
   }
 
   const { conversation, isNew } = await findOrCreateConversation([auth.userId, ...participantIds])
+
+  // Sockets that are already open were joined only to the conversations that
+  // existed when they connected, so join everyone's live sockets to this one.
+  // (An existing conversation needs nothing: they joined it at connect.)
+  if (isNew) {
+    await joinUsersConnectionsToConversation(conversation.conversationId, [auth.userId, ...participantIds])
+  }
 
   const participants = targets
     .map((u) => ({ id: u.userId, username: u.username, avatarIndex: u.avatarIndex }))
