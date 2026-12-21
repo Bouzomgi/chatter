@@ -115,6 +115,22 @@ jobs:
       # WebSocket. These WRITE data, so they never run against prod: only
       # stages other than prod, which have their own tables. See
       # packages/e2e/README.md.
+      # Runners start empty, so without a cache every run re-downloads
+      # Chromium (~150 MB). Keyed by Playwright's version, so it refreshes
+      # only when that changes. `install` below is then a no-op for the
+      # download but still installs the OS libraries (apt) each run.
+      - name: Get Playwright version
+        if: env.STAGE != 'prod'
+        id: playwright-version
+        run: echo "version=$(pnpm --filter @chatter/e2e exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browser
+        if: env.STAGE != 'prod'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
       - name: Install Playwright browser
         if: env.STAGE != 'prod'
         run: pnpm --filter @chatter/e2e exec playwright install --with-deps chromium

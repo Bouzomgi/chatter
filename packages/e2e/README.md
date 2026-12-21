@@ -27,6 +27,8 @@ E2E_ALLOW_WRITES=true \
 pnpm --filter @chatter/e2e run browser
 ```
 
+Tests run in parallel (3 workers); set `E2E_WORKERS=1` to run them one at a time, e.g. to read a single run in the logs.
+
 First time locally: `pnpm --filter @chatter/e2e exec playwright install chromium`. On failure Playwright keeps screenshots and traces in `test-results/` (uploaded as a workflow artifact in CI; open a trace with `pnpm exec playwright show-trace <trace.zip>`).
 
 Each test is described in [`BROWSER_TESTS.md`](./BROWSER_TESTS.md). Keep that file updated when tests change.
