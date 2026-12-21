@@ -85,4 +85,32 @@ describe('createConversation handler', () => {
     const body = JSON.parse((result as { body: string }).body)
     expect(body.id).toBe('convo-1')
   })
+
+  it('rejects a missing or empty participant list with 400', async () => {
+    for (const body of [{}, { participantIds: [] }, { participantIds: [''] }]) {
+      const result = await handler(
+        fakeEvent({ cookies: [`token=${token}`], body }),
+        {} as never,
+        () => undefined,
+      )
+      expect(result).toMatchObject({ statusCode: 400 })
+    }
+  })
+
+  it('surfaces a transaction failure that is not "already exists"', async () => {
+    ddbMock.on(BatchGetCommand).resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+    ddbMock.on(TransactWriteCommand).rejects(
+      new TransactionCanceledException({ message: 'cancelled', $metadata: {}, CancellationReasons: [] }),
+    )
+    // The lookup that would find the existing conversation finds nothing.
+    ddbMock.on(GetCommand).resolves({})
+
+    await expect(
+      handler(
+        fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+        {} as never,
+        () => undefined,
+      ),
+    ).rejects.toThrow('failed to create or locate conversation')
+  })
 })

@@ -82,4 +82,17 @@ describe('SocketContext tab title', () => {
     await act(async () => { testSetActive('conv-1') })
     expect(document.title).toBe('chatter')
   })
+
+  it('leaves the title alone until a message arrives', async () => {
+    renderProvider()
+    await act(async () => {})
+    expect(document.title).toBe('chatter')
+  })
+
+  it('sets the title for a message when no conversation is open', async () => {
+    // e.g. the user is on a page other than the chat, so nothing is active.
+    renderProvider()
+    await act(async () => { emit('message:new', MSG_ACTIVE) })
+    expect(document.title).toBe('chatter!!!')
+  })
 })

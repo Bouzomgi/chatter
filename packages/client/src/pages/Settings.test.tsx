@@ -26,6 +26,7 @@ vi.mock('../components/modal/AvatarSelectionModal.js', () => ({
   default: ({ onSelect, onClose }: { onSelect: (i: number) => void; onClose: () => void }) => (
     <div data-testid="avatar-modal">
       <button onClick={() => onSelect(5)}>pick avatar 5</button>
+      <button onClick={() => onSelect(2)}>pick avatar 2</button>
       <button onClick={onClose}>close</button>
     </div>
   ),
@@ -100,5 +101,25 @@ describe('Settings', () => {
     })
     await waitFor(() => expect(mockApi.put).toHaveBeenCalled())
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('keeps the current avatar when the modal is closed without picking one', () => {
+    render(<Settings />)
+    fireEvent.click(screen.getByTestId('current-avatar'))
+    fireEvent.click(screen.getByRole('button', { name: 'close' }))
+    expect((screen.getByTestId('current-avatar') as HTMLImageElement).src).toContain('/avatars/2.png')
+  })
+
+  it('keeps the avatar when the current one is picked again, and saves it unchanged', async () => {
+    mockApi.put.mockResolvedValueOnce({ ok: true, json: async () => mockUser })
+    render(<Settings />)
+    fireEvent.click(screen.getByTestId('current-avatar'))
+    fireEvent.click(screen.getByRole('button', { name: 'pick avatar 2' }))
+    expect((screen.getByTestId('current-avatar') as HTMLImageElement).src).toContain('/avatars/2.png')
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /submit/i }))
+    })
+    expect(mockApi.put).toHaveBeenCalledWith('/users/me', { avatarIndex: 2 })
   })
 })

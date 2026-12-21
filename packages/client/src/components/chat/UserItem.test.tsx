@@ -28,4 +28,38 @@ describe('UserItem', () => {
     fireEvent.click(screen.getByTestId('user-item'))
     expect(onClick).toHaveBeenCalledOnce()
   })
+
+  it('can be activated from the keyboard with Enter or Space', () => {
+    const onClick = vi.fn()
+    render(<UserItem user={user} selected={false} onClick={onClick} />)
+    const item = screen.getByTestId('user-item')
+
+    fireEvent.keyDown(item, { key: 'Enter' })
+    fireEvent.keyDown(item, { key: ' ' })
+    expect(onClick).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores other keys', () => {
+    const onClick = vi.fn()
+    render(<UserItem user={user} selected={false} onClick={onClick} />)
+
+    fireEvent.keyDown(screen.getByTestId('user-item'), { key: 'a' })
+    fireEvent.keyDown(screen.getByTestId('user-item'), { key: 'Tab' })
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('shows a checkmark and aria-pressed only when selected', () => {
+    const { rerender } = render(<UserItem user={user} selected={false} onClick={vi.fn()} />)
+    expect(screen.getByTestId('user-item').getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('user-item').querySelector('svg')).toBeNull()
+
+    rerender(<UserItem user={user} selected={true} onClick={vi.fn()} />)
+    expect(screen.getByTestId('user-item').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('user-item').querySelector('svg')).not.toBeNull()
+  })
+
+  it('has an accessible name that says who it starts a chat with', () => {
+    render(<UserItem user={user} selected={false} onClick={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Start chat with alice' })).toBeDefined()
+  })
 })

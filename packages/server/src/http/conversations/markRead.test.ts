@@ -47,4 +47,9 @@ describe('markRead handler', () => {
       ExpressionAttributeValues: { ':seen': true },
     })
   })
+
+  it('returns 400 when the conversation id is missing', async () => {
+    const result = await handler(fakeEvent({ cookies: [`token=${token}`] }), {} as never, () => undefined)
+    expect(result).toMatchObject({ statusCode: 400 })
+  })
 })
