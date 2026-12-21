@@ -20,3 +20,4 @@ jobs:
       # no AWS credentials needed, but it catches broken constructs/imports
       # before they ever reach a real account.
       - run: pnpm --filter server run synth
+      - run: pnpm --filter server run synth:staging

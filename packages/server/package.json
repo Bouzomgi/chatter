@@ -5,6 +5,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "synth": "cdk synth",
+    "synth:staging": "STAGE=staging cdk synth",
     "test": "vitest run"
   },
   "dependencies": {

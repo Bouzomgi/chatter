@@ -5,7 +5,7 @@ import { ChatterStack } from '../../lib/chatter-stack.js'
 
 // Skip esbuild bundling of the Lambda handlers — these tests only care about
 // the hosting resources, and bundling every function makes them slow.
-function synth(props: { domainName?: string; clientOrigin?: string; region?: string }) {
+function synth(props: { domainName?: string; zoneName?: string; stage?: string; clientOrigin?: string; region?: string }) {
   const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } })
   const stack = new ChatterStack(app, 'TestStack', {
     jwtSecret: 'test-secret-do-not-use-in-real-life-0123456789',
@@ -60,5 +60,44 @@ describe('ChatterStack custom domain', () => {
 
   it('refuses a custom domain outside us-east-1', () => {
     expect(() => synth({ domainName: 'chitchatter.link', region: 'us-west-2' })).toThrow(/us-east-1/)
+  })
+})
+
+describe('ChatterStack stages', () => {
+  it('leaves prod untagged and keeps the prod WebSocket stage name', () => {
+    const template = synth({})
+
+    template.hasResourceProperties('AWS::ApiGatewayV2::Stage', { StageName: 'prod' })
+    expect(JSON.stringify(template.toJSON())).not.toContain('"Key":"stage"')
+  })
+
+  it('tags resources and names the WebSocket stage after a non-prod stage', () => {
+    const template = synth({ stage: 'staging' })
+
+    template.hasResourceProperties('AWS::ApiGatewayV2::Stage', { StageName: 'staging' })
+    template.hasResourceProperties('AWS::DynamoDB::Table', {
+      Tags: Match.arrayWith([{ Key: 'stage', Value: 'staging' }]),
+    })
+  })
+
+  it('serves a subdomain from the parent hosted zone', () => {
+    const template = synth({ stage: 'staging', domainName: 'staging.chitchatter.link', zoneName: 'chitchatter.link' })
+
+    template.hasResourceProperties('AWS::CertificateManager::Certificate', {
+      DomainName: 'staging.chitchatter.link',
+      ValidationMethod: 'DNS',
+    })
+    template.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({ Aliases: ['staging.chitchatter.link'] }),
+    })
+    template.hasResourceProperties('AWS::Route53::RecordSet', { Name: 'staging.chitchatter.link.', Type: 'A' })
+    template.hasResourceProperties('AWS::Route53::RecordSet', { Name: 'staging.chitchatter.link.', Type: 'AAAA' })
+    template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
+      CorsConfiguration: Match.objectLike({ AllowOrigins: ['https://staging.chitchatter.link'] }),
+    })
+  })
+
+  it('rejects a domain outside the given hosted zone', () => {
+    expect(() => synth({ domainName: 'staging.example.com', zoneName: 'chitchatter.link' })).toThrow(/not inside the hosted zone/)
   })
 })
