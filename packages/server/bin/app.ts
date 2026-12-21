@@ -23,7 +23,4 @@ new ChatterStack(app, config.stackId, {
   // with no secrets configured. A real `cdk deploy` must pass the real
   // secret, e.g. via `JWT_SECRET=... cdk deploy`.
   jwtSecret: process.env.JWT_SECRET ?? 'unsafe-dev-secret-do-not-deploy-with-this-value',
-  // Optional override — when unset, the stack derives it (custom domain, else
-  // its own CloudFront domain), so a from-scratch deploy needs no bootstrap.
-  clientOrigin: config.clientOrigin,
 })

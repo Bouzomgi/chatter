@@ -11,5 +11,10 @@ import { withAuth } from '../../lib/withAuth.js'
 // used once and discarded. Short-lived because it travels in a URL —
 // visible in logs, browser history — unlike the cookie it's standing in for.
 export const handler = withAuth(async (_event, auth) => {
-  return json(200, { token: issueToken(auth.userId, '60s') })
+  // `url` is where to connect: the WebSocket API is reached directly rather
+  // than through CloudFront (which rejects the upgrade; see ChatterStack), and
+  // a browser doesn't apply cookie or CORS rules to a WebSocket, so it can
+  // live on its own host. Telling the client here also means the client build
+  // doesn't need the backend's URL.
+  return json(200, { token: issueToken(auth.userId, '60s'), url: process.env.WS_URL })
 })

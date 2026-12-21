@@ -35,8 +35,9 @@ flowchart LR
 
 | Layer | Service | Notes |
 |---|---|---|
-| Client hosting | S3 + CloudFront | Bucket is private (origin access control). 403/404 rewrite to `/index.html` so React Router deep links work. |
-| REST | API Gateway HTTP API | One Lambda per route. CORS is credentialed and pinned to a single origin (`CLIENT_ORIGIN`). |
+| Client hosting | S3 + CloudFront | Bucket is private (origin access control). A CloudFront Function rewrites extensionless paths to `/index.html` so React Router deep links work. |
+| Edge routing | CloudFront behavior | `/api/*` -> HTTP API (a function strips the prefix). The client and REST API are one origin, so the session cookie is first-party and there is no CORS. |
+| REST | API Gateway HTTP API | One Lambda per route. Reached through the client's own origin at `/api`. |
 | Realtime | API Gateway WebSocket API | Routes: `$connect`, `$disconnect`, `sendMessage`. Single stage `prod`, auto-deploy. |
 | Compute | Lambda, Node 20, 128 MB default | 10 s timeout on everything except `/health`. Not in a VPC. |
 | Storage | DynamoDB, on-demand | Removal policy `DESTROY` for now (see Known gaps). |
@@ -45,7 +46,7 @@ flowchart LR
 
 | Package | Role |
 |---|---|
-| `packages/client` | React + Vite SPA. Talks to `VITE_API_URL` (REST) and `VITE_WS_URL` (native `WebSocket`). |
+| `packages/client` | React + Vite SPA. Calls `/api` (REST) on its own origin and opens a native `WebSocket` to the URL that `/api/auth/ws-ticket` returns. |
 | `packages/shared` | TypeScript types only, consumed via workspace protocol. |
 | `packages/server` | CDK app (`lib/chatter-stack.ts`) and Lambda source: `src/http/*` (REST), `src/ws/*` (WebSocket), `src/lib/*` (DynamoDB access and auth helpers). |
 
@@ -164,15 +165,16 @@ flowchart LR
     Main --> Deploy["Deploy workflow"]
     Deploy --> CDK["cdk deploy<br/>(OIDC role, no stored keys)"]
     CDK --> Out["Read stack outputs"]
-    Out --> Build["Build client with<br/>VITE_API_URL / VITE_WS_URL"]
+    Out --> Build["Build client"]
     Build --> Sync["s3 sync --delete"]
     Sync --> Inv["CloudFront invalidation"]
 ```
 
-- **Order matters:** the client is built after the stack deploys because it bakes in the stack's own API URLs.
+- **No URL coupling:** the client calls `/api` on its own origin and gets the WebSocket URL from `/api/auth/ws-ticket`, so the build doesn't depend on the backend's URLs.
 - **Infra and client are decoupled:** CDK only provisions the bucket and distribution. The built client is synced by the workflow, not by CDK.
 - **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`).
-- **CORS origin:** the API allows the client's origin, which defaults to the stack's own CloudFront domain. It's a CloudFormation reference resolved in the same deploy, so a first deploy needs no bootstrap. `CLIENT_ORIGIN` / `DOMAIN_NAME` override it. See `DEPLOY.md`.
+- **Same-origin REST API:** the session is an httpOnly `SameSite=Strict; Secure` cookie. Browsers reject such a cookie from a different site's response, so the REST API can't live on `*.execute-api.amazonaws.com` while the client is on another domain; CloudFront routes both under one origin instead.
+- **WebSocket stays direct:** API Gateway answers 403 to an upgrade arriving via CloudFront, and it doesn't need to be proxied: the handshake authenticates with the one-time ticket in its query string, and browsers apply neither cookies nor CORS to it. The ticket response carries the URL, so the client build needs no backend URL.
 
 ## Cost profile
 

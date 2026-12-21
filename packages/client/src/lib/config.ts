@@ -1,8 +1,11 @@
-// The client no longer shares an origin with the server — there's no Vite
-// dev-server proxy to a local Express process anymore, since the backend is
-// Lambda behind API Gateway. Both URLs point at a deployed API Gateway stage
-// (wired up in the deploy pipeline, roadmap step 7); empty defaults keep
-// local builds from crashing before that exists, at the cost of API calls
-// failing until VITE_API_URL/VITE_WS_URL are set.
-export const API_BASE_URL = import.meta.env.VITE_API_URL ?? ''
-export const WS_BASE_URL = import.meta.env.VITE_WS_URL ?? ''
+// The REST API is served from the client's own origin: CloudFront forwards
+// /api/* to the HTTP API (see ChatterStack). Same-origin is what lets the
+// httpOnly SameSite=Strict session cookie work — a cookie set by a different
+// site's API would be rejected — and it makes CORS moot.
+//
+// The WebSocket URL isn't configured here: /auth/ws-ticket returns it along
+// with the one-time ticket (see lib/socket.ts).
+//
+// VITE_API_URL stays as an optional override for pointing a build at some
+// other backend, but a cross-site backend won't hold a login session.
+export const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'

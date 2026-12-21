@@ -68,7 +68,6 @@ jobs:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           # Apex of the Route 53 zone. prod is served from it; other stages
           # from <stage>.<DOMAIN_NAME> (see packages/server/lib/stage.ts).
-          # CORS defaults to the stage's own client origin — see DEPLOY.md.
           DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
         run: pnpm exec cdk deploy --require-approval never --outputs-file cdk-outputs.json
 
@@ -77,18 +76,22 @@ jobs:
         working-directory: packages/server
         run: |
           out() { jq -r --arg s "$STACK_NAME" --arg k "$1" '.[$s][$k]' cdk-outputs.json; }
-          echo "http_api_url=$(out HttpApiUrl)" >> "$GITHUB_OUTPUT"
-          echo "ws_url=$(out WebSocketUrl)" >> "$GITHUB_OUTPUT"
           echo "bucket=$(out ClientBucketName)" >> "$GITHUB_OUTPUT"
           echo "distribution_id=$(out ClientDistributionId)" >> "$GITHUB_OUTPUT"
           echo "distribution_domain=$(out ClientDistributionDomain)" >> "$GITHUB_OUTPUT"
-          echo "client_url=$(out ClientUrl)" >> "$GITHUB_OUTPUT"
+          client_url="$(out ClientUrl)"
+          echo "client_url=${client_url}" >> "$GITHUB_OUTPUT"
+          # The REST API is served from the client's own origin (CloudFront
+          # routes /api/* to API Gateway). The WebSocket API is reached
+          # directly; the client learns its URL from /auth/ws-ticket.
+          echo "api_url=${client_url}/api" >> "$GITHUB_OUTPUT"
+          echo "ws_url=$(out WebSocketUrl)" >> "$GITHUB_OUTPUT"
 
+      # No backend URLs baked in: the client calls /api on its own origin and
+      # gets the WebSocket URL from /auth/ws-ticket, so the build doesn't depend
+      # on the deploy's outputs.
       - name: Build client
         working-directory: packages/client
-        env:
-          VITE_API_URL: ${{ steps.outputs.outputs.http_api_url }}
-          VITE_WS_URL: ${{ steps.outputs.outputs.ws_url }}
         run: pnpm run build
 
       - name: Sync client to S3
@@ -102,7 +105,7 @@ jobs:
       # minutes, since the invalidation above is asynchronous.
       - name: Smoke test
         env:
-          API_URL: ${{ steps.outputs.outputs.http_api_url }}
+          API_URL: ${{ steps.outputs.outputs.api_url }}
           WS_URL: ${{ steps.outputs.outputs.ws_url }}
           CLIENT_URL: ${{ steps.outputs.outputs.client_url }}
         run: pnpm --filter @chatter/e2e run smoke

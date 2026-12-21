@@ -12,8 +12,6 @@ export interface StageConfig {
   domainName?: string
   /** Apex of the Route 53 zone to look up, when it differs from domainName. */
   zoneName?: string
-  /** Explicit CORS origin override. Never applied to non-prod stages. */
-  clientOrigin?: string
 }
 
 const STAGE_PATTERN = /^[a-z][a-z0-9-]{0,19}$/
@@ -29,7 +27,6 @@ export function resolveStageConfig(env: Record<string, string | undefined>): Sta
       stage,
       stackId: 'ChatterStack',
       domainName,
-      clientOrigin: env.CLIENT_ORIGIN || undefined,
     }
   }
 
@@ -47,8 +44,5 @@ export function resolveStageConfig(env: Record<string, string | undefined>): Sta
     // for the zone lookup) it falls back to the generated CloudFront URL.
     domainName: domainName ? `${stage}.${domainName}` : undefined,
     zoneName: domainName,
-    // CLIENT_ORIGIN is prod's override; applying it here would point a
-    // non-prod API's CORS at the prod client.
-    clientOrigin: undefined,
   }
 }

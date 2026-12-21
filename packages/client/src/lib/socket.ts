@@ -1,4 +1,4 @@
-import { API_BASE_URL, WS_BASE_URL } from './config.js'
+import { API_BASE_URL } from './config.js'
 
 // `any`, not `unknown` — callers each know their own event's payload shape
 // (message:new gets a Message, presence events get their own shape, etc.),
@@ -54,18 +54,22 @@ class ManagedSocket {
   // a normal fetch does — this exchanges it for a short-lived ticket first
   // (see GET /auth/ws-ticket), then opens the socket with that as a query
   // param, since browsers also can't set custom headers on a WS handshake.
+  // The same response says where to connect: the WebSocket API is reached
+  // directly, not through the client's origin.
   private async open(): Promise<void> {
     let token: string
+    let url: string
     try {
       const res = await fetch(`${API_BASE_URL}/auth/ws-ticket`, { credentials: 'include' })
       if (!res.ok) throw new Error(`ws-ticket request failed: ${res.status}`)
-      ;({ token } = (await res.json()) as { token: string })
+      ;({ token, url } = (await res.json()) as { token: string; url: string })
+      if (!url) throw new Error('ws-ticket response had no url')
     } catch {
       this.scheduleReconnect()
       return
     }
 
-    const ws = new WebSocket(`${WS_BASE_URL}?token=${encodeURIComponent(token)}`)
+    const ws = new WebSocket(`${url}?token=${encodeURIComponent(token)}`)
     this.ws = ws
 
     ws.onopen = () => {

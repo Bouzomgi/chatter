@@ -70,7 +70,7 @@ describe('Header', () => {
       fireEvent.click(screen.getByRole('button', { name: 'log out' }))
     })
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith('/auth/logout', expect.objectContaining({ method: 'POST' }))
+      expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST' }))
       expect(mockSetUser).toHaveBeenCalledWith(null)
       expect(mockNavigate).toHaveBeenCalledWith('/login')
     })

@@ -7,19 +7,12 @@ describe('resolveStageConfig', () => {
       stage: 'prod',
       stackId: 'ChatterStack',
       domainName: undefined,
-      clientOrigin: undefined,
     })
   })
 
-  it('passes DOMAIN_NAME and CLIENT_ORIGIN through for prod, treating empty strings as unset', () => {
-    expect(resolveStageConfig({ DOMAIN_NAME: 'chitchatter.link', CLIENT_ORIGIN: 'https://www.chitchatter.link' })).toMatchObject({
-      domainName: 'chitchatter.link',
-      clientOrigin: 'https://www.chitchatter.link',
-    })
-    expect(resolveStageConfig({ DOMAIN_NAME: '', CLIENT_ORIGIN: '' })).toMatchObject({
-      domainName: undefined,
-      clientOrigin: undefined,
-    })
+  it('passes DOMAIN_NAME through for prod, treating an empty string as unset', () => {
+    expect(resolveStageConfig({ DOMAIN_NAME: 'chitchatter.link' })).toMatchObject({ domainName: 'chitchatter.link' })
+    expect(resolveStageConfig({ DOMAIN_NAME: '' })).toMatchObject({ domainName: undefined })
   })
 
   it('treats STAGE=prod the same as unset', () => {
@@ -32,7 +25,6 @@ describe('resolveStageConfig', () => {
       stackId: 'ChatterStack-staging',
       domainName: 'staging.chitchatter.link',
       zoneName: 'chitchatter.link',
-      clientOrigin: undefined,
     })
   })
 
@@ -42,13 +34,6 @@ describe('resolveStageConfig', () => {
       domainName: undefined,
       zoneName: undefined,
     })
-  })
-
-  it("never applies prod's CLIENT_ORIGIN to a non-prod stage", () => {
-    expect(
-      resolveStageConfig({ STAGE: 'staging', DOMAIN_NAME: 'chitchatter.link', CLIENT_ORIGIN: 'https://chitchatter.link' })
-        .clientOrigin,
-    ).toBeUndefined()
   })
 
   it.each(['Staging', '1abc', 'has_underscore', 'a.b', 'x'.repeat(21), '-lead'])('rejects invalid stage %j', (stage) => {

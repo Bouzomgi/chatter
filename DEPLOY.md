@@ -48,9 +48,9 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
 
 ## 4. First deploy
 
-Push to `main` (or run the workflow manually). Nothing else is needed: without `DOMAIN_NAME` or `CLIENT_ORIGIN`, the stack points the API's CORS config at its own CloudFront domain, which CloudFormation resolves during the same deploy.
+Push to `main` (or run the workflow manually). Nothing else is needed: the stack serves the client and the API from one CloudFront domain, so there's no origin to configure.
 
-The workflow doesn't set `CLIENT_ORIGIN`. It's still honored as an env var on a local `cdk deploy`, as an override for serving the client from an origin other than the stack's own (e.g. a `www` alias).
+The REST API is served from that same origin (`/api`; CloudFront forwards it to API Gateway), which is what lets the `SameSite=Strict` session cookie work. There is no CORS configuration and no `CLIENT_ORIGIN`. The WebSocket API is reached directly: `/api/auth/ws-ticket` returns its URL along with the one-time ticket.
 
 ## Custom domain (optional)
 
@@ -59,7 +59,7 @@ Set the `DOMAIN_NAME` repo variable (e.g. `chitchatter.link`) to serve the clien
 - The domain is the **apex of a Route 53 hosted zone in the same AWS account** (the stack looks the zone up by name).
 - `AWS_REGION` is `us-east-1` — CloudFront only accepts ACM certificates issued there, and the stack throws otherwise.
 
-The stack then issues a DNS-validated certificate (validation records are added to the zone automatically), attaches it to the distribution, and creates `A`/`AAAA` alias records. `CLIENT_ORIGIN` defaults to `https://<DOMAIN_NAME>` — leave it unset.
+The stack then issues a DNS-validated certificate (validation records are added to the zone automatically), attaches it to the distribution, and creates `A`/`AAAA` alias records.
 
 The first deploy waits on certificate validation, usually a few minutes. Pointing the apex at CloudFront replaces any existing record for that name, so take down or migrate whatever currently serves the domain first.
 
@@ -75,7 +75,7 @@ A second, isolated copy of the stack for testing against real AWS before (and ap
 | WebSocket stage name | `prod` | `staging` |
 | Tags | none | `stage=staging` on every resource |
 
-Staging lives in the same Route 53 zone as prod: with `DOMAIN_NAME=chitchatter.link` it gets its own ACM certificate and `staging.chitchatter.link` alias records. Nothing under the apex is touched. It ignores `CLIENT_ORIGIN` (that override is prod's), so its API's CORS origin is always its own client. The stage name is lowercase letters/digits/hyphens (max 20).
+Staging lives in the same Route 53 zone as prod: with `DOMAIN_NAME=chitchatter.link` it gets its own ACM certificate and `staging.chitchatter.link` alias records. Nothing under the apex is touched. Its API is served from its own client origin, like prod's. The stage name is lowercase letters/digits/hyphens (max 20).
 
 ```sh
 cd packages/server
@@ -88,7 +88,7 @@ Use a different `JWT_SECRET` from prod, so a staging token is never valid in pro
 
 ## What the pipeline actually does
 
-Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`, which deploys a single environment end to end: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client with that deploy's own API URLs baked in via `VITE_API_URL`/`VITE_WS_URL`, syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. Backend and frontend can't deploy in parallel here — the client build depends on knowing the backend's URLs first. The smoke tests are read-only, so they're safe on prod.
+Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`, which deploys a single environment end to end: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client (it calls `/api` on its own origin and learns the WebSocket URL from `/api/auth/ws-ticket`, so nothing from the deploy is baked in), syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. The smoke tests are read-only, so they're safe on prod.
 
 - **Pull requests** (`pr.yml`): after `test` passes, the `staging` job deploys the PR to the shared staging stack and smoke-tests it, so infra and client changes are proven against real AWS before they merge. It's skipped for fork and Dependabot PRs, which don't get repo secrets.
 - **Merge to `main`** (`deploy.yml`): `staging` deploys first, and `prod` only runs if it succeeded (`needs: staging`). A smoke failure on prod fails the run but can't roll the deploy back.

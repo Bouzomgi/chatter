@@ -63,7 +63,7 @@ describe('api client', () => {
   it('sends POST with JSON body', async () => {
     fetchMock.mockResolvedValueOnce(okResponse({}))
     await api.post('/test', { key: 'value' })
-    expect(fetchMock).toHaveBeenCalledWith('/test', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/test', expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({ key: 'value' }),
     }))
@@ -72,13 +72,13 @@ describe('api client', () => {
   it('sends PATCH with no body', async () => {
     fetchMock.mockResolvedValueOnce(okResponse({}))
     await api.patch('/test')
-    expect(fetchMock).toHaveBeenCalledWith('/test', expect.objectContaining({ method: 'PATCH' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/test', expect.objectContaining({ method: 'PATCH' }))
   })
 
   it('sends PUT with JSON body', async () => {
     fetchMock.mockResolvedValueOnce(okResponse({}))
     await api.put('/test', { avatarIndex: 3 })
-    expect(fetchMock).toHaveBeenCalledWith('/test', expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith('/api/test', expect.objectContaining({
       method: 'PUT',
       body: JSON.stringify({ avatarIndex: 3 }),
     }))
@@ -87,7 +87,7 @@ describe('api client', () => {
   it('sends DELETE with no body', async () => {
     fetchMock.mockResolvedValueOnce(okResponse({}))
     await api.delete('/test')
-    expect(fetchMock).toHaveBeenCalledWith('/test', expect.objectContaining({ method: 'DELETE' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/test', expect.objectContaining({ method: 'DELETE' }))
   })
 
   it('throws on 400', async () => {

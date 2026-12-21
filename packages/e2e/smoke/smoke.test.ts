@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
-import { API_URL, CLIENT_ORIGIN, CLIENT_URL, WS_URL } from './env.js'
+import { API_URL, CLIENT_URL, WS_URL } from './env.js'
 
 // Read-only checks against a real deployed environment: nothing here creates
 // or modifies data, so it's safe to run against prod as well as staging.
@@ -34,23 +34,19 @@ describe('API', () => {
     expect(res.status).toBe(401)
   })
 
-  it("allows CORS preflights from the client's own origin, with credentials", async () => {
-    const res = await fetch(`${API_URL}/auth/me`, {
-      method: 'OPTIONS',
-      headers: { Origin: CLIENT_ORIGIN, 'Access-Control-Request-Method': 'GET' },
-    })
-
-    expect(res.headers.get('access-control-allow-origin')).toBe(CLIENT_ORIGIN)
-    expect(res.headers.get('access-control-allow-credentials')).toBe('true')
+  // The REST API is reached through the client's own origin (CloudFront
+  // routes /api/* to API Gateway), so a login cookie is first-party. This
+  // guards the routing, which is easy to get subtly wrong.
+  it('is served from the same origin as the client', () => {
+    expect(new URL(API_URL).origin).toBe(new URL(CLIENT_URL).origin)
   })
 
-  it('does not allow CORS preflights from other origins', async () => {
-    const res = await fetch(`${API_URL}/auth/me`, {
-      method: 'OPTIONS',
-      headers: { Origin: 'https://not-the-client.example.com', 'Access-Control-Request-Method': 'GET' },
-    })
+  it('returns API errors as errors, not as the client app shell', async () => {
+    // A distribution-wide "404 -> index.html" rule would turn this into a 200.
+    const res = await fetch(`${API_URL}/no-such-route`)
 
-    expect(res.headers.get('access-control-allow-origin')).toBeNull()
+    expect(res.status).toBe(404)
+    expect(res.headers.get('content-type') ?? '').not.toContain('text/html')
   })
 })
 
