@@ -1,0 +1,6 @@
+# Automatically requests a review from these owners on any PR that touches a
+# matching path. The last matching pattern wins.
+#
+# Note: GitHub never requests a review from a PR's own author, so this only
+# has an effect on PRs opened by someone else.
+*  @Bouzomgi
