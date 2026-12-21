@@ -8,7 +8,7 @@ Same discipline as the original project: `main` is protected — every feature l
 
 1. Branch per feature/step (see roadmap below).
 2. Push, open a PR.
-3. CI runs `typecheck`, `lint`, `test`, and `pnpm --filter server run synth` (renders the CDK stack to CloudFormation locally — no AWS credentials needed, but it catches broken infra code before it ever reaches an account). For PRs from this repo it then deploys the PR to the shared staging stack and smoke-tests it (see `DEPLOY.md`).
+3. CI runs CodeQL code scanning (`.github/workflows/codeql.yml`, required by the `main` ruleset) alongside `typecheck`, `lint`, `test`, and `pnpm --filter server run synth` (renders the CDK stack to CloudFormation locally — no AWS credentials needed, but it catches broken infra code before it ever reaches an account). For PRs from this repo it then deploys the PR to the shared staging stack and smoke-tests it (see `DEPLOY.md`).
 4. Once AWS credentials are wired up (see `DEPLOY.md`), validate against the real deployed stack the same way the original project validated against its Docker Compose stack — don't skip that step once it's available.
 5. Merge only after CI is green.
 
