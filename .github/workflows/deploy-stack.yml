@@ -81,13 +81,15 @@ jobs:
           echo "distribution_domain=$(out ClientDistributionDomain)" >> "$GITHUB_OUTPUT"
           client_url="$(out ClientUrl)"
           echo "client_url=${client_url}" >> "$GITHUB_OUTPUT"
-          # The API and WebSocket are served from the client's own origin
-          # (CloudFront routes /api/* and /ws to API Gateway).
+          # The REST API is served from the client's own origin (CloudFront
+          # routes /api/* to API Gateway). The WebSocket API is reached
+          # directly; the client learns its URL from /auth/ws-ticket.
           echo "api_url=${client_url}/api" >> "$GITHUB_OUTPUT"
-          echo "ws_url=wss://${client_url#https://}/ws" >> "$GITHUB_OUTPUT"
+          echo "ws_url=$(out WebSocketUrl)" >> "$GITHUB_OUTPUT"
 
-      # No backend URLs baked in: the client calls /api and /ws on its own
-      # origin, so the build doesn't depend on the deploy's outputs.
+      # No backend URLs baked in: the client calls /api on its own origin and
+      # gets the WebSocket URL from /auth/ws-ticket, so the build doesn't depend
+      # on the deploy's outputs.
       - name: Build client
         working-directory: packages/client
         run: pnpm run build

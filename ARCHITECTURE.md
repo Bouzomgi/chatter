@@ -36,7 +36,7 @@ flowchart LR
 | Layer | Service | Notes |
 |---|---|---|
 | Client hosting | S3 + CloudFront | Bucket is private (origin access control). A CloudFront Function rewrites extensionless paths to `/index.html` so React Router deep links work. |
-| Edge routing | CloudFront behaviors | `/api/*` -> HTTP API and `/ws` -> WebSocket API (a function strips the prefix). The whole app is one origin, so the session cookie is first-party and there is no CORS. |
+| Edge routing | CloudFront behavior | `/api/*` -> HTTP API (a function strips the prefix). The client and REST API are one origin, so the session cookie is first-party and there is no CORS. |
 | REST | API Gateway HTTP API | One Lambda per route. Reached through the client's own origin at `/api`. |
 | Realtime | API Gateway WebSocket API | Routes: `$connect`, `$disconnect`, `sendMessage`. Single stage `prod`, auto-deploy. |
 | Compute | Lambda, Node 20, 128 MB default | 10 s timeout on everything except `/health`. Not in a VPC. |
@@ -46,7 +46,7 @@ flowchart LR
 
 | Package | Role |
 |---|---|
-| `packages/client` | React + Vite SPA. Calls `/api` (REST) and `/ws` (native `WebSocket`) on its own origin. |
+| `packages/client` | React + Vite SPA. Calls `/api` (REST) on its own origin and opens a native `WebSocket` to the URL that `/api/auth/ws-ticket` returns. |
 | `packages/shared` | TypeScript types only, consumed via workspace protocol. |
 | `packages/server` | CDK app (`lib/chatter-stack.ts`) and Lambda source: `src/http/*` (REST), `src/ws/*` (WebSocket), `src/lib/*` (DynamoDB access and auth helpers). |
 
@@ -173,7 +173,8 @@ flowchart LR
 - **No URL coupling:** the client calls `/api` and `/ws` on its own origin, so the build doesn't depend on the backend's URLs.
 - **Infra and client are decoupled:** CDK only provisions the bucket and distribution. The built client is synced by the workflow, not by CDK.
 - **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`).
-- **Same-origin API:** the session is an httpOnly `SameSite=Strict; Secure` cookie. Browsers reject such a cookie from a different site's response, so the API can't live on `*.execute-api.amazonaws.com` while the client is on another domain; CloudFront routes both under one origin instead.
+- **Same-origin REST API:** the session is an httpOnly `SameSite=Strict; Secure` cookie. Browsers reject such a cookie from a different site's response, so the REST API can't live on `*.execute-api.amazonaws.com` while the client is on another domain; CloudFront routes both under one origin instead.
+- **WebSocket stays direct:** API Gateway answers 403 to an upgrade arriving via CloudFront, and it doesn't need to be proxied: the handshake authenticates with the one-time ticket in its query string, and browsers apply neither cookies nor CORS to it. The ticket response carries the URL, so the client build needs no backend URL.
 
 ## Cost profile
 

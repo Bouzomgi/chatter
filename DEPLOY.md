@@ -50,7 +50,7 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
 
 Push to `main` (or run the workflow manually). Nothing else is needed: the stack serves the client and the API from one CloudFront domain, so there's no origin to configure.
 
-The API and WebSocket are served from that same origin (`/api`, `/ws`; CloudFront forwards them to API Gateway), which is what lets the `SameSite=Strict` session cookie work. There is no CORS configuration and no `CLIENT_ORIGIN`.
+The REST API is served from that same origin (`/api`; CloudFront forwards it to API Gateway), which is what lets the `SameSite=Strict` session cookie work. There is no CORS configuration and no `CLIENT_ORIGIN`. The WebSocket API is reached directly: `/api/auth/ws-ticket` returns its URL along with the one-time ticket.
 
 ## Custom domain (optional)
 
@@ -88,7 +88,7 @@ Use a different `JWT_SECRET` from prod, so a staging token is never valid in pro
 
 ## What the pipeline actually does
 
-Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`, which deploys a single environment end to end: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client (it calls `/api` and `/ws` on its own origin, so nothing from the deploy is baked in), syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. The smoke tests are read-only, so they're safe on prod.
+Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`, which deploys a single environment end to end: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client (it calls `/api` on its own origin and learns the WebSocket URL from `/api/auth/ws-ticket`, so nothing from the deploy is baked in), syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. The smoke tests are read-only, so they're safe on prod.
 
 - **Pull requests** (`pr.yml`): after `test` passes, the `staging` job deploys the PR to the shared staging stack and smoke-tests it, so infra and client changes are proven against real AWS before they merge. It's skipped for fork and Dependabot PRs, which don't get repo secrets.
 - **Merge to `main`** (`deploy.yml`): `staging` deploys first, and `prod` only runs if it succeeded (`needs: staging`). A smoke failure on prod fails the run but can't roll the deploy back.

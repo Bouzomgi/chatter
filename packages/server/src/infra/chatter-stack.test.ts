@@ -81,26 +81,39 @@ describe('ChatterStack same-origin API routing', () => {
   const distributionConfig = (template: Template) =>
     Object.values(template.findResources('AWS::CloudFront::Distribution'))[0].Properties.DistributionConfig
 
-  it('routes /api/* and /ws through the distribution to the two APIs, uncached, over HTTPS', () => {
+  it('routes /api/* through the distribution to the HTTP API, uncached, over HTTPS', () => {
     const config = distributionConfig(synth({}))
-    const byPattern = Object.fromEntries(config.CacheBehaviors.map((b: { PathPattern: string }) => [b.PathPattern, b]))
 
-    expect(Object.keys(byPattern).sort()).toEqual(['/api/*', '/ws'])
-    for (const behavior of Object.values(byPattern) as Array<Record<string, unknown>>) {
-      expect(behavior.ViewerProtocolPolicy).toBe('https-only')
-      expect(behavior.AllowedMethods).toEqual(['GET', 'HEAD', 'OPTIONS', 'PUT', 'PATCH', 'POST', 'DELETE'])
-      // Managed CachingDisabled and AllViewerExceptHostHeader policies.
-      expect(behavior.CachePolicyId).toBe('4135ea2d-6df8-44a3-9df3-4b5a84be39ad')
-      expect(behavior.OriginRequestPolicyId).toBe('b689b0a8-53d0-40ab-baf2-68738e2966ac')
-      expect(behavior.FunctionAssociations).toHaveLength(1)
-    }
+    expect(config.CacheBehaviors).toHaveLength(1)
+    const [behavior] = config.CacheBehaviors
+    expect(behavior.PathPattern).toBe('/api/*')
+    expect(behavior.ViewerProtocolPolicy).toBe('https-only')
+    expect(behavior.AllowedMethods).toEqual(['GET', 'HEAD', 'OPTIONS', 'PUT', 'PATCH', 'POST', 'DELETE'])
+    // Managed CachingDisabled and AllViewerExceptHostHeader policies.
+    expect(behavior.CachePolicyId).toBe('4135ea2d-6df8-44a3-9df3-4b5a84be39ad')
+    expect(behavior.OriginRequestPolicyId).toBe('b689b0a8-53d0-40ab-baf2-68738e2966ac')
+    expect(behavior.FunctionAssociations).toHaveLength(1)
   })
 
-  it("points the WebSocket origin at the API's stage", () => {
-    const template = synth({ stage: 'staging' })
-    const origins = distributionConfig(template).Origins as Array<{ OriginPath?: string }>
+  it('does not route the WebSocket API through CloudFront', () => {
+    // API Gateway rejects an upgrade arriving via CloudFront with a 403.
+    const config = distributionConfig(synth({ stage: 'staging' }))
 
-    expect(origins.map((o) => o.OriginPath).filter(Boolean)).toEqual(['/staging'])
+    expect(config.CacheBehaviors.map((b: { PathPattern: string }) => b.PathPattern)).not.toContain('/ws')
+    expect((config.Origins as Array<{ OriginPath?: string }>).some((o) => o.OriginPath)).toBe(false)
+  })
+
+  it('tells the client the WebSocket URL through the ws-ticket function', () => {
+    const template = synth({ stage: 'staging' })
+
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: Match.objectLike({ WS_URL: Match.anyValue() }) },
+      Handler: Match.stringLikeRegexp('index.handler'),
+    })
+    const withWsUrl = Object.values(template.findResources('AWS::Lambda::Function')).filter(
+      (f) => (f.Properties.Environment?.Variables ?? {}).WS_URL !== undefined,
+    )
+    expect(withWsUrl).toHaveLength(1)
   })
 
   it('serves client-side routes via a function on the client behavior, not distribution-wide error pages', () => {
@@ -112,10 +125,9 @@ describe('ChatterStack same-origin API routing', () => {
     expect(config.DefaultCacheBehavior.FunctionAssociations).toHaveLength(1)
   })
 
-  it('has no CORS configuration (everything is same-origin)', () => {
+  it('has no CORS configuration (the REST API is same-origin)', () => {
     const template = synth({})
 
-    template.hasResourceProperties('AWS::ApiGatewayV2::Api', { Name: 'HttpApi' })
     expect(JSON.stringify(template.toJSON())).not.toContain('CorsConfiguration')
   })
 })

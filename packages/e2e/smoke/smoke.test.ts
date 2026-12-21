@@ -34,12 +34,11 @@ describe('API', () => {
     expect(res.status).toBe(401)
   })
 
-  // The API is reached through the client's own origin (CloudFront routes
-  // /api/* to API Gateway), so a login cookie is first-party. These guard the
-  // routing, which is easy to get subtly wrong.
+  // The REST API is reached through the client's own origin (CloudFront
+  // routes /api/* to API Gateway), so a login cookie is first-party. This
+  // guards the routing, which is easy to get subtly wrong.
   it('is served from the same origin as the client', () => {
     expect(new URL(API_URL).origin).toBe(new URL(CLIENT_URL).origin)
-    expect(new URL(WS_URL).host).toBe(new URL(CLIENT_URL).host)
   })
 
   it('returns API errors as errors, not as the client app shell', async () => {

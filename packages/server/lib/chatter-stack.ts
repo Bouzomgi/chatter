@@ -265,6 +265,10 @@ export class ChatterStack extends Stack {
     // management API, not a DynamoDB permission — needs its own grant.
     webSocketStage.grantManagementApiAccess(sendMessageFn)
 
+    // Told to the client by /auth/ws-ticket. Set here, after the stage exists;
+    // the WebSocket API doesn't depend on this function, so there's no cycle.
+    wsTicketFn.addEnvironment('WS_URL', webSocketStage.url)
+
     // --- REST: users/conversations ---
     const restEnv = {
       JWT_SECRET: props.jwtSecret,
@@ -370,29 +374,30 @@ export class ChatterStack extends Stack {
       })
     }
 
-    // The browser only ever talks to this distribution. Besides serving the
-    // client from S3, it forwards /api/* to the HTTP API and /ws to the
-    // WebSocket API, which makes the whole app same-origin: the httpOnly
-    // SameSite=Strict session cookie is first-party (a cookie set by a
-    // different site's API, like *.execute-api.amazonaws.com, is rejected by
-    // browsers), and CORS isn't needed at all.
+    // The browser talks to this distribution for the client AND the REST API:
+    // /api/* is forwarded to the HTTP API, which makes them same-origin. That
+    // is what lets the httpOnly SameSite=Strict session cookie work (a cookie
+    // set by a different site's API, like *.execute-api.amazonaws.com, is
+    // rejected by browsers) and makes CORS unnecessary.
+    //
+    // The WebSocket API is deliberately NOT routed through here: API Gateway
+    // answers 403 to an upgrade that arrives via CloudFront (a valid ticket
+    // connects directly and 403s through CloudFront, while plain HTTP through
+    // the same behavior works). It doesn't need to be: a WebSocket handshake
+    // authenticates with the one-time ticket in its query string and browsers
+    // apply neither cookie nor CORS rules to it. The client learns the URL
+    // from /auth/ws-ticket (WS_URL below).
     const apiOrigin = new origins.HttpOrigin(Fn.select(2, Fn.split('/', httpApi.apiEndpoint)), {
       protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
     })
-    // webSocketStage.url is wss://<host>/<stage>; the stage is the origin path
-    // because the WebSocket API only answers under it.
-    const wsOrigin = new origins.HttpOrigin(Fn.select(2, Fn.split('/', webSocketStage.url)), {
-      protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
-      originPath: `/${webSocketStage.stageName}`,
-    })
 
-    // The APIs' routes have no prefix (/auth/login, not /api/auth/login), so
+    // The API's routes have no prefix (/auth/login, not /api/auth/login), so
     // the prefix CloudFront routed on is stripped before forwarding.
     const stripPrefixFn = new cloudfront.Function(this, 'StripApiPrefixFn', {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(`function handler(event) {
   var request = event.request;
-  request.uri = request.uri.replace(/^\\/(api|ws)(?=\\/|$)/, '') || '/';
+  request.uri = request.uri.replace(/^\\/api(?=\\/|$)/, '') || '/';
   return request;
 }`),
     })
@@ -432,7 +437,6 @@ export class ChatterStack extends Stack {
       },
       additionalBehaviors: {
         '/api/*': apiBehavior(apiOrigin),
-        '/ws': apiBehavior(wsOrigin),
       },
     })
 
