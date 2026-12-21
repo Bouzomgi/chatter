@@ -1,0 +1,112 @@
+name: Deploy stack
+
+# Deploys one environment end to end — infra, client build, S3 sync, cache
+# invalidation, smoke tests. Called by pr.yml (staging, on every PR) and
+# deploy.yml (staging, then prod on merge to main), so both environments go
+# through exactly the same steps.
+on:
+  workflow_call:
+    inputs:
+      stage:
+        description: "Which environment to deploy: 'staging' or 'prod'"
+        required: true
+        type: string
+    secrets:
+      AWS_DEPLOY_ROLE_ARN:
+        required: true
+      JWT_SECRET:
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # A stuck CloudFormation wait (e.g. an ACM cert that can't validate) would
+    # otherwise hang until the OIDC session expires after an hour.
+    timeout-minutes: 30
+    # One deploy per environment at a time, queued rather than cancelled, so
+    # two runs never update the same stack concurrently. GitHub keeps only one
+    # waiting run per group: if a third arrives, the older waiting one is
+    # cancelled in favor of the newest.
+    concurrency:
+      group: deploy-${{ inputs.stage }}
+      cancel-in-progress: false
+    env:
+      STAGE: ${{ inputs.stage }}
+      # prod keeps the original stack id; every other stage is ChatterStack-<stage>.
+      STACK_NAME: ${{ inputs.stage == 'prod' && 'ChatterStack' || format('ChatterStack-{0}', inputs.stage) }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with: { version: 9.15.4 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 20, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      # An empty secret would deploy fine and then fail at Lambda cold start
+      # (the server rejects short secrets), so catch it here instead.
+      - name: Check JWT secret
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        run: |
+          if [ "${#JWT_SECRET}" -lt 32 ]; then
+            echo "::error::The JWT secret for '$STAGE' is missing or shorter than 32 characters. Set it in Settings -> Secrets and variables -> Actions (see DEPLOY.md)."
+            exit 1
+          fi
+
+      # TODO: pin to a commit SHA once verified, matching every other action
+      # in this repo (see DEPLOY.md for the role/secrets this depends on).
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # Provisions/updates the backend first — the client build below needs
+      # this deploy's own API URLs, so backend and frontend can't deploy in
+      # parallel.
+      - name: Deploy backend (CDK)
+        working-directory: packages/server
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          # Apex of the Route 53 zone. prod is served from it; other stages
+          # from <stage>.<DOMAIN_NAME> (see packages/server/lib/stage.ts).
+          # CORS defaults to the stage's own client origin — see DEPLOY.md.
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+        run: pnpm exec cdk deploy --require-approval never --outputs-file cdk-outputs.json
+
+      - name: Read stack outputs
+        id: outputs
+        working-directory: packages/server
+        run: |
+          out() { jq -r --arg s "$STACK_NAME" --arg k "$1" '.[$s][$k]' cdk-outputs.json; }
+          echo "http_api_url=$(out HttpApiUrl)" >> "$GITHUB_OUTPUT"
+          echo "ws_url=$(out WebSocketUrl)" >> "$GITHUB_OUTPUT"
+          echo "bucket=$(out ClientBucketName)" >> "$GITHUB_OUTPUT"
+          echo "distribution_id=$(out ClientDistributionId)" >> "$GITHUB_OUTPUT"
+          echo "distribution_domain=$(out ClientDistributionDomain)" >> "$GITHUB_OUTPUT"
+          echo "client_url=$(out ClientUrl)" >> "$GITHUB_OUTPUT"
+
+      - name: Build client
+        working-directory: packages/client
+        env:
+          VITE_API_URL: ${{ steps.outputs.outputs.http_api_url }}
+          VITE_WS_URL: ${{ steps.outputs.outputs.ws_url }}
+        run: pnpm run build
+
+      - name: Sync client to S3
+        run: aws s3 sync packages/client/dist "s3://${{ steps.outputs.outputs.bucket }}" --delete
+
+      - name: Invalidate CloudFront cache
+        run: aws cloudfront create-invalidation --distribution-id "${{ steps.outputs.outputs.distribution_id }}" --paths "/*"
+
+      # Read-only checks against what was just deployed (see
+      # packages/e2e/README.md). The client check retries for a couple of
+      # minutes, since the invalidation above is asynchronous.
+      - name: Smoke test
+        env:
+          API_URL: ${{ steps.outputs.outputs.http_api_url }}
+          WS_URL: ${{ steps.outputs.outputs.ws_url }}
+          CLIENT_URL: ${{ steps.outputs.outputs.client_url }}
+        run: pnpm --filter @chatter/e2e run smoke
+
+      - name: Print deployed URL
+        run: echo "${STAGE} deployed to ${{ steps.outputs.outputs.client_url }}"
