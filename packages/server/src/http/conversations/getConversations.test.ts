@@ -81,4 +81,47 @@ describe('getConversations handler', () => {
       unread: true,
     })
   })
+
+  it('lists the conversation with the most recent message first', async () => {
+    const messageAt = (conversationId: string, createdAt: string) => ({
+      conversationId,
+      sortKey: `${createdAt}#${conversationId}-msg`,
+      id: `${conversationId}-msg`,
+      senderId: 'user-2',
+      body: conversationId,
+      createdAt,
+    })
+    // Created in this order, but "old" has the oldest message and "newest" the newest.
+    const latest: Record<string, ReturnType<typeof messageAt>> = {
+      old: messageAt('old', '2026-01-02T00:00:00.000Z'),
+      newest: messageAt('newest', '2026-01-05T00:00:00.000Z'),
+      middle: messageAt('middle', '2026-01-03T00:00:00.000Z'),
+    }
+
+    ddbMock.on(GetCommand, { TableName: 'ConversationsTableTest' }).callsFake((input) => ({
+      Item: { conversationId: input.Key.conversationId, createdAt: '2026-01-01T00:00:00.000Z' },
+    }))
+    ddbMock
+      .on(QueryCommand, { TableName: 'ParticipantsTableTest' })
+      .callsFake((input) => ({
+        Items: [
+          { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-1', seen: true },
+          { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-2', seen: true },
+        ],
+      }))
+    ddbMock
+      .on(QueryCommand, { TableName: 'ParticipantsTableTest', IndexName: 'ByUserIndex' })
+      .resolves({ Items: [{ conversationId: 'old' }, { conversationId: 'newest' }, { conversationId: 'middle' }] })
+    ddbMock
+      .on(QueryCommand, { TableName: 'MessagesTableTest' })
+      .callsFake((input) => ({ Items: [latest[input.ExpressionAttributeValues[':conversationId']]] }))
+    ddbMock
+      .on(BatchGetCommand)
+      .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+
+    const result = await handler(fakeEvent({ cookies: [`token=${token}`] }), {} as never, () => undefined)
+
+    const ids = JSON.parse((result as { body: string }).body).map((c: { id: string }) => c.id)
+    expect(ids).toEqual(['newest', 'middle', 'old'])
+  })
 })

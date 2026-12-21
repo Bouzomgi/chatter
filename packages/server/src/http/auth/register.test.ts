@@ -51,4 +51,16 @@ describe('register handler', () => {
     const result = await handler(fakeEvent({ body: { username: 'alice' } }), {} as never, () => undefined)
     expect(result).toMatchObject({ statusCode: 400 })
   })
+
+  it('does not swallow unexpected database errors as a 409', async () => {
+    ddbMock.on(TransactWriteCommand).rejects(new Error('dynamo is down'))
+
+    await expect(
+      handler(
+        fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2' } }),
+        {} as never,
+        () => undefined,
+      ),
+    ).rejects.toThrow('dynamo is down')
+  })
 })

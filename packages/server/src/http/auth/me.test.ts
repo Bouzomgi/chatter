@@ -43,4 +43,13 @@ describe('me handler', () => {
     expect(body).toMatchObject({ username: 'alice', avatarIndex: 3 })
     expect(body.passwordHash).toBeUndefined()
   })
+
+  it('returns 401 when the token is valid but the user no longer exists', async () => {
+    ddbMock.on(GetCommand).resolves({})
+    const token = issueToken('deleted-user')
+
+    const result = await handler(fakeEvent({ cookies: [`token=${token}`] }), {} as never, () => undefined)
+
+    expect(result).toMatchObject({ statusCode: 401 })
+  })
 })

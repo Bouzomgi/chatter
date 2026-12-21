@@ -115,4 +115,18 @@ describe('sendMessage handler', () => {
     expect(result).toMatchObject({ statusCode: 200 })
     expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(2) // Connections + ConnectionUsers cleanup, stale-conn only
   })
+
+  it('does not swallow unexpected errors from delivering to a connection', async () => {
+    ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
+    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: { conversationId: 'convo-1', userId: 'user-1' } })
+    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [{ connectionId: 'sender-conn' }] })
+    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Items: [{ conversationId: 'convo-1', userId: 'user-1', seen: true }] })
+    ddbMock.on(PutCommand).resolves({})
+    ddbMock.on(UpdateCommand).resolves({})
+    apiGwMock.on(PostToConnectionCommand).rejects(new Error('throttled'))
+
+    await expect(
+      handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined),
+    ).rejects.toThrow('throttled')
+  })
 })

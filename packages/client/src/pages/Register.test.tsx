@@ -114,4 +114,9 @@ describe('Register', () => {
     await act(async () => { clickSubmit() })
     await waitFor(() => expect(screen.getByText('Could not connect to server')).toBeDefined())
   })
+
+  it('links to the login page', () => {
+    render(<Register />)
+    expect(screen.getByText('login?').getAttribute('href')).toBe('/login')
+  })
 })

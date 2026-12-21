@@ -62,4 +62,11 @@ describe('login handler', () => {
 
     expect(result).toMatchObject({ statusCode: 401 })
   })
+
+  it('rejects a body with missing fields with 400', async () => {
+    for (const body of [{}, { email: 'alice@example.com' }, { password: 'hunter2' }]) {
+      const result = await handler(fakeEvent({ body }), {} as never, () => undefined)
+      expect(result).toMatchObject({ statusCode: 400 })
+    }
+  })
 })
