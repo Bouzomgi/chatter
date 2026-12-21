@@ -18,9 +18,8 @@ new ChatterStack(app, 'ChatterStack', {
   // with no secrets configured. A real `cdk deploy` must pass the real
   // secret, e.g. via `JWT_SECRET=... cdk deploy`.
   jwtSecret: process.env.JWT_SECRET ?? 'unsafe-dev-secret-do-not-deploy-with-this-value',
-  // Unset on a from-scratch deploy without DOMAIN_NAME — see DEPLOY.md for
-  // the two-step bootstrap this requires. With DOMAIN_NAME set it defaults to
-  // https://<DOMAIN_NAME>, so this can stay unset.
+  // Optional override — when unset, the stack derives it (custom domain, else
+  // its own CloudFront domain), so a from-scratch deploy needs no bootstrap.
   // `|| undefined`: an unset GitHub Actions variable arrives as '', not unset.
   clientOrigin: process.env.CLIENT_ORIGIN || undefined,
 })

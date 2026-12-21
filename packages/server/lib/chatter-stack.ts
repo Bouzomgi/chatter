@@ -28,10 +28,10 @@ export interface ChatterStackProps extends StackProps {
   jwtSecret: string
   /**
    * The deployed client's origin, for credentialed CORS (which the spec
-   * forbids combining with a wildcard). Chicken-and-egg on a from-scratch
-   * deploy: the CloudFront domain below doesn't exist until this stack
-   * deploys once. Defaults to localhost for that first deploy; pass the real
-   * CloudFront domain on the second deploy once it's known (see DEPLOY.md).
+   * forbids combining with a wildcard). Optional override: when unset, it
+   * defaults to `https://<domainName>` if a custom domain is set, else this
+   * stack's own CloudFront domain (resolved by CloudFormation at deploy
+   * time, so no second deploy is needed).
    */
   clientOrigin?: string
   /**
@@ -51,10 +51,6 @@ export interface ChatterStackProps extends StackProps {
 export class ChatterStack extends Stack {
   constructor(scope: Construct, id: string, props: ChatterStackProps) {
     super(scope, id, props)
-
-    const clientOrigin =
-      props.clientOrigin ??
-      (props.domainName ? `https://${props.domainName}` : 'http://localhost:5173')
 
     // --- Data layer ---
     // DESTROY is fine while there's no real data in these tables; revisit
@@ -132,6 +128,58 @@ export class ChatterStack extends Stack {
       ...tableDefaults,
       partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
     })
+
+    // --- Static client hosting ---
+    // CDK only provisions the bucket and distribution — the actual build
+    // artifacts are synced in by the deploy workflow (aws s3 sync + a
+    // CloudFront invalidation), not by CDK itself. That decouples "infra
+    // changed" deploys from "client code changed" deploys, and avoids the
+    // ordering problem of needing the client already built (with this
+    // stack's own API URLs baked in) before this stack finishes deploying.
+    const clientBucket = new s3.Bucket(this, 'ClientBucket', {
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+    })
+
+    let zone: route53.IHostedZone | undefined
+    let certificate: acm.ICertificate | undefined
+    if (props.domainName) {
+      if (this.region !== 'us-east-1') {
+        throw new Error('A custom domain requires deploying to us-east-1 (CloudFront certificates must live there)')
+      }
+      zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: props.domainName })
+      certificate = new acm.Certificate(this, 'ClientCertificate', {
+        domainName: props.domainName,
+        validation: acm.CertificateValidation.fromDns(zone),
+      })
+    }
+
+    const distribution = new cloudfront.Distribution(this, 'ClientDistribution', {
+      domainNames: props.domainName ? [props.domainName] : undefined,
+      certificate,
+      defaultRootObject: 'index.html',
+      defaultBehavior: {
+        origin: origins.S3BucketOrigin.withOriginAccessControl(clientBucket),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      },
+      // React Router does client-side routing — any path CloudFront can't
+      // find in the bucket (e.g. /settings on a hard refresh) should still
+      // serve index.html and let the client router take over.
+      errorResponses: [
+        { httpStatus: 403, responseHttpStatus: 200, responsePagePath: '/index.html' },
+        { httpStatus: 404, responseHttpStatus: 200, responsePagePath: '/index.html' },
+      ],
+    })
+
+    // With no explicit origin and no custom domain, point CORS at this
+    // stack's own CloudFront domain. It's a CloudFormation reference, not a
+    // string — resolved at deploy time, after the distribution is created —
+    // so a from-scratch deploy gets the right origin in one pass. (The
+    // distribution doesn't depend on the API, so there's no cycle.)
+    const clientOrigin =
+      props.clientOrigin ??
+      (props.domainName ? `https://${props.domainName}` : `https://${distribution.distributionDomainName}`)
 
     // --- API layer ---
     const httpApi = new HttpApi(this, 'HttpApi', {
@@ -341,49 +389,6 @@ export class ChatterStack extends Stack {
       path: '/conversations/{id}/read',
       methods: [HttpMethod.PATCH],
       integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
-    })
-
-    // --- Static client hosting ---
-    // CDK only provisions the bucket and distribution — the actual build
-    // artifacts are synced in by the deploy workflow (aws s3 sync + a
-    // CloudFront invalidation), not by CDK itself. That decouples "infra
-    // changed" deploys from "client code changed" deploys, and avoids the
-    // ordering problem of needing the client already built (with this
-    // stack's own API URLs baked in) before this stack finishes deploying.
-    const clientBucket = new s3.Bucket(this, 'ClientBucket', {
-      removalPolicy: RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
-      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
-    })
-
-    let zone: route53.IHostedZone | undefined
-    let certificate: acm.ICertificate | undefined
-    if (props.domainName) {
-      if (this.region !== 'us-east-1') {
-        throw new Error('A custom domain requires deploying to us-east-1 (CloudFront certificates must live there)')
-      }
-      zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: props.domainName })
-      certificate = new acm.Certificate(this, 'ClientCertificate', {
-        domainName: props.domainName,
-        validation: acm.CertificateValidation.fromDns(zone),
-      })
-    }
-
-    const distribution = new cloudfront.Distribution(this, 'ClientDistribution', {
-      domainNames: props.domainName ? [props.domainName] : undefined,
-      certificate,
-      defaultRootObject: 'index.html',
-      defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(clientBucket),
-        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-      },
-      // React Router does client-side routing — any path CloudFront can't
-      // find in the bucket (e.g. /settings on a hard refresh) should still
-      // serve index.html and let the client router take over.
-      errorResponses: [
-        { httpStatus: 403, responseHttpStatus: 200, responsePagePath: '/index.html' },
-        { httpStatus: 404, responseHttpStatus: 200, responsePagePath: '/index.html' },
-      ],
     })
 
     if (zone && props.domainName) {

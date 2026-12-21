@@ -21,8 +21,16 @@ describe('ChatterStack custom domain', () => {
 
     template.resourceCountIs('AWS::CertificateManager::Certificate', 0)
     template.resourceCountIs('AWS::Route53::RecordSet', 0)
+  })
+
+  it("defaults CORS to the stack's own CloudFront domain without a domain or origin", () => {
+    const template = synth({})
+
+    const [distributionId] = Object.keys(template.findResources('AWS::CloudFront::Distribution'))
     template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
-      CorsConfiguration: Match.objectLike({ AllowOrigins: ['http://localhost:5173'] }),
+      CorsConfiguration: Match.objectLike({
+        AllowOrigins: [{ 'Fn::Join': ['', ['https://', { 'Fn::GetAtt': [distributionId, 'DomainName'] }]] }],
+      }),
     })
   })
 

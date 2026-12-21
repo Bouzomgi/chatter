@@ -43,19 +43,14 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
 
 **Variables** (same page, Variables tab):
 - `AWS_REGION` — e.g. `us-east-1`. Must be `us-east-1` if you use a custom domain.
-- `DOMAIN_NAME` — optional, e.g. `chitchatter.link`. See "Custom domain" below; if set, skip the two-step bootstrap.
-- `CLIENT_ORIGIN` — leave unset for now (see the bootstrap note below)
+- `DOMAIN_NAME` — optional, e.g. `chitchatter.link`. See "Custom domain" below.
+- `CLIENT_ORIGIN` — optional; leave unset unless you serve the client from an origin other than the stack's own (see step 4)
 
-## 4. First deploy — a two-step bootstrap (no custom domain)
+## 4. First deploy
 
-Skip this section if you set `DOMAIN_NAME` — see "Custom domain" below.
+Push to `main` (or run the workflow manually). Nothing else is needed: without `DOMAIN_NAME` or `CLIENT_ORIGIN`, the stack points the API's CORS config at its own CloudFront domain, which CloudFormation resolves during the same deploy.
 
-`ChatterStack`'s CORS config needs the client's real origin (credentialed CORS can't use a wildcard), but that origin is the CloudFront domain the stack itself creates — it doesn't exist before the first deploy.
-
-1. Push to `main` with `CLIENT_ORIGIN` unset. The stack deploys with CORS pointed at `http://localhost:5173` (harmless — nothing depends on that being right yet) and creates the CloudFront distribution.
-2. Find `ClientDistributionDomain` in the workflow's "Read stack outputs" step (or `aws cloudformation describe-stacks --stack-name ChatterStack`).
-3. Set the `CLIENT_ORIGIN` repo variable to `https://<that domain>`.
-4. Push again (or re-run the workflow). This redeploy updates CORS to the real origin — everything after this is a normal single-step deploy.
+`CLIENT_ORIGIN` is now only an optional override, for serving the client from an origin other than the stack's own (e.g. a `www` alias).
 
 ## Custom domain (optional)
 
@@ -64,7 +59,7 @@ Set the `DOMAIN_NAME` repo variable (e.g. `chitchatter.link`) to serve the clien
 - The domain is the **apex of a Route 53 hosted zone in the same AWS account** (the stack looks the zone up by name).
 - `AWS_REGION` is `us-east-1` — CloudFront only accepts ACM certificates issued there, and the stack throws otherwise.
 
-The stack then issues a DNS-validated certificate (validation records are added to the zone automatically), attaches it to the distribution, and creates `A`/`AAAA` alias records. `CLIENT_ORIGIN` defaults to `https://<DOMAIN_NAME>`, so the two-step bootstrap above is unnecessary — leave `CLIENT_ORIGIN` unset.
+The stack then issues a DNS-validated certificate (validation records are added to the zone automatically), attaches it to the distribution, and creates `A`/`AAAA` alias records. `CLIENT_ORIGIN` defaults to `https://<DOMAIN_NAME>` — leave it unset.
 
 The first deploy waits on certificate validation, usually a few minutes. Pointing the apex at CloudFront replaces any existing record for that name, so take down or migrate whatever currently serves the domain first.
 
