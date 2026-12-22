@@ -4,12 +4,14 @@ version: 2
 # ecosystem rather than a dozen. Major versions stay separate: they're the
 # ones that need a human to read the release notes.
 updates:
-  # The pnpm workspace: the root and each package. (Dependabot's "npm"
-  # ecosystem covers pnpm; it reads pnpm-lock.yaml.)
+  # The pnpm workspace, from the root only. All packages share the one
+  # pnpm-lock.yaml at the root, and Dependabot reads the workspace from there,
+  # so a root entry updates every package's dependencies and the lockfile
+  # together. (Listing each package directory as well opened per-package PRs
+  # that changed one package.json but not the shared lockfile, so they failed
+  # `pnpm install --frozen-lockfile` and duplicated the root PRs.)
   - package-ecosystem: npm
-    directories:
-      - "/"
-      - "/packages/*"
+    directory: "/"
     schedule:
       interval: weekly
       day: monday
@@ -17,6 +19,11 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     groups:
+      # Vite, Vitest and its plugins have to move together: Vitest bundles its
+      # own Vite types, so a newer Vite alone breaks typecheck. Includes major
+      # versions on purpose (see the upgrade tracked in #49).
+      vite-and-vitest:
+        patterns: ["vite", "vite-*", "vitest", "@vitest/*", "@vitejs/*"]
       minor-and-patch:
         update-types: [minor, patch]
 
