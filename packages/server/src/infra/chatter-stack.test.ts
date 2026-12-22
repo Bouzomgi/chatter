@@ -309,3 +309,18 @@ describe('ChatterStack data protection', () => {
     }
   })
 })
+
+describe('ChatterStack security headers', () => {
+  // AWS's managed SecurityHeadersPolicy.
+  const SECURITY_HEADERS_POLICY_ID = '67f7725c-6f97-4210-82d7-5512b31e9d03'
+
+  it('attaches the managed security headers policy to the client and API behaviors', () => {
+    const config = Object.values(synth({}).findResources('AWS::CloudFront::Distribution'))[0].Properties
+      .DistributionConfig
+
+    expect(config.DefaultCacheBehavior.ResponseHeadersPolicyId).toBe(SECURITY_HEADERS_POLICY_ID)
+    for (const behavior of config.CacheBehaviors) {
+      expect(behavior.ResponseHeadersPolicyId).toBe(SECURITY_HEADERS_POLICY_ID)
+    }
+  })
+})

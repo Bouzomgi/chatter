@@ -20,6 +20,20 @@ async function fetchEventually(url: string, accept: (res: Response) => boolean, 
   }
 }
 
+describe('security headers', () => {
+  it.each([
+    ['the client', () => `${CLIENT_URL}/`],
+    ['the API', () => `${API_URL}/health`],
+  ])('are set on %s', async (_name, url) => {
+    const res = await fetch(url())
+
+    expect(res.headers.get('strict-transport-security')).toMatch(/max-age=\d+/)
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN')
+    expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
+  })
+})
+
 describe('API', () => {
   it('reports healthy', async () => {
     const res = await fetch(`${API_URL}/health`)

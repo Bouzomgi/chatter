@@ -482,6 +482,7 @@ export class ChatterStack extends Stack {
       cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
       originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
       functionAssociations: [{ function: stripPrefixFn, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
+      responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
     })
 
     const distribution = new cloudfront.Distribution(this, 'ClientDistribution', {
@@ -492,6 +493,9 @@ export class ChatterStack extends Stack {
         origin: origins.S3BucketOrigin.withOriginAccessControl(clientBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         functionAssociations: [{ function: spaRewriteFn, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
+        // AWS's managed policy: HSTS, nosniff, X-Frame-Options, Referrer-Policy.
+        // A Content-Security-Policy is a separate step (it can break the app).
+        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
       },
       additionalBehaviors: {
         '/api/*': apiBehavior(apiOrigin),
