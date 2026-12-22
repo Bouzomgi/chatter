@@ -20,7 +20,7 @@ flowchart LR
         WS["WebSocket API<br/>stage: prod"]
     end
 
-    subgraph Compute["Lambda (Node 20)"]
+    subgraph Compute["Lambda (Node 24)"]
         RestFns["REST handlers<br/>auth, users, conversations"]
         WsFns["WS handlers<br/>onConnect, onDisconnect, sendMessage"]
     end
@@ -39,7 +39,7 @@ flowchart LR
 | Edge routing | CloudFront behavior | `/api/*` -> HTTP API (a function strips the prefix). The client and REST API are one origin, so the session cookie is first-party and there is no CORS. |
 | REST | API Gateway HTTP API | One Lambda per route. Reached through the client's own origin at `/api`. |
 | Realtime | API Gateway WebSocket API | Routes: `$connect`, `$disconnect`, `sendMessage`. Single stage `prod`, auto-deploy. |
-| Compute | Lambda, Node 20, 128 MB default | 10 s timeout on everything except `/health`. Not in a VPC. |
+| Compute | Lambda, Node 24, 128 MB default | 10 s timeout on everything except `/health`. Not in a VPC. |
 | Storage | DynamoDB, on-demand | Removal policy `DESTROY` for now (see Known gaps). |
 
 ## Packages

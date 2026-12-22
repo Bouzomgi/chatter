@@ -250,3 +250,18 @@ describe('ChatterStack API throttling', () => {
     })
   })
 })
+
+describe('ChatterStack Lambda runtime', () => {
+  // AWS deprecates Node runtimes on a schedule (see issue #64); a function left
+  // on an old one would eventually stop being deployable. Every function the
+  // stack defines should be on the same, current runtime.
+  it('runs every function on nodejs24.x', () => {
+    const template = synth({})
+    const runtimes = Object.values(template.findResources('AWS::Lambda::Function')).map(
+      (fn) => fn.Properties.Runtime,
+    )
+
+    expect(runtimes.length).toBeGreaterThan(0)
+    expect(new Set(runtimes)).toEqual(new Set(['nodejs24.x']))
+  })
+})

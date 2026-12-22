@@ -157,7 +157,7 @@ export class ChatterStack extends Stack {
 
     const healthFn = new NodejsFunction(this, 'HealthFn', {
       entry: path.join(__dirname, '../src/http/health.ts'),
-      runtime: Runtime.NODEJS_20_X,
+      runtime: Runtime.NODEJS_24_X,
     })
     httpApi.addRoutes({
       path: '/health',
@@ -182,7 +182,7 @@ export class ChatterStack extends Stack {
     const authFn = (name: string, entry: string, memorySize?: number) =>
       new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
-        runtime: Runtime.NODEJS_20_X,
+        runtime: Runtime.NODEJS_24_X,
         timeout: Duration.seconds(10),
         memorySize,
         environment: authEnv,
@@ -261,7 +261,7 @@ export class ChatterStack extends Stack {
     const wsFn = (name: string, entry: string) =>
       new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
-        runtime: Runtime.NODEJS_20_X,
+        runtime: Runtime.NODEJS_24_X,
         timeout: Duration.seconds(10),
         environment: wsEnv,
       })
@@ -323,7 +323,7 @@ export class ChatterStack extends Stack {
     const restFn = (name: string, entry: string) =>
       new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
-        runtime: Runtime.NODEJS_20_X,
+        runtime: Runtime.NODEJS_24_X,
         timeout: Duration.seconds(10),
         environment: restEnv,
       })
