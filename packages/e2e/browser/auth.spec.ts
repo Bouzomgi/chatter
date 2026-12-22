@@ -64,6 +64,21 @@ test('registering a username or email that is taken shows an error', async ({ br
   await expect(second).toHaveURL(/\/register$/)
 })
 
+test('a username differing only in case is taken', async ({ browser }) => {
+  const user = newUser('Case')
+  const first = await (await browser.newContext()).newPage()
+  await register(first, user)
+
+  const second = await (await browser.newContext()).newPage()
+  await second.goto('/register')
+  await second.getByPlaceholder('email').fill(`other-${user.email}`)
+  await second.getByPlaceholder('username').fill(user.username.toLowerCase())
+  await second.getByPlaceholder('password').fill(user.password)
+  await second.getByRole('button', { name: 'Submit' }).click()
+
+  await expect(second.getByText('username or email taken')).toBeVisible()
+})
+
 test('the email matches whatever its casing or spacing', async ({ page }) => {
   const user = newUser('case')
   await register(page, { ...user, email: user.email.toUpperCase() })

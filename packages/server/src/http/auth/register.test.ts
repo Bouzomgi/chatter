@@ -62,6 +62,21 @@ describe('register handler', () => {
     expect(items[0].Put!.Item).toMatchObject({ email: 'alice@example.com' })
   })
 
+  it('reserves the username case-insensitively but keeps its display casing', async () => {
+    ddbMock.on(TransactWriteCommand).resolves({})
+
+    const result = await handler(
+      fakeEvent({ body: { username: 'Alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(JSON.parse((result as { body: string }).body).username).toBe('Alice')
+    const items = ddbMock.commandCalls(TransactWriteCommand)[0].args[0].input.TransactItems!
+    expect(items[1].Put!.Item).toMatchObject({ username: 'alice' })
+    expect(items[2].Put!.Item).toMatchObject({ username: 'Alice' })
+  })
+
   it('trims the username', async () => {
     ddbMock.on(TransactWriteCommand).resolves({})
 

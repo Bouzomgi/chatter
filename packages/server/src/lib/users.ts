@@ -35,7 +35,10 @@ export class UsernameOrEmailTakenError extends Error {}
 // two reverse-lookup tables (keyed by email / username) that exist purely to
 // give DynamoDB something to enforce uniqueness against — it has no native
 // unique-constraint concept outside of primary keys. The transaction fails
-// atomically if either the email or username is already taken.
+// atomically if either the email or username is already taken. The username
+// lookup is keyed lowercase so `Bob` and `bob` collide; the record keeps the
+// casing the person chose for display. Usernames registered before this are
+// keyed as typed, so they only block the exact same string.
 export async function createUser(input: {
   username: string
   email: string
@@ -65,7 +68,7 @@ export async function createUser(input: {
           {
             Put: {
               TableName: TableNames.usersByUsername,
-              Item: { username: user.username, userId: user.userId },
+              Item: { username: user.username.toLowerCase(), userId: user.userId },
               ConditionExpression: 'attribute_not_exists(username)',
             },
           },
