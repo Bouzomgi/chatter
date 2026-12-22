@@ -39,7 +39,7 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
 
 **Secrets** (Settings → Secrets and variables → Actions → Secrets):
 - `AWS_DEPLOY_ROLE_ARN` — the role's ARN from step 2
-- `JWT_SECRET` — a real secret, e.g. `openssl rand -base64 32`. **Must** be at least 32 characters (the server throws at cold-start otherwise, same as the original project).
+- `JWT_SECRET` — a real secret, e.g. `openssl rand -base64 32`. **Must** be at least 32 characters (`cdk deploy` refuses a missing, short or placeholder secret, and the Lambdas throw on first use if one ever got through; `pnpm run synth` alone is allowed a placeholder, since it never deploys).
 - `STAGING_JWT_SECRET` — the same kind of secret for the staging stack. **Use a different value from `JWT_SECRET`**, so a token from one environment is never valid in the other. Also at least 32 characters; the deploy workflow fails early if either is missing or too short.
 
 **Variables** (same page, Variables tab):
