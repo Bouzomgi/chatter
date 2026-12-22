@@ -1,5 +1,6 @@
 import jwt, { type SignOptions } from 'jsonwebtoken'
 import type { APIGatewayProxyEventV2 } from 'aws-lambda'
+import { validateJwtSecret } from './jwtSecret.js'
 
 export interface AuthPayload {
   userId: string
@@ -7,8 +8,17 @@ export interface AuthPayload {
 
 const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 
+// Read (and validated) on every use rather than at import, so a bad secret
+// surfaces as a loud error on the first request instead of a module-load
+// crash that hides the reason. It must stay outside verifyToken's try/catch:
+// that block turns any error into "invalid token", which would make a missing
+// secret look like every user being logged out.
+function jwtSecret(): string {
+  return validateJwtSecret(process.env.JWT_SECRET)
+}
+
 export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] = '7d'): string {
-  return jwt.sign({ userId } satisfies AuthPayload, process.env.JWT_SECRET!, { expiresIn })
+  return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn })
 }
 
 // Mirrors the original project's COOKIE_OPTS, expressed as a Set-Cookie
@@ -42,8 +52,9 @@ function extractToken(cookies: string[] | undefined): string | null {
 
 export function verifyToken(token: string | undefined | null): AuthPayload | null {
   if (!token) return null
+  const secret = jwtSecret()
   try {
-    return jwt.verify(token, process.env.JWT_SECRET!) as AuthPayload
+    return jwt.verify(token, secret) as AuthPayload
   } catch {
     return null
   }
