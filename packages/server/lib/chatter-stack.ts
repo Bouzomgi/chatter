@@ -62,12 +62,24 @@ export class ChatterStack extends Stack {
     if (stage !== 'prod') Tags.of(this).add('stage', stage)
 
     // --- Data layer ---
-    // DESTROY is fine while there's no real data in these tables; revisit
-    // (RETAIN, point-in-time recovery) before anything real is stored.
-    const tableDefaults = {
+    // Only prod holds data worth keeping. There, the tables that hold users,
+    // conversations and messages are RETAINed (deleting or replacing the stack
+    // leaves them behind instead of wiping them) and get point-in-time
+    // recovery (restore to any second in the last 35 days). Every other stage
+    // is disposable and cleans up after itself, and so are the connection
+    // tables everywhere: they only describe sockets that are open right now.
+    const keepData = stage === 'prod'
+    const ephemeralDefaults = {
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       removalPolicy: RemovalPolicy.DESTROY,
     }
+    const tableDefaults = keepData
+      ? {
+          billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+          removalPolicy: RemovalPolicy.RETAIN,
+          pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+        }
+      : ephemeralDefaults
 
     const usersTable = new dynamodb.Table(this, 'UsersTable', {
       ...tableDefaults,
@@ -125,7 +137,7 @@ export class ChatterStack extends Stack {
     })
 
     const connectionsTable = new dynamodb.Table(this, 'ConnectionsTable', {
-      ...tableDefaults,
+      ...ephemeralDefaults,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
     })
@@ -134,7 +146,7 @@ export class ChatterStack extends Stack {
     // connectionId and needs a way back to the user (and from there, the
     // conversations) it belonged to.
     const connectionUsersTable = new dynamodb.Table(this, 'ConnectionUsersTable', {
-      ...tableDefaults,
+      ...ephemeralDefaults,
       partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
     })
 
@@ -144,7 +156,7 @@ export class ChatterStack extends Stack {
     // not a GSI on the one above: a new GSI can't be queried while it
     // backfills, which fails requests right after a deploy.
     const userConnectionsTable = new dynamodb.Table(this, 'UserConnectionsTable', {
-      ...tableDefaults,
+      ...ephemeralDefaults,
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
     })
