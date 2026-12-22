@@ -3,6 +3,10 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
+    // The infra tests synthesize the whole CDK stack, and the first one in
+    // the file pays the cold-start cost: ~7s on a CI runner with coverage on
+    // and the client tests running alongside, over Vitest's 5s default.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],
