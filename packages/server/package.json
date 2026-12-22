@@ -26,12 +26,12 @@
     "@types/bcryptjs": "^3.0.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20.0.0",
-    "@vitest/coverage-v8": "^2",
+    "@vitest/coverage-v8": "^4.1.12",
     "aws-cdk": "^2.170.0",
     "aws-sdk-client-mock": "^4.1.0",
     "esbuild": "^0.28.1",
     "tsx": "^4.22.3",
     "typescript": "^6.0.3",
-    "vitest": "^2.0.0"
+    "vitest": "^4.1.12"
   }
 }
