@@ -14,18 +14,13 @@ permissions:
   contents: read
 
 jobs:
-  # Staging first, with the same steps and smoke tests prod gets. Prod only
-  # deploys once this has succeeded.
-  staging:
-    uses: ./.github/workflows/deploy-stack.yml
-    with:
-      stage: staging
-    secrets:
-      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-      JWT_SECRET: ${{ secrets.STAGING_JWT_SECRET }}
-
+  # No staging step here: the PR that just merged already deployed this exact
+  # code to staging and passed the smoke and browser tests (the `main` ruleset
+  # requires branches to be up to date, so what merges is what was tested).
+  # Repeating it here only added a few minutes and a second chance for a flaky
+  # browser install to hold up prod. Prod's own read-only smoke test still
+  # runs after the deploy.
   prod:
-    needs: staging
     uses: ./.github/workflows/deploy-stack.yml
     with:
       stage: prod
