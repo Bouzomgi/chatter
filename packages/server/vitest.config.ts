@@ -3,6 +3,16 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html', 'json-summary'],
+      // `all` makes files no test imports show up as 0% instead of vanishing.
+      // Only src/ is measured: the CDK stack in lib/ is checked by template
+      // assertions (src/infra), which line coverage doesn't describe well.
+      all: true,
+      include: ['src/**'],
+      exclude: ['src/**/*.test.ts', 'src/**/*.d.ts'],
+    },
     env: {
       JWT_SECRET: 'test-secret-do-not-use-in-real-life-0123456789',
       USERS_TABLE: 'UsersTableTest',
