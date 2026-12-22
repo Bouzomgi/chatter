@@ -99,6 +99,14 @@ Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`,
 
 Branch protection only gates on checks you mark as required. If `test` is the only one, auto-merge can fire as soon as `test` passes, while the staging deploy is still running or has failed. After the `staging` job has run once, add its check (named like `staging / deploy`) under Settings → Branches (or Rulesets) → Require status checks.
 
+### Prod data: backups and cleanup
+
+In `prod` (and only there) the tables holding users, conversations and messages are **retained** and have **point-in-time recovery** (PITR) on. The short-lived connection tables, and every table in other stages, are not.
+
+- **Restore:** PITR restores to any second in the last 35 days, but into a **new** table (DynamoDB Console, or `aws dynamodb restore-table-to-point-in-time`). Nothing is rewired automatically: to switch the app over, you'd point the stack at the restored table (or copy items back). Practise it once before you need it.
+- **Deleting the prod stack no longer deletes the data.** The retained tables stay (and keep costing storage) until you delete them yourself.
+- **Replacing a table** (e.g. changing its key) now leaves the old one behind, with its data, instead of destroying it. Migrate the data deliberately.
+
 ### Security note
 
 The deploy role's trust policy accepts any ref from this repository, so any PR branch in the repo (including a PR that edits the workflows) can assume it and deploy code to this AWS account. Only people who can push branches to the repo can do this, and fork PRs are skipped. That's reasonable for a personal repo; tighten the role's `sub` condition (or use GitHub Environments with required reviewers) if more people get write access.
