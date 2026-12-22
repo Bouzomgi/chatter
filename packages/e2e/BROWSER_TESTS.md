@@ -22,6 +22,8 @@ Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', .
 | Log out, then log back in | Logging out ends the session (protected pages redirect to login); the same user can log in again. |
 | Wrong password | Shows "Invalid credentials", stays on login, and no session is created. |
 | Username or email taken | Registering the same details again shows "username or email taken". |
+| Different email casing logs in | Registering with one casing of the email, then logging in with another (and stray spaces) reaches the same account. |
+| Weak password rejected | Registering with a too-short password shows the server's reason and stays on the register page. |
 | Logged out, protected pages redirect to login | `/` and `/settings` send an anonymous visitor to `/login`. |
 | Logged in, guest pages redirect to the chat | `/login` and `/register` send a logged-in user to `/`. |
 | Unknown route | An unknown path is served by the app (CloudFront's SPA fallback) and lands on login, not a CDN error page. |

@@ -93,9 +93,18 @@ export async function getUserById(userId: string): Promise<User | null> {
   return (result.Item as User | undefined) ?? null
 }
 
-export async function getUserByEmail(email: string): Promise<User | null> {
+async function userIdForEmail(email: string): Promise<string | undefined> {
   const lookup = await ddb.send(new GetCommand({ TableName: TableNames.usersByEmail, Key: { email } }))
-  const userId = (lookup.Item as { userId: string } | undefined)?.userId
+  return (lookup.Item as { userId: string } | undefined)?.userId
+}
+
+// `email` must already be normalized. Accounts registered before emails were
+// normalized may be stored with their original casing, so a miss on the
+// normalized form falls back to `legacyEmail` (what the person typed, trimmed)
+// — those accounts keep working. New accounts are always stored normalized.
+export async function getUserByEmail(email: string, legacyEmail?: string): Promise<User | null> {
+  let userId = await userIdForEmail(email)
+  if (!userId && legacyEmail && legacyEmail !== email) userId = await userIdForEmail(legacyEmail)
   if (!userId) return null
   return getUserById(userId)
 }

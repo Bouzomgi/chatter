@@ -38,6 +38,37 @@ describe('login handler', () => {
     expect((result as { cookies: string[] }).cookies[0]).toMatch(/^token=/)
   })
 
+  it('finds the account whatever the casing or spacing of the email', async () => {
+    ddbMock
+      .on(GetCommand, { TableName: 'UsersByEmailTableTest', Key: { email: 'alice@example.com' } })
+      .resolves({ Item: { userId: USER.userId } })
+    ddbMock.on(GetCommand, { TableName: 'UsersTableTest' }).resolves({ Item: USER })
+
+    const result = await handler(
+      fakeEvent({ body: { email: '  Alice@Example.COM ', password: 'hunter2' } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 200 })
+  })
+
+  it('still finds an account stored before emails were normalized', async () => {
+    ddbMock.on(GetCommand, { TableName: 'UsersByEmailTableTest' }).resolves({})
+    ddbMock
+      .on(GetCommand, { TableName: 'UsersByEmailTableTest', Key: { email: 'Alice@Example.com' } })
+      .resolves({ Item: { userId: USER.userId } })
+    ddbMock.on(GetCommand, { TableName: 'UsersTableTest' }).resolves({ Item: USER })
+
+    const result = await handler(
+      fakeEvent({ body: { email: 'Alice@Example.com', password: 'hunter2' } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 200 })
+  })
+
   it('rejects an unknown email with 401', async () => {
     ddbMock.on(GetCommand, { TableName: 'UsersByEmailTableTest' }).resolves({})
 

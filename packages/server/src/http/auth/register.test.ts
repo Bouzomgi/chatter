@@ -17,7 +17,7 @@ describe('register handler', () => {
     ddbMock.on(TransactWriteCommand).resolves({})
 
     const result = await handler(
-      fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2' } }),
+      fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
       {} as never,
       () => undefined,
     )
@@ -39,12 +39,73 @@ describe('register handler', () => {
     )
 
     const result = await handler(
-      fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2' } }),
+      fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
       {} as never,
       () => undefined,
     )
 
     expect(result).toMatchObject({ statusCode: 409 })
+  })
+
+  it('stores the email trimmed and lowercased', async () => {
+    ddbMock.on(TransactWriteCommand).resolves({})
+
+    const result = await handler(
+      fakeEvent({ body: { username: 'alice', email: '  Alice@Example.COM ', password: 'hunter2hunter2' } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 201 })
+    expect(JSON.parse((result as { body: string }).body).email).toBe('alice@example.com')
+    const items = ddbMock.commandCalls(TransactWriteCommand)[0].args[0].input.TransactItems!
+    expect(items[0].Put!.Item).toMatchObject({ email: 'alice@example.com' })
+  })
+
+  it('trims the username', async () => {
+    ddbMock.on(TransactWriteCommand).resolves({})
+
+    const result = await handler(
+      fakeEvent({ body: { username: '  alice ', email: 'alice@example.com', password: 'hunter2hunter2' } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(JSON.parse((result as { body: string }).body).username).toBe('alice')
+  })
+
+  it.each([
+    ['a short password', { password: 'short' }, 'at least 8'],
+    ['a password over 72 bytes', { password: 'a'.repeat(73) }, 'at most 72 bytes'],
+    ['a multibyte password over 72 bytes', { password: '€'.repeat(25) }, 'at most 72 bytes'],
+    ['a short username', { username: 'ab' }, 'at least 3'],
+    ['a long username', { username: 'a'.repeat(33) }, 'at most 32'],
+    ['a username with spaces', { username: 'al ice' }, 'can only use'],
+    ['a username with markup', { username: '<b>alice</b>' }, 'can only use'],
+    ['a malformed email', { email: 'not-an-email' }, 'valid email'],
+    ['a very long email', { email: `${'a'.repeat(250)}@x.com` }, 'too long'],
+  ])('rejects %s with a specific 400', async (_name, override, message) => {
+    const result = await handler(
+      fakeEvent({
+        body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2', ...override },
+      }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 400 })
+    expect(JSON.parse((result as { body: string }).body).error).toContain(message)
+    expect(ddbMock.commandCalls(TransactWriteCommand)).toHaveLength(0)
+  })
+
+  it('accepts a 72-byte password', async () => {
+    ddbMock.on(TransactWriteCommand).resolves({})
+    const result = await handler(
+      fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'a'.repeat(72) } }),
+      {} as never,
+      () => undefined,
+    )
+    expect(result).toMatchObject({ statusCode: 201 })
   })
 
   it('rejects an incomplete body with 400', async () => {
@@ -57,7 +118,7 @@ describe('register handler', () => {
 
     await expect(
       handler(
-        fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2' } }),
+        fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
         {} as never,
         () => undefined,
       ),

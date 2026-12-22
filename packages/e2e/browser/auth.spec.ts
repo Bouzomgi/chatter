@@ -64,6 +64,28 @@ test('registering a username or email that is taken shows an error', async ({ br
   await expect(second).toHaveURL(/\/register$/)
 })
 
+test('the email matches whatever its casing or spacing', async ({ page }) => {
+  const user = newUser('case')
+  await register(page, { ...user, email: user.email.toUpperCase() })
+  await logout(page)
+
+  await login(page, { ...user, email: `  ${user.email}  ` })
+
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('a too-short password is rejected with the reason', async ({ page }) => {
+  const user = newUser('weak')
+  await page.goto('/register')
+  await page.getByPlaceholder('email').fill(user.email)
+  await page.getByPlaceholder('username').fill(user.username)
+  await page.getByPlaceholder('password').fill('short')
+  await page.getByRole('button', { name: 'Submit' }).click()
+
+  await expect(page.getByText('password must be at least 8 characters')).toBeVisible()
+  await expect(page).toHaveURL(/\/register$/)
+})
+
 test.describe('route protection', () => {
   test('logged out, protected pages redirect to login', async ({ page }) => {
     for (const path of ['/', '/settings']) {

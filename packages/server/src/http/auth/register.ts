@@ -2,19 +2,23 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
 import { issueToken, tokenCookie } from '../../lib/auth.js'
+import { emailSchema, newPasswordSchema, usernameSchema } from '../../lib/credentials.js'
 import { json, parseJsonBody } from '../../lib/http.js'
 import { createUser, toPublicUser, UsernameOrEmailTakenError } from '../../lib/users.js'
 
 const registerSchema = z.object({
-  username: z.string().min(1),
-  email: z.string().email(),
-  password: z.string().min(1),
+  username: usernameSchema,
+  email: emailSchema,
+  password: newPasswordSchema,
 })
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   const parsed = registerSchema.safeParse(parseJsonBody(event.body))
   if (!parsed.success) {
-    return json(400, { error: 'all fields required' })
+    // Missing fields and bad values both land here; the first issue's message
+    // says which rule failed.
+    const missing = parsed.error.issues.some((i) => i.code === 'invalid_type')
+    return json(400, { error: missing ? 'all fields required' : parsed.error.issues[0].message })
   }
   const { username, email, password } = parsed.data
 
