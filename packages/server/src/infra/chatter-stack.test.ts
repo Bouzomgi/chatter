@@ -265,3 +265,47 @@ describe('ChatterStack Lambda runtime', () => {
     expect(new Set(runtimes)).toEqual(new Set(['nodejs24.x']))
   })
 })
+
+describe('ChatterStack data protection', () => {
+  const DATA_TABLES = [
+    'UsersTable',
+    'UsersByEmailTable',
+    'UsersByUsernameTable',
+    'ParticipantsTable',
+    'MessagesTable',
+    'ConversationsTable',
+    'ConversationsByKeyTable',
+  ]
+  const CONNECTION_TABLES = ['ConnectionsTable', 'ConnectionUsersTable', 'UserConnectionsTable']
+
+  function tablesByLogicalPrefix(template: Template, names: string[]) {
+    const tables = template.findResources('AWS::DynamoDB::Table')
+    return names.map((name) => {
+      const id = Object.keys(tables).find((key) => key.startsWith(name))
+      expect(id, `${name} is in the template`).toBeDefined()
+      return tables[id!]
+    })
+  }
+
+  it('retains prod data tables and turns on point-in-time recovery', () => {
+    for (const table of tablesByLogicalPrefix(synth({}), DATA_TABLES)) {
+      expect(table.DeletionPolicy).toBe('Retain')
+      expect(table.UpdateReplacePolicy).toBe('Retain')
+      expect(table.Properties.PointInTimeRecoverySpecification).toEqual({ PointInTimeRecoveryEnabled: true })
+    }
+  })
+
+  it('keeps the connection tables disposable even in prod', () => {
+    for (const table of tablesByLogicalPrefix(synth({}), CONNECTION_TABLES)) {
+      expect(table.DeletionPolicy).toBe('Delete')
+      expect(table.Properties.PointInTimeRecoverySpecification).toBeUndefined()
+    }
+  })
+
+  it('leaves every table disposable and unbacked-up outside prod', () => {
+    for (const table of tablesByLogicalPrefix(synth({ stage: 'staging' }), [...DATA_TABLES, ...CONNECTION_TABLES])) {
+      expect(table.DeletionPolicy).toBe('Delete')
+      expect(table.Properties.PointInTimeRecoverySpecification).toBeUndefined()
+    }
+  })
+})
