@@ -35,7 +35,10 @@ export class UsernameOrEmailTakenError extends Error {}
 // two reverse-lookup tables (keyed by email / username) that exist purely to
 // give DynamoDB something to enforce uniqueness against — it has no native
 // unique-constraint concept outside of primary keys. The transaction fails
-// atomically if either the email or username is already taken.
+// atomically if either the email or username is already taken. The username
+// lookup is keyed lowercase so `Bob` and `bob` collide; the record keeps the
+// casing the person chose for display. Usernames registered before this are
+// keyed as typed, so they only block the exact same string.
 export async function createUser(input: {
   username: string
   email: string
@@ -65,7 +68,7 @@ export async function createUser(input: {
           {
             Put: {
               TableName: TableNames.usersByUsername,
-              Item: { username: user.username, userId: user.userId },
+              Item: { username: user.username.toLowerCase(), userId: user.userId },
               ConditionExpression: 'attribute_not_exists(username)',
             },
           },
@@ -93,9 +96,18 @@ export async function getUserById(userId: string): Promise<User | null> {
   return (result.Item as User | undefined) ?? null
 }
 
-export async function getUserByEmail(email: string): Promise<User | null> {
+async function userIdForEmail(email: string): Promise<string | undefined> {
   const lookup = await ddb.send(new GetCommand({ TableName: TableNames.usersByEmail, Key: { email } }))
-  const userId = (lookup.Item as { userId: string } | undefined)?.userId
+  return (lookup.Item as { userId: string } | undefined)?.userId
+}
+
+// `email` must already be normalized. Accounts registered before emails were
+// normalized may be stored with their original casing, so a miss on the
+// normalized form falls back to `legacyEmail` (what the person typed, trimmed)
+// — those accounts keep working. New accounts are always stored normalized.
+export async function getUserByEmail(email: string, legacyEmail?: string): Promise<User | null> {
+  let userId = await userIdForEmail(email)
+  if (!userId && legacyEmail && legacyEmail !== email) userId = await userIdForEmail(legacyEmail)
   if (!userId) return null
   return getUserById(userId)
 }
