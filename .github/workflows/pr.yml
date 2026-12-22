@@ -26,7 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: pnpm test
+      # Same tests as `pnpm test`, plus the coverage floors in each package's
+      # vitest config (the job fails if coverage drops below them).
+      - run: pnpm coverage
 
   # cdk synth compiles the infra stack and renders CloudFormation locally —
   # no AWS credentials needed, but it catches broken constructs/imports

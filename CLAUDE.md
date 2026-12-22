@@ -28,5 +28,6 @@ Each step below is one branch/PR, in order:
 ## Notes carried over from the original project
 
 - `packages/shared` stays TypeScript-types-only, consumed via workspace protocol.
+- `pnpm coverage` runs the client and server unit tests with a v8 coverage report (text summary, plus HTML in each package's git-ignored `coverage/`). CI's `unit` job runs it and fails below the floors set in each package's `vitest.config.ts` (about 90% statements/lines/branches; functions 80% client, 90% server). They're a regression guard just under where we are, not a target to chase. Coverage shows which lines ran, not whether the assertions are meaningful.
 - `FormField` renders no `<label>` — use `getByPlaceholder` in tests; `getByRole('button')` for the submit arrow.
 - E2E tests (once reintroduced in a later step) must run against a real deployed environment and never create/delete data outside a dedicated test account.
