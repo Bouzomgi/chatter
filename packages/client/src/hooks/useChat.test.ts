@@ -513,7 +513,7 @@ describe('useChat — conversations started by someone else while connected', ()
     expect(result.current.state.conversations.find(c => c.id === 'conv-new')?.unread).toBe(false)
   })
 
-  it('loads the full history when the new conversation is opened, not just the live message', async () => {
+  it('loads the full history when the new conversation is opened, and keeps the live message that arrived first', async () => {
     serveNewConversationAfterFirstLoad()
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
@@ -521,15 +521,19 @@ describe('useChat — conversations started by someone else while connected', ()
     await waitFor(() => expect(result.current.state.conversations.map(c => c.id)).toContain('conv-new'))
 
     // Nothing is cached for it yet, so a message that arrives now can't make
-    // the thread look loaded with only that message.
-    const second = makeMsg({ id: 'm-new-2', conversationId: 'conv-new', senderId: 'user-3', body: 'you there?', cursor: 'c2' })
+    // the thread look loaded with only that message. It's held back instead.
+    const second = makeMsg({
+      id: 'm-new-2', conversationId: 'conv-new', senderId: 'user-3', body: 'you there?',
+      createdAt: '2024-01-02T10:00:05Z', cursor: '2024-01-02T10:00:05Z#m-new-2',
+    })
     act(() => { emitSocket('message:new', second) })
     expect(result.current.state.messages['conv-new']).toBeUndefined()
 
     await act(async () => { await result.current.selectConversation('conv-new') })
 
     expect(mockApi.get).toHaveBeenCalledWith('/conversations/conv-new/messages')
-    expect(result.current.activeMessages!.map(m => m.id)).toEqual(['m-new'])
+    // The fetched history plus the live message, in order.
+    expect(result.current.activeMessages!.map(m => m.id)).toEqual(['m-new', 'm-new-2'])
   })
 })
 
@@ -588,6 +592,110 @@ describe('useChat — starting a conversation', () => {
 
     expect(mockApi.get).toHaveBeenCalledWith('/conversations/conv-existing/messages')
     expect(result.current.activeMessages!.map(m => m.id)).toEqual(['old'])
+  })
+})
+
+describe('useChat — selecting a conversation while its history loads', () => {
+  // A response the test releases by hand, to hold a fetch in flight.
+  function deferred<T>() {
+    let resolve!: (v: T) => void
+    const promise = new Promise<T>(r => { resolve = r })
+    return { promise, resolve }
+  }
+  const body = (messages: Message[]) => ({ json: () => Promise.resolve({ messages, hasMore: false }) })
+
+  function serve(opts: { conv1Messages?: Promise<unknown>; conv2Messages?: Promise<unknown> }) {
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2]) })
+      if (path === '/conversations/conv-1/messages') return opts.conv1Messages ?? Promise.resolve(body([]))
+      if (path === '/conversations/conv-2/messages') return opts.conv2Messages ?? Promise.resolve(body([]))
+      return Promise.resolve({ json: () => Promise.resolve(null) })
+    })
+  }
+
+  it('makes the conversation active at once, with no messages yet, so the page can show a spinner', async () => {
+    const pending = deferred<unknown>()
+    serve({ conv1Messages: pending.promise })
+    const { result } = renderHook(() => useChat())
+
+    // The first conversation is auto-selected; its history is still in flight.
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+    expect(result.current.activeMessages).toBeNull()
+    expect(mockSetActiveConversationId).toHaveBeenCalledWith('conv-1')
+
+    await act(async () => { pending.resolve(body([makeMsg({ id: 'h1' })])) })
+
+    await waitFor(() => expect(result.current.activeMessages!.map(m => m.id)).toEqual(['h1']))
+  })
+
+  it('does not fetch again for a conversation whose history is already loaded', async () => {
+    serve({})
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.activeMessages).toEqual([]))
+    mockApi.get.mockClear()
+
+    await act(async () => { await result.current.selectConversation('conv-1') })
+
+    expect(mockApi.get).not.toHaveBeenCalledWith('/conversations/conv-1/messages')
+    expect(result.current.activeMessages).toEqual([])
+  })
+
+  it('keeps a live message that arrives while the history loads, and does not duplicate one the history includes', async () => {
+    const pending = deferred<unknown>()
+    serve({ conv1Messages: pending.promise })
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+
+    const early = makeMsg({ id: 'early', createdAt: '2024-01-01T10:00:01Z', cursor: '2024-01-01T10:00:01Z#early' })
+    const late = makeMsg({ id: 'late', createdAt: '2024-01-01T10:00:09Z', cursor: '2024-01-01T10:00:09Z#late' })
+    // Both arrive live while the request is in flight, and `early` is also in
+    // the response (it was saved before the query ran); `late` is not.
+    act(() => { emitSocket('message:new', early) })
+    act(() => { emitSocket('message:new', late) })
+    act(() => { emitSocket('message:new', late) }) // a repeat of the same frame
+    expect(result.current.activeMessages).toBeNull()
+
+    await act(async () => { pending.resolve(body([makeMsg({ id: 'h0', cursor: '2024-01-01T10:00:00Z#h0' }), early])) })
+
+    await waitFor(() => expect(result.current.activeMessages!.map(m => m.id)).toEqual(['h0', 'early', 'late']))
+    expect(result.current.state.buffered['conv-1']).toBeUndefined()
+  })
+
+  it('still updates the conversation preview for a live message while its history loads', async () => {
+    const pending = deferred<unknown>()
+    serve({ conv1Messages: pending.promise })
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+
+    act(() => { emitSocket('message:new', makeMsg({ id: 'x', body: 'preview me', createdAt: '2024-01-01T11:00:00Z' })) })
+
+    expect(result.current.state.conversations.find(c => c.id === 'conv-1')?.latestMessage?.body).toBe('preview me')
+  })
+
+  it('does not switch back to a conversation whose slow response arrives after you left it', async () => {
+    const slow = deferred<unknown>()
+    serve({ conv1Messages: slow.promise })
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+
+    // Move on to conv-2 (fast) while conv-1 is still loading.
+    await act(async () => { await result.current.selectConversation('conv-2') })
+    expect(result.current.state.activeConversationId).toBe('conv-2')
+
+    await act(async () => { slow.resolve(body([makeMsg({ id: 'slow-1' })])) })
+
+    expect(result.current.state.activeConversationId).toBe('conv-2')
+    expect(mockSetActiveConversationId).toHaveBeenLastCalledWith('conv-2')
+    // Its history was still stored, ready for when it is opened.
+    expect(result.current.state.messages['conv-1']?.map(m => m.id)).toEqual(['slow-1'])
+  })
+
+  it('marks the conversation read as soon as it is selected, not after its history arrives', async () => {
+    const pending = deferred<unknown>()
+    serve({ conv1Messages: pending.promise })
+    renderHook(() => useChat())
+
+    await waitFor(() => expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read'))
   })
 })
 
