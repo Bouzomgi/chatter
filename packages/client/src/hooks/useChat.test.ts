@@ -296,7 +296,7 @@ describe('useChat — sendMessage', () => {
 
   it('creates a conversation then sends the first message over the socket', async () => {
     const newConv: Conversation = { ...conv2, id: 'conv-new' }
-    mockApi.post.mockResolvedValueOnce({ json: () => Promise.resolve(newConv) }) // POST /conversations
+    mockApi.post.mockResolvedValueOnce({ status: 201, json: () => Promise.resolve(newConv) }) // POST /conversations
 
     // Simulate user list: handleToggleUserList then togglePendingUser(carol)
     mockApi.get.mockImplementation((path: string) => {
@@ -443,3 +443,151 @@ describe('useChat — handleToggleUserList', () => {
     expect(result.current.state.activeConversationId).toBe('conv-1')
   })
 })
+
+describe('useChat — conversations started by someone else while connected', () => {
+  const newConv: Conversation = {
+    id: 'conv-new',
+    createdAt: '2024-01-02T10:00:00Z',
+    participants: [carol],
+    latestMessage: { body: 'hello alice', senderId: 'user-3', createdAt: '2024-01-02T10:00:00Z' },
+    unread: false, // the server may not have flagged it yet; the client does
+  }
+  const firstMessage = makeMsg({
+    id: 'm-new',
+    conversationId: 'conv-new',
+    senderId: 'user-3',
+    body: 'hello alice',
+    createdAt: '2024-01-02T10:00:00Z',
+    cursor: '2024-01-02T10:00:00Z#m-new',
+  })
+
+  // First load returns only conv-1; after that the list includes the new one.
+  function serveNewConversationAfterFirstLoad() {
+    let listCalls = 0
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations') {
+        listCalls += 1
+        return Promise.resolve({ json: () => Promise.resolve(listCalls === 1 ? [conv1] : [conv1, newConv]) })
+      }
+      if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
+      if (path === '/conversations/conv-new/messages') {
+        return Promise.resolve({ json: () => Promise.resolve({ messages: [firstMessage], hasMore: false }) })
+      }
+      return Promise.resolve({ json: () => Promise.resolve(null) })
+    })
+  }
+
+  it('fetches the conversation list when a message arrives for a conversation it does not know', async () => {
+    serveNewConversationAfterFirstLoad()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+    expect(result.current.state.conversations.map(c => c.id)).toEqual(['conv-1'])
+
+    act(() => { emitSocket('message:new', firstMessage) })
+
+    await waitFor(() => expect(result.current.state.conversations.map(c => c.id)).toContain('conv-new'))
+  })
+
+  it('marks the new conversation unread, since the user is looking at another one', async () => {
+    serveNewConversationAfterFirstLoad()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+
+    act(() => { emitSocket('message:new', firstMessage) })
+
+    await waitFor(() =>
+      expect(result.current.state.conversations.find(c => c.id === 'conv-new')?.unread).toBe(true),
+    )
+    // The active conversation is untouched.
+    expect(result.current.state.activeConversationId).toBe('conv-1')
+  })
+
+  it('does not mark a new conversation unread when the message is the user\'s own', async () => {
+    serveNewConversationAfterFirstLoad()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+
+    act(() => { emitSocket('message:new', { ...firstMessage, senderId: 'user-1' }) }) // e.g. sent from another tab
+
+    await waitFor(() => expect(result.current.state.conversations.map(c => c.id)).toContain('conv-new'))
+    expect(result.current.state.conversations.find(c => c.id === 'conv-new')?.unread).toBe(false)
+  })
+
+  it('loads the full history when the new conversation is opened, not just the live message', async () => {
+    serveNewConversationAfterFirstLoad()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+    act(() => { emitSocket('message:new', firstMessage) })
+    await waitFor(() => expect(result.current.state.conversations.map(c => c.id)).toContain('conv-new'))
+
+    // Nothing is cached for it yet, so a message that arrives now can't make
+    // the thread look loaded with only that message.
+    const second = makeMsg({ id: 'm-new-2', conversationId: 'conv-new', senderId: 'user-3', body: 'you there?', cursor: 'c2' })
+    act(() => { emitSocket('message:new', second) })
+    expect(result.current.state.messages['conv-new']).toBeUndefined()
+
+    await act(async () => { await result.current.selectConversation('conv-new') })
+
+    expect(mockApi.get).toHaveBeenCalledWith('/conversations/conv-new/messages')
+    expect(result.current.activeMessages!.map(m => m.id)).toEqual(['m-new'])
+  })
+})
+
+describe('useChat — live messages in conversations that are not open', () => {
+  it('updates the preview but does not create a one-message history', async () => {
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2]) })
+      if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
+      return Promise.resolve({ json: () => Promise.resolve(null) })
+    })
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+
+    act(() => {
+      emitSocket('message:new', makeMsg({ id: 'm-late', conversationId: 'conv-2', senderId: 'user-3', body: 'latest', createdAt: '2024-01-03T00:00:00Z' }))
+    })
+
+    expect(result.current.state.messages['conv-2']).toBeUndefined()
+    expect(result.current.state.conversations.find(c => c.id === 'conv-2')?.latestMessage?.body).toBe('latest')
+  })
+})
+
+describe('useChat — starting a conversation', () => {
+  async function startWithCarol(postResult: { status: number; conv: Conversation }) {
+    mockApi.post.mockResolvedValueOnce({ status: postResult.status, json: () => Promise.resolve(postResult.conv) })
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([]) })
+      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([carol]) })
+      if (path === `/conversations/${postResult.conv.id}/messages`) {
+        return Promise.resolve({ json: () => Promise.resolve({ messages: [makeMsg({ id: 'old', conversationId: postResult.conv.id })], hasMore: false }) })
+      }
+      return Promise.resolve({ json: () => Promise.resolve(null) })
+    })
+    const hook = renderHook(() => useChat())
+    await waitFor(() => expect(hook.result.current.state.loaded).toBe(true))
+    await act(async () => { await hook.result.current.handleToggleUserList() })
+    await act(async () => { await hook.result.current.togglePendingUser(carol) })
+    await act(async () => { await hook.result.current.sendMessage('hi carol') })
+    return hook.result
+  }
+
+  it('starts a brand-new conversation with an empty, loaded thread, without fetching history', async () => {
+    const newConv: Conversation = { ...conv2, id: 'conv-fresh', latestMessage: null }
+    const result = await startWithCarol({ status: 201, conv: newConv })
+
+    expect(mockApi.get).not.toHaveBeenCalledWith('/conversations/conv-fresh/messages')
+    expect(result.current.activeMessages).toEqual([])
+    // The echoed first message then lands in that thread.
+    act(() => { emitSocket('message:new', makeMsg({ id: 'first', conversationId: 'conv-fresh', senderId: 'user-1', body: 'hi carol' })) })
+    expect(result.current.activeMessages!.map(m => m.id)).toEqual(['first'])
+  })
+
+  it('loads the history of a conversation that already existed but was not loaded here', async () => {
+    const existing: Conversation = { ...conv2, id: 'conv-existing' }
+    const result = await startWithCarol({ status: 200, conv: existing })
+
+    expect(mockApi.get).toHaveBeenCalledWith('/conversations/conv-existing/messages')
+    expect(result.current.activeMessages!.map(m => m.id)).toEqual(['old'])
+  })
+})
+

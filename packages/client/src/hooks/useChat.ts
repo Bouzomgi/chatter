@@ -58,7 +58,12 @@ function reducer(state: State, action: Action): State {
         hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
       }
     case 'APPEND_MESSAGE': {
-      const existing = state.messages[action.message.conversationId] ?? []
+      // Only extend a history that has been loaded. For a conversation whose
+      // messages haven't been fetched, a live message must not create a
+      // one-message list: opening it later would skip the fetch (it looks
+      // loaded) and show only that message. Its preview still updates below.
+      const loaded = state.messages[action.message.conversationId]
+      const existing = loaded ?? []
       if (existing.some(m => m.id === action.message.id)) return state
       const updated = state.conversations.map(c =>
         c.id === action.message.conversationId
@@ -67,7 +72,9 @@ function reducer(state: State, action: Action): State {
       )
       return {
         ...state,
-        messages: { ...state.messages, [action.message.conversationId]: [...existing, action.message] },
+        messages: loaded
+          ? { ...state.messages, [action.message.conversationId]: [...loaded, action.message] }
+          : state.messages,
         conversations: updated.sort(byLatestMessage),
       }
     }
@@ -141,6 +148,13 @@ export function useChat() {
   const activeConvRef = useRef<string | null>(null)
   const hasAutoSelectedRef = useRef(false)
   const userRef = useRef(user)
+  // Ids of the conversations in state, readable from the socket handler below
+  // (which is set up once and would otherwise see a stale list).
+  const knownConversationIdsRef = useRef(new Set<string>())
+
+  useEffect(() => {
+    knownConversationIdsRef.current = new Set(state.conversations.map(c => c.id))
+  }, [state.conversations])
 
   useEffect(() => {
     userRef.current = user
@@ -174,6 +188,21 @@ export function useChat() {
     socket.on('reconnect', refetchConversations)
 
     function onMessageNew(message: Message) {
+      // A conversation someone started after we loaded: the server joined this
+      // socket to it when it was created, so its messages reach us live, but
+      // the conversation itself isn't in our list yet. Fetch the list (which
+      // includes it and its latest message). Its history loads when opened.
+      if (!knownConversationIdsRef.current.has(message.conversationId)) {
+        api.get('/conversations')
+          .then(r => r.json())
+          .then((conversations: Conversation[]) => {
+            dispatch({ type: 'SET_CONVERSATIONS', conversations })
+            if (message.senderId !== userRef.current!.id && message.conversationId !== activeConvRef.current) {
+              dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
+            }
+          })
+        return
+      }
       dispatch({ type: 'APPEND_MESSAGE', message })
       if (message.conversationId === activeConvRef.current) {
         api.patch(`/conversations/${message.conversationId}/read`)
@@ -259,9 +288,19 @@ export function useChat() {
 
   async function sendMessage(body: string) {
     if (state.pendingUsers.length > 0) {
-      const conversation: Conversation = await api
-        .post('/conversations', { participantIds: state.pendingUsers.map(u => u.id) })
-        .then(r => r.json())
+      const res = await api.post('/conversations', { participantIds: state.pendingUsers.map(u => u.id) })
+      const conversation: Conversation = await res.json()
+      knownConversationIdsRef.current.add(conversation.id)
+      if (!state.messages[conversation.id]) {
+        if (res.status === 201) {
+          // Brand new: nothing to fetch, and the thread must start loaded (and
+          // empty) so the first message can be added to it.
+          dispatch({ type: 'SET_MESSAGES', conversationId: conversation.id, messages: [], hasMore: false })
+        } else {
+          // Already existed, but this client hadn't loaded its history.
+          await fetchMessages(conversation.id)
+        }
+      }
       dispatch({ type: 'UPSERT_CONVERSATION', conversation })
       activeConvRef.current = conversation.id
       setActiveConversationId(conversation.id)

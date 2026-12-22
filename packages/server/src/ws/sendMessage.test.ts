@@ -113,7 +113,14 @@ describe('sendMessage handler', () => {
     )
 
     expect(result).toMatchObject({ statusCode: 200 })
-    expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(2) // Connections + ConnectionUsers cleanup, stale-conn only
+    // Leaves the conversation, then forgets the connection in both directions: stale-conn only.
+    const deletes = ddbMock.commandCalls(DeleteCommand)
+    expect(deletes).toHaveLength(3)
+    expect(deletes.map((c) => c.args[0].input.TableName).sort()).toEqual([
+      'ConnectionUsersTableTest',
+      'ConnectionsTableTest',
+      'UserConnectionsTableTest',
+    ])
   })
 
   it('does not swallow unexpected errors from delivering to a connection', async () => {

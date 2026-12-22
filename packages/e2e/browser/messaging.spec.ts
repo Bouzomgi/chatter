@@ -1,5 +1,6 @@
 import { test, expect, type Browser } from '@playwright/test'
 import {
+  conversationWith,
   newUser,
   openConversationWith,
   register,
@@ -53,27 +54,18 @@ test('messages in an existing conversation arrive live, in both directions', asy
   await expect(threadMessage(pageA, 'b to a, live')).toBeVisible()
 })
 
-// KNOWN BUG, kept as an expected failure so it stays visible: creating a
-// conversation doesn't join either user's already-open socket to it ($connect
-// only joins conversations that existed when the socket opened), so replies
-// in a conversation created during the session don't arrive without a reload.
-// When this is fixed the test starts passing, Playwright reports that as a
-// failure, and the `test.fail` line below should be removed.
+// Neither user reloads after the conversation is created. Creating it joins
+// both users' already-open sockets to it, so B's list picks it up live (the
+// client fetches the list on a message for a conversation it doesn't know) and
+// replies flow back without a reload.
 test('a brand-new conversation delivers replies live without a reload', async ({ browser }) => {
-  test.fail(true, 'createConversation does not join live sockets to the new conversation')
   const { a, b, pageA, pageB } = await twoUsers(browser)
 
   await startConversation(pageA, b, 'opening message')
   await expect(threadMessage(pageA, 'opening message')).toBeVisible()
 
-  // B has not reloaded: this is the live path for a conversation B's socket
-  // was never joined to. Today the conversation doesn't even appear for B. The
-  // short assertion timeout keeps that a quick assertion failure (which
-  // test.fail accepts) rather than running into the 60s test timeout (which
-  // Playwright reports as a real failure).
-  await expect(
-    pageB.getByRole('button', { name: new RegExp(`^Conversation with ${a.username}`) }),
-  ).toBeVisible({ timeout: 10_000 })
+  // B never reloaded: the conversation and its first message arrive live.
+  await expect(conversationWith(pageB, a)).toBeVisible()
   await openConversationWith(pageB, a)
   await expect(threadMessage(pageB, 'opening message')).toBeVisible()
 

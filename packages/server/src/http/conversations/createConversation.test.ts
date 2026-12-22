@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb'
-import { BatchGetCommand, GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb'
+import { BatchGetCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb'
 import { ddb } from '../../lib/dynamo.js'
 import { issueToken } from '../../lib/auth.js'
 import { fakeEvent } from '../../test/fakeEvent.js'
@@ -45,6 +45,7 @@ describe('createConversation handler', () => {
       .on(BatchGetCommand)
       .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
     ddbMock.on(TransactWriteCommand).resolves({})
+    ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
 
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
@@ -55,6 +56,91 @@ describe('createConversation handler', () => {
     expect(result).toMatchObject({ statusCode: 201 })
     const body = JSON.parse((result as { body: string }).body)
     expect(body.participants).toEqual([{ id: 'user-2', username: 'bob', avatarIndex: 1 }])
+  })
+
+  it("joins everyone's open sockets to a new conversation", async () => {
+    ddbMock
+      .on(BatchGetCommand)
+      .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+    ddbMock.on(TransactWriteCommand).resolves({})
+    ddbMock.on(PutCommand).resolves({})
+    // user-1 (the caller) has one socket open, user-2 has two (two tabs).
+    ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).callsFake((input) => ({
+      Items:
+        input.ExpressionAttributeValues[':userId'] === 'user-1'
+          ? [{ connectionId: 'conn-a' }]
+          : [{ connectionId: 'conn-b1' }, { connectionId: 'conn-b2' }],
+    }))
+
+    const result = await handler(
+      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      {} as never,
+      () => undefined,
+    )
+
+    const { id } = JSON.parse((result as { body: string }).body)
+    const joined = ddbMock
+      .commandCalls(PutCommand, { TableName: 'ConnectionsTableTest' })
+      .map((c) => c.args[0].input.Item)
+    expect(joined).toHaveLength(3)
+    expect(joined).toEqual(
+      expect.arrayContaining([
+        { conversationId: id, connectionId: 'conn-a' },
+        { conversationId: id, connectionId: 'conn-b1' },
+        { conversationId: id, connectionId: 'conn-b2' },
+      ]),
+    )
+    // It looked the sockets up by user.
+    expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toMatchObject({ TableName: 'UserConnectionsTableTest' })
+  })
+
+  it('still succeeds when joining the open sockets fails', async () => {
+    ddbMock
+      .on(BatchGetCommand)
+      .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+    ddbMock.on(TransactWriteCommand).resolves({})
+    // e.g. the lookup table is unreachable: the conversation exists already,
+    // so this must not become a 500 for a request that did its job.
+    ddbMock.on(QueryCommand).rejects(new Error('dynamodb unavailable'))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const result = await handler(
+      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 201 })
+    expect(JSON.parse((result as { body: string }).body).participants).toHaveLength(1)
+    expect(logged).toHaveBeenCalled()
+    logged.mockRestore()
+  })
+
+  it('does not touch sockets when the conversation already existed', async () => {
+    ddbMock
+      .on(BatchGetCommand)
+      .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+    ddbMock.on(TransactWriteCommand).rejects(
+      new TransactionCanceledException({
+        message: 'cancelled',
+        $metadata: {},
+        CancellationReasons: [{ Code: 'ConditionalCheckFailed' }],
+      }),
+    )
+    ddbMock.on(GetCommand, { TableName: 'ConversationsByKeyTableTest' }).resolves({ Item: { conversationId: 'convo-1' } })
+    ddbMock
+      .on(GetCommand, { TableName: 'ConversationsTableTest' })
+      .resolves({ Item: { conversationId: 'convo-1', createdAt: '2026-01-01T00:00:00.000Z' } })
+
+    const result = await handler(
+      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 200 })
+    expect(ddbMock.commandCalls(QueryCommand)).toHaveLength(0)
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0)
   })
 
   it('returns the existing conversation for a repeat participant set', async () => {

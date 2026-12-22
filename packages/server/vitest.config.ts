@@ -12,6 +12,7 @@ export default defineConfig({
       MESSAGES_TABLE: 'MessagesTableTest',
       CONNECTIONS_TABLE: 'ConnectionsTableTest',
       CONNECTION_USERS_TABLE: 'ConnectionUsersTableTest',
+      USER_CONNECTIONS_TABLE: 'UserConnectionsTableTest',
       CONVERSATIONS_TABLE: 'ConversationsTableTest',
       CONVERSATIONS_BY_KEY_TABLE: 'ConversationsByKeyTableTest',
     },

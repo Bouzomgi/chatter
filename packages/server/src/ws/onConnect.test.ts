@@ -41,7 +41,11 @@ describe('onConnect handler', () => {
 
     expect(result).toMatchObject({ statusCode: 200 })
     const putCalls = ddbMock.commandCalls(PutCommand)
-    // one to remember the connection's owner, one per conversation joined
-    expect(putCalls).toHaveLength(3)
+    // the connection's owner (both directions), then one per conversation joined
+    expect(putCalls).toHaveLength(4)
+    const tables = putCalls.map((c) => c.args[0].input.TableName)
+    expect(tables).toContain('ConnectionUsersTableTest')
+    expect(tables).toContain('UserConnectionsTableTest')
+    expect(tables.filter((t) => t === 'ConnectionsTableTest')).toHaveLength(2)
   })
 })
