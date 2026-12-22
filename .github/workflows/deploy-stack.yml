@@ -11,14 +11,26 @@ on:
         description: "Which environment to deploy: 'staging' or 'prod'"
         required: true
         type: string
+      skip:
+        description: "Skip the deploy and report the job as skipped (used for Dependabot PRs, which get no AWS credentials)"
+        required: false
+        default: false
+        type: boolean
+    # Optional only so a skipped run (Dependabot gets none of our secrets) can
+    # still call this workflow. A real run without them fails at the first step
+    # that uses them (the JWT check, then AWS credentials).
     secrets:
       AWS_DEPLOY_ROLE_ARN:
-        required: true
+        required: false
       JWT_SECRET:
-        required: true
+        required: false
 
 jobs:
   deploy:
+    # When skipped, GitHub still reports this job (as "skipped", which counts
+    # as passing), so the required `staging / deploy` check is satisfied
+    # without ever running with credentials. See `skip` above.
+    if: ${{ !inputs.skip }}
     runs-on: ubuntu-latest
     # A stuck CloudFormation wait (e.g. an ACM cert that can't validate) would
     # otherwise hang until the OIDC session expires after an hour.

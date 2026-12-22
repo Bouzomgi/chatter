@@ -1,0 +1,38 @@
+version: 2
+
+# Weekly, grouped so a week's minor and patch bumps land as one PR per
+# ecosystem rather than a dozen. Major versions stay separate: they're the
+# ones that need a human to read the release notes.
+updates:
+  # The pnpm workspace: the root and each package. (Dependabot's "npm"
+  # ecosystem covers pnpm; it reads pnpm-lock.yaml.)
+  - package-ecosystem: npm
+    directories:
+      - "/"
+      - "/packages/*"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Every action is pinned to a commit SHA, and a pin never updates on its
+  # own. This bumps the SHA and the trailing version comment together. It
+  # covers the workflows and our composite action.
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      actions:
+        update-types: [minor, patch]
