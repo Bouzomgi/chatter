@@ -18,7 +18,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
-      - run: pnpm --filter client run lint
+      # Every package's own lint script (client, server, shared, e2e).
+      - run: pnpm lint
 
   unit:
     runs-on: ubuntu-latest
