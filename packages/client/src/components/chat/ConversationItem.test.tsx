@@ -130,7 +130,10 @@ describe('ConversationItem appearance and interaction', () => {
     const dot = container.querySelector('.rounded-full.h-2.w-2') as HTMLElement
     expect(dot.style.animation).toContain('dot-shrink')
 
-    fireEvent.animationEnd(dot)
+    // jsdom 31's style object has no `animation` property, so React falls
+    // back to the vendor-prefixed event name; a real browser sends
+    // `animationend`. fireEvent.animationEnd matches neither.
+    fireEvent(dot, new Event('webkitAnimationEnd', { bubbles: true }))
     expect(container.querySelector('.rounded-full.h-2.w-2')).toBeNull()
   })
 
