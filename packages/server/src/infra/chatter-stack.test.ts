@@ -242,7 +242,7 @@ describe('ChatterStack API throttling', () => {
 
     template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
       StageName: '$default',
-      DefaultRouteSettings: { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100 },
+      DefaultRouteSettings: { ThrottlingRateLimit: 15, ThrottlingBurstLimit: 30 },
       RouteSettings: {
         'POST /auth/login': { ThrottlingRateLimit: 3, ThrottlingBurstLimit: 10 },
         'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 },

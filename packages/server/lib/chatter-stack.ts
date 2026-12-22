@@ -240,7 +240,7 @@ export class ChatterStack extends Stack {
     // about $137/month for login and $92/month for register, not unbounded.
     // Ordinary use (and the E2E suite) stays far under these.
     const stageSettings = httpApi.defaultStage!.node.defaultChild as CfnStage
-    stageSettings.defaultRouteSettings = { throttlingRateLimit: 50, throttlingBurstLimit: 100 }
+    stageSettings.defaultRouteSettings = { throttlingRateLimit: 15, throttlingBurstLimit: 30 }
     // routeSettings is an untyped pass-through, so unlike the typed property
     // above it needs CloudFormation's own capitalised key names.
     stageSettings.routeSettings = {
