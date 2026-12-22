@@ -12,6 +12,9 @@ export default defineConfig({
       all: true,
       include: ['src/**'],
       exclude: ['src/**/*.test.ts', 'src/**/*.d.ts'],
+      // A floor just under where we are, so coverage can't quietly slide; not
+      // a target to chase. Global, not per file.
+      thresholds: { statements: 90, lines: 90, branches: 90, functions: 90 },
     },
     env: {
       JWT_SECRET: 'test-secret-do-not-use-in-real-life-0123456789',
