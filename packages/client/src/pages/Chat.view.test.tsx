@@ -95,6 +95,27 @@ describe('Chat page', () => {
     expect(await screen.findByText('Online')).toBeDefined()
   })
 
+  it('shows a loading spinner until the active conversation\'s messages arrive', async () => {
+    let release!: (v: unknown) => void
+    const held = new Promise(r => { release = r })
+    mockApi.get.mockImplementation((path: string) => {
+      if (path.includes('/messages')) return held
+      return Promise.resolve({ json: () => Promise.resolve([conversation]) })
+    })
+    mockApi.patch.mockResolvedValue({})
+    render(<Chat />)
+
+    expect(await screen.findByTestId('messages-loading')).toBeDefined()
+    expect(screen.queryByTestId('thread')).toBeNull()
+    // The header is already up: it's clear which conversation is loading.
+    expect(screen.getByText('bob')).toBeDefined()
+
+    await act(async () => { release({ json: () => Promise.resolve({ messages: [], hasMore: false }) }) })
+
+    await waitFor(() => expect(screen.getByTestId('thread')).toBeDefined())
+    expect(screen.queryByTestId('messages-loading')).toBeNull()
+  })
+
   it('asks the user to pick people when the new-chat list opens with nobody selected', async () => {
     respondWith([conversation])
     render(<Chat />)

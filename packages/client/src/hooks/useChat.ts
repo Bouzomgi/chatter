@@ -8,6 +8,10 @@ import { socket } from '../lib/socket.js'
 interface State {
   conversations: Conversation[]
   messages: Record<string, Message[]>
+  // Live messages that arrived for a conversation whose history hasn't loaded
+  // yet. They're merged in (by id) when it does, so neither the live message
+  // nor the fetched history can overwrite the other.
+  buffered: Record<string, Message[]>
   hasMore: Record<string, boolean>
   users: UserSummary[]
   activeConversationId: string | null
@@ -32,6 +36,10 @@ type Action =
   | { type: 'MARK_UNREAD'; conversationId: string }
   | { type: 'MARK_READ'; conversationId: string }
 
+function byCursor(a: Message, b: Message) {
+  return a.cursor < b.cursor ? -1 : a.cursor > b.cursor ? 1 : 0
+}
+
 function byLatestMessage(a: Conversation, b: Conversation) {
   const aTime = a.latestMessage?.createdAt ?? a.createdAt
   const bTime = b.latestMessage?.createdAt ?? b.createdAt
@@ -42,12 +50,20 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'SET_CONVERSATIONS':
       return { ...state, conversations: [...action.conversations].sort(byLatestMessage), loaded: true }
-    case 'SET_MESSAGES':
+    case 'SET_MESSAGES': {
+      // Fold in anything that arrived live while the history was loading,
+      // without duplicating what the history already contains.
+      const buffered = state.buffered[action.conversationId] ?? []
+      const known = new Set(action.messages.map(m => m.id))
+      const merged = [...action.messages, ...buffered.filter(m => !known.has(m.id))].sort(byCursor)
+      const { [action.conversationId]: _drained, ...stillBuffered } = state.buffered
       return {
         ...state,
-        messages: { ...state.messages, [action.conversationId]: action.messages },
+        messages: { ...state.messages, [action.conversationId]: merged },
+        buffered: stillBuffered,
         hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
       }
+    }
     case 'PREPEND_MESSAGES':
       return {
         ...state,
@@ -61,10 +77,11 @@ function reducer(state: State, action: Action): State {
       // Only extend a history that has been loaded. For a conversation whose
       // messages haven't been fetched, a live message must not create a
       // one-message list: opening it later would skip the fetch (it looks
-      // loaded) and show only that message. Its preview still updates below.
+      // loaded) and show only that message. It's buffered instead, and merged
+      // in when the history arrives. Its preview still updates below.
       const loaded = state.messages[action.message.conversationId]
-      const existing = loaded ?? []
-      if (existing.some(m => m.id === action.message.id)) return state
+      const pending = state.buffered[action.message.conversationId] ?? []
+      if ((loaded ?? pending).some(m => m.id === action.message.id)) return state
       const updated = state.conversations.map(c =>
         c.id === action.message.conversationId
           ? { ...c, latestMessage: { body: action.message.body, senderId: action.message.senderId, createdAt: action.message.createdAt } }
@@ -75,6 +92,9 @@ function reducer(state: State, action: Action): State {
         messages: loaded
           ? { ...state.messages, [action.message.conversationId]: [...loaded, action.message] }
           : state.messages,
+        buffered: loaded
+          ? state.buffered
+          : { ...state.buffered, [action.message.conversationId]: [...pending, action.message] },
         conversations: updated.sort(byLatestMessage),
       }
     }
@@ -132,6 +152,7 @@ function reducer(state: State, action: Action): State {
 const initialState: State = {
   conversations: [],
   messages: {},
+  buffered: {},
   hasMore: {},
   users: [],
   activeConversationId: null,
@@ -230,14 +251,19 @@ export function useChat() {
   }
 
   async function selectConversation(id: string) {
-    if (!state.messages[id]) {
-      await fetchMessages(id)
-    }
+    // Select first, then fetch: the page shows its loading spinner until the
+    // history arrives, instead of leaving the previous view up as if the click
+    // did nothing. Live messages that land meanwhile are buffered and merged
+    // (see SET_MESSAGES), which is what makes this safe. It also means a slow
+    // response for a conversation you've since left can't switch you back.
     dispatch({ type: 'SET_ACTIVE', conversationId: id })
     dispatch({ type: 'MARK_READ', conversationId: id })
     activeConvRef.current = id
     setActiveConversationId(id)
     api.patch(`/conversations/${id}/read`)
+    if (!state.messages[id]) {
+      await fetchMessages(id)
+    }
   }
 
   async function loadMore(id: string) {
