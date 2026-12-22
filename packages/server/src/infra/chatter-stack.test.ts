@@ -233,3 +233,20 @@ describe('ChatterStack live conversations', () => {
     }
   })
 })
+
+describe('ChatterStack API throttling', () => {
+  // Login and register run bcrypt on a large Lambda, so they get tight limits;
+  // everything else shares a looser default. See the comment in the stack.
+  it('throttles the whole HTTP API and login/register more tightly', () => {
+    const template = synth({})
+
+    template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      StageName: '$default',
+      DefaultRouteSettings: { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100 },
+      RouteSettings: {
+        'POST /auth/login': { ThrottlingRateLimit: 3, ThrottlingBurstLimit: 10 },
+        'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 },
+      },
+    })
+  })
+})

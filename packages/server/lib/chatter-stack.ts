@@ -11,7 +11,7 @@ import * as route53 from 'aws-cdk-lib/aws-route53'
 import * as targets from 'aws-cdk-lib/aws-route53-targets'
 import { Runtime } from 'aws-cdk-lib/aws-lambda'
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs'
-import { HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
+import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import {
   HttpLambdaIntegration,
   WebSocketLambdaIntegration,
@@ -229,6 +229,24 @@ export class ChatterStack extends Stack {
       methods: [HttpMethod.GET],
       integration: new HttpLambdaIntegration('WsTicketIntegration', wsTicketFn),
     })
+
+    // Throttling. API Gateway's account-wide default is thousands of requests
+    // per second, so without this one client can hammer login/register as hard
+    // as it likes. These limits are for the whole API, not per client, so a
+    // flood can still make real users see 429s on the same route; they cap the
+    // cost and the load, they don't single out the attacker (that would need a
+    // WAF). Login and register are the expensive ones: each runs bcrypt on a
+    // 1.7 GB Lambda for about 0.6s, so a sustained flood at the limit costs
+    // about $137/month for login and $92/month for register, not unbounded.
+    // Ordinary use (and the E2E suite) stays far under these.
+    const stageSettings = httpApi.defaultStage!.node.defaultChild as CfnStage
+    stageSettings.defaultRouteSettings = { throttlingRateLimit: 50, throttlingBurstLimit: 100 }
+    // routeSettings is an untyped pass-through, so unlike the typed property
+    // above it needs CloudFormation's own capitalised key names.
+    stageSettings.routeSettings = {
+      'POST /auth/login': { ThrottlingRateLimit: 3, ThrottlingBurstLimit: 10 },
+      'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 },
+    }
 
     // --- WebSocket layer ---
     const wsEnv = {
