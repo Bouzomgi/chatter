@@ -57,20 +57,27 @@ jobs:
           for r in $RESULTS; do [ "$r" = "success" ] || exit 1; done
 
   # Deploys the PR to the shared staging stack and smoke-tests it, so infra and
-  # client changes are proven against real AWS before they can merge. Skipped
-  # for fork and Dependabot PRs, which don't get repo secrets (and shouldn't
-  # get AWS access).
+  # client changes are proven against real AWS before they can merge. Not run
+  # for fork PRs, which don't get repo secrets (and shouldn't get AWS access);
+  # for Dependabot PRs the deploy job is skipped (see `skip` below).
   # Needs the three checks directly rather than `test`, so it starts the
   # moment they pass instead of after the (instant) aggregate job too.
   staging:
     needs: [static, unit, synth]
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       id-token: write
       contents: read
     uses: ./.github/workflows/deploy-stack.yml
     with:
       stage: staging
+      # Dependabot PRs hold code pulled from package registries, not written by
+      # us, and Dependabot runs can't read our secrets anyway. So they never
+      # get deploy credentials: the deploy job is skipped (reported as passing,
+      # which satisfies the required `staging / deploy` check). They still run
+      # typecheck, lint, unit tests, synth and CodeQL, and once merged,
+      # deploy.yml runs the full staging deploy + E2E before prod.
+      skip: ${{ github.actor == 'dependabot[bot]' }}
     secrets:
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
       JWT_SECRET: ${{ secrets.STAGING_JWT_SECRET }}
