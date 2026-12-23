@@ -324,3 +324,26 @@ describe('ChatterStack security headers', () => {
     }
   })
 })
+
+describe('ChatterStack connection table expiry', () => {
+  it.each(['ConnectionsTable', 'ConnectionUsersTable', 'UserConnectionsTable'])(
+    'sweeps expired rows from %s',
+    (prefix) => {
+      const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(([id]) =>
+        id.startsWith(prefix),
+      )
+
+      expect(tables).toHaveLength(1)
+      expect(tables[0][1].Properties.TimeToLiveSpecification).toEqual({ AttributeName: 'expiresAt', Enabled: true })
+    },
+  )
+
+  it('does not expire the data tables', () => {
+    const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(
+      ([id]) => !id.startsWith('Connection') && !id.startsWith('UserConnections'),
+    )
+
+    expect(tables.length).toBeGreaterThan(0)
+    for (const [, table] of tables) expect(table.Properties.TimeToLiveSpecification).toBeUndefined()
+  })
+})

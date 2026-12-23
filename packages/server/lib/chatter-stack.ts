@@ -140,6 +140,7 @@ export class ChatterStack extends Stack {
       ...ephemeralDefaults,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
+      timeToLiveAttribute: 'expiresAt',
     })
 
     // No Socket.io equivalent — exists because $disconnect only gets a bare
@@ -148,6 +149,7 @@ export class ChatterStack extends Stack {
     const connectionUsersTable = new dynamodb.Table(this, 'ConnectionUsersTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
+      timeToLiveAttribute: 'expiresAt',
     })
 
     // The reverse lookup: "which sockets does this user have open." Creating a
@@ -159,6 +161,7 @@ export class ChatterStack extends Stack {
       ...ephemeralDefaults,
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
+      timeToLiveAttribute: 'expiresAt',
     })
 
     // --- API layer ---

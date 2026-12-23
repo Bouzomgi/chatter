@@ -1,6 +1,18 @@
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
 import { ddb, TableNames } from './dynamo.js'
 
+// Rows in the three connection tables carry an `expiresAt` (epoch seconds)
+// that DynamoDB's TTL uses to sweep them. A clean $disconnect is not
+// guaranteed, so without it a dead connection's rows would stay forever. A
+// WebSocket API connection lasts at most 2 hours; 3 leaves margin. Expiry is
+// a backstop, not exact (DynamoDB may delete up to ~48h late), so readers
+// still treat a failed send to a listed connection as a stale row.
+const CONNECTION_TTL_SECONDS = 3 * 60 * 60
+
+function expiresAt(): number {
+  return Math.floor(Date.now() / 1000) + CONNECTION_TTL_SECONDS
+}
+
 // ConnectionsTable (conversationId, connectionId) is Socket.io's room
 // membership made durable — "who's currently listening to this
 // conversation." $connect populates it, $disconnect clears it, and the
@@ -9,7 +21,7 @@ export async function joinConversation(conversationId: string, connectionId: str
   await ddb.send(
     new PutCommand({
       TableName: TableNames.connections,
-      Item: { conversationId, connectionId },
+      Item: { conversationId, connectionId, expiresAt: expiresAt() },
     }),
   )
 }
@@ -52,10 +64,10 @@ export async function rememberConnectionUser(connectionId: string, userId: strin
     ddb.send(
       new PutCommand({
         TableName: TableNames.connectionUsers,
-        Item: { connectionId, userId, connectedAt: new Date().toISOString() },
+        Item: { connectionId, userId, connectedAt: new Date().toISOString(), expiresAt: expiresAt() },
       }),
     ),
-    ddb.send(new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId } })),
+    ddb.send(new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId, expiresAt: expiresAt() } })),
   ])
 }
 
