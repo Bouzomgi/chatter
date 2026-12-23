@@ -34,6 +34,16 @@ describe('security headers', () => {
   })
 })
 
+describe('content security policy', () => {
+  it('is set on the client, allowing only its own scripts and the WebSocket API', async () => {
+    const csp = (await fetch(`${CLIENT_URL}/`)).headers.get('content-security-policy') ?? ''
+
+    expect(csp).toContain("script-src 'self'")
+    expect(csp).toContain("object-src 'none'")
+    expect(csp).toMatch(/connect-src 'self' wss:\/\/\*\.execute-api\./)
+  })
+})
+
 describe('API', () => {
   it('reports healthy', async () => {
     const res = await fetch(`${API_URL}/health`)
