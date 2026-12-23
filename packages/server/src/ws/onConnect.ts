@@ -1,13 +1,14 @@
 import type { APIGatewayProxyWebsocketHandlerV2 } from 'aws-lambda'
-import { verifyToken } from '../lib/auth.js'
+import { verifyWsTicket } from '../lib/auth.js'
 import { joinConversation, rememberConnectionUser } from '../lib/connections.js'
 import { getConversationIdsForUser } from '../lib/participants.js'
 
-// Browsers can't set custom headers on a WebSocket handshake, so the JWT
-// travels as a query param instead of the httpOnly cookie the REST routes
-// use: wss://.../?token=<jwt>.
+// Browsers can't set custom headers on a WebSocket handshake, so a short-lived
+// ticket (see GET /auth/ws-ticket) travels as a query param instead of the
+// httpOnly cookie the REST routes use: wss://.../?token=<ticket>. Only a
+// ticket is accepted here, not a session token.
 export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
-  const auth = verifyToken(event.queryStringParameters?.token)
+  const auth = verifyWsTicket(event.queryStringParameters?.token)
   if (!auth) {
     return { statusCode: 401, body: 'Unauthorized' }
   }
