@@ -3,7 +3,7 @@
 //   STAGE unset / "prod"  -> the production stack
 //   STAGE=<anything else> -> an isolated sibling stack, e.g. ChatterStack-staging
 
-export interface StageConfig {
+interface StageConfig {
   stage: string
   stackId: string
   /** FQDN the client is served from; undefined = generated cloudfront.net URL. */

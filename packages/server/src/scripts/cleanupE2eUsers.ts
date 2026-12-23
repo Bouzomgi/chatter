@@ -26,7 +26,7 @@ interface UserRow {
   email: string
 }
 
-export interface CleanupResult {
+interface CleanupResult {
   users: number
   conversations: number
   messages: number

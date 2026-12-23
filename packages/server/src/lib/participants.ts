@@ -1,7 +1,7 @@
 import { GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { ddb, IndexNames, TableNames } from './dynamo.js'
 
-export interface Participant {
+interface Participant {
   conversationId: string
   userId: string
   seen: boolean

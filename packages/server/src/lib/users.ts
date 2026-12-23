@@ -13,7 +13,7 @@ export interface User {
 }
 
 // The wire shape (@chatter/shared's User): `id`, not the stored key name `userId`.
-export interface PublicUser {
+interface PublicUser {
   id: string
   username: string
   email: string

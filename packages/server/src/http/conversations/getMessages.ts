@@ -1,19 +1,14 @@
 import { z } from 'zod'
 import { getConversationById } from '../../lib/conversations.js'
-import { json } from '../../lib/http.js'
+import { conversationIdFrom, json } from '../../lib/http.js'
 import { listMessages } from '../../lib/messages.js'
 import { isParticipant } from '../../lib/participants.js'
 import { withAuth } from '../../lib/withAuth.js'
-import type { APIGatewayProxyEventV2 } from 'aws-lambda'
 
 const messagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   before: z.string().optional(),
 })
-
-function conversationIdFrom(event: APIGatewayProxyEventV2): string | undefined {
-  return event.pathParameters?.id
-}
 
 export const handler = withAuth(async (event, auth) => {
   const conversationId = conversationIdFrom(event)

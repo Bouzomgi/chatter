@@ -11,7 +11,7 @@ function clientUrl(): string {
   return url.replace(/\/$/, '')
 }
 
-export interface ApiUser extends TestUser {
+interface ApiUser extends TestUser {
   id: string
   cookie: string
 }
@@ -30,7 +30,7 @@ async function api(path: string, init: RequestInit & { cookie?: string } = {}): 
   return res
 }
 
-export async function apiRegister(label: string): Promise<ApiUser> {
+async function apiRegister(label: string): Promise<ApiUser> {
   const user = newUser(label)
   const res = await api('/auth/register', { method: 'POST', body: JSON.stringify(user) })
   const setCookie = res.headers.getSetCookie().find((c) => c.startsWith('token='))
@@ -39,7 +39,7 @@ export async function apiRegister(label: string): Promise<ApiUser> {
   return { ...user, id, cookie: setCookie.split(';')[0] }
 }
 
-export async function apiCreateConversation(from: ApiUser, others: ApiUser[]): Promise<string> {
+async function apiCreateConversation(from: ApiUser, others: ApiUser[]): Promise<string> {
   const res = await api('/conversations', {
     method: 'POST',
     cookie: from.cookie,
@@ -48,14 +48,14 @@ export async function apiCreateConversation(from: ApiUser, others: ApiUser[]): P
   return ((await res.json()) as { id: string }).id
 }
 
-export interface LiveClient {
+interface LiveClient {
   // Resolves once the server has stored and echoed the message.
   send(conversationId: string, body: string): Promise<void>
   close(): void
 }
 
 // Open AFTER the conversation exists: $connect only joins existing conversations.
-export async function openLiveClient(user: ApiUser): Promise<LiveClient> {
+async function openLiveClient(user: ApiUser): Promise<LiveClient> {
   const res = await api('/auth/ws-ticket', { cookie: user.cookie })
   const { token, url } = (await res.json()) as { token: string; url: string }
 

@@ -7,7 +7,7 @@ import { withAuth } from '../../lib/withAuth.js'
 
 // Well under BatchGetItem's 100-key limit; without a cap a long list fails in
 // DynamoDB instead of answering with a clear 400.
-export const MAX_PARTICIPANTS = 20
+const MAX_PARTICIPANTS = 20
 
 const createConversationSchema = z.object({
   participantIds: z.array(z.string().min(1)).min(1).max(MAX_PARTICIPANTS),
