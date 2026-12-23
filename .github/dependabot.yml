@@ -27,10 +27,20 @@ updates:
       semver-major-days: 14
     commit-message:
       prefix: "chore(deps)"
+    # Majors held back on purpose, until the reason goes away:
+    # - @types/node describes Node's APIs, so its major must match the Node we
+    #   run (24: Lambdas, CI, .nvmrc). Move it together with the runtime.
+    # - typescript 7: typescript-eslint doesn't support it yet, so lint fails
+    #   (evaluated in #49). Minor and patch updates still come through.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       # Vite, Vitest and its plugins have to move together: Vitest bundles its
       # own Vite types, so a newer Vite alone breaks typecheck. Includes major
-      # versions on purpose (see the upgrade tracked in #49).
+      # versions on purpose.
       vite-and-vitest:
         patterns: ["vite", "vite-*", "vitest", "@vitest/*", "@vitejs/*"]
       minor-and-patch:
