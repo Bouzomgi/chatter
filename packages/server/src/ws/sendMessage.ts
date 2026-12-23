@@ -6,6 +6,7 @@ import {
 } from '@aws-sdk/client-apigatewaymanagementapi'
 import type { APIGatewayProxyWebsocketEventV2, APIGatewayProxyWebsocketHandlerV2 } from 'aws-lambda'
 import { forgetConnectionUser, getConnectionIdsForConversation, getConnectionUser, leaveConversation } from '../lib/connections.js'
+import { parseJsonBody } from '../lib/http.js'
 import { createMessage } from '../lib/messages.js'
 import { isParticipant, markUnreadForOthers } from '../lib/participants.js'
 
@@ -35,7 +36,7 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
     return { statusCode: 401, body: 'Unauthorized' }
   }
 
-  const parsed = sendMessageSchema.safeParse(JSON.parse(event.body ?? '{}'))
+  const parsed = sendMessageSchema.safeParse(parseJsonBody(event.body))
   if (!parsed.success) {
     return { statusCode: 400, body: 'invalid message' }
   }
@@ -57,7 +58,11 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
 // The serverless stand-in for `io.to(conversationId).emit()` — Socket.io's
 // room broadcast is one call; here it's a query for who's listening plus a
 // postToConnection loop. A connection that's gone stale (closed without a
-// clean $disconnect) gets cleaned out of both tables when it 410s.
+// clean $disconnect) gets cleaned out of both tables when it 410s. Any other
+// delivery failure is logged and skipped: the message is already saved, so
+// failing the whole send would make the sender retry and store it twice, and
+// one bad connection shouldn't cost everyone else the push. The recipient
+// still gets the message the next time they load the conversation.
 //
 // senderConnectionId is always included even if Connections has no entry for
 // it yet — true right after creating a brand-new conversation, since $connect
@@ -83,7 +88,7 @@ async function broadcast(
           await Promise.all([leaveConversation(conversationId, connectionId), forgetConnectionUser(connectionId)])
           return
         }
-        throw err
+        console.error('could not deliver message to connection', connectionId, err)
       }
     }),
   )
