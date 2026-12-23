@@ -44,7 +44,7 @@ describe('markRead handler', () => {
     const updateCall = ddbMock.commandCalls(UpdateCommand)[0]
     expect(updateCall.args[0].input).toMatchObject({
       Key: { conversationId: 'convo-1', userId: 'user-1' },
-      ExpressionAttributeValues: { ':seen': true }
+      ExpressionAttributeValues: { ':seen': true },
     })
   })
 

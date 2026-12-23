@@ -3,7 +3,7 @@ import {
   DeleteCommand,
   QueryCommand,
   ScanCommand,
-  type DynamoDBDocumentClient
+  type DynamoDBDocumentClient,
 } from '@aws-sdk/lib-dynamodb'
 
 // Removes the `e2e-*` accounts the browser tests leave on staging (see
@@ -64,7 +64,7 @@ async function findE2eUsers(ddb: DynamoDBDocumentClient, table: string): Promise
         TableName: table,
         FilterExpression: 'begins_with(username, :p)',
         ExpressionAttributeValues: { ':p': 'e2e-' },
-        ExclusiveStartKey: key
+        ExclusiveStartKey: key,
       })
     )
     for (const item of (page.Items as UserRow[] | undefined) ?? []) if (isE2eUser(item)) found.push(item)
@@ -100,7 +100,7 @@ export async function cleanupE2eUsers(
       TableName: tables.participants,
       IndexName: 'ByUserIndex',
       KeyConditionExpression: 'userId = :u',
-      ExpressionAttributeValues: { ':u': user.userId }
+      ExpressionAttributeValues: { ':u': user.userId },
     })
     for (const row of mine) {
       const conversationId = row.conversationId as string
@@ -108,7 +108,7 @@ export async function cleanupE2eUsers(
       const members = await queryAll(ddb, {
         TableName: tables.participants,
         KeyConditionExpression: 'conversationId = :c',
-        ExpressionAttributeValues: { ':c': conversationId }
+        ExpressionAttributeValues: { ':c': conversationId },
       })
       conversations.set(
         conversationId,
@@ -140,7 +140,7 @@ export async function cleanupE2eUsers(
     users: users.length,
     conversations: doomed.length,
     messages: 0,
-    skippedUsers: candidates.filter((u) => keep.has(u.userId)).map((u) => u.username)
+    skippedUsers: candidates.filter((u) => keep.has(u.userId)).map((u) => u.username),
   }
 
   for (const [conversationId, members] of doomed) {
@@ -148,7 +148,7 @@ export async function cleanupE2eUsers(
       TableName: tables.messages,
       KeyConditionExpression: 'conversationId = :c',
       ExpressionAttributeValues: { ':c': conversationId },
-      ProjectionExpression: 'conversationId, sortKey'
+      ProjectionExpression: 'conversationId, sortKey',
     })
     result.messages += messages.length
     if (dryRun) continue
@@ -163,7 +163,7 @@ export async function cleanupE2eUsers(
     await ddb.send(
       new DeleteCommand({
         TableName: tables.conversationsByKey,
-        Key: { participantSetKey: [...members].sort().join('#') }
+        Key: { participantSetKey: [...members].sort().join('#') },
       })
     )
     await ddb.send(new DeleteCommand({ TableName: tables.conversations, Key: { conversationId } }))

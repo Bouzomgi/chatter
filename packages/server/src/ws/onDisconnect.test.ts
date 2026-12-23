@@ -38,7 +38,7 @@ describe('onDisconnect handler', () => {
     expect(deletes).toHaveLength(4)
     expect(deletes.find((c) => c.args[0].input.TableName === 'UserConnectionsTableTest')?.args[0].input.Key).toEqual({
       userId: 'user-1',
-      connectionId: 'conn-1'
+      connectionId: 'conn-1',
     })
     // The owner is already known, so there's no second lookup.
     expect(ddbMock.commandCalls(GetCommand)).toHaveLength(1)

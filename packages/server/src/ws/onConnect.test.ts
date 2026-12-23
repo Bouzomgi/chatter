@@ -15,7 +15,7 @@ beforeEach(() => {
 function fakeEvent(opts: { token?: string; connectionId?: string }): APIGatewayProxyWebsocketEventV2 {
   return {
     queryStringParameters: opts.token ? { token: opts.token } : undefined,
-    requestContext: { connectionId: opts.connectionId ?? 'conn-1' }
+    requestContext: { connectionId: opts.connectionId ?? 'conn-1' },
   } as unknown as APIGatewayProxyWebsocketEventV2
 }
 

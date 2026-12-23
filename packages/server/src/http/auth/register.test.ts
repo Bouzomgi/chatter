@@ -34,7 +34,7 @@ describe('register handler', () => {
       new TransactionCanceledException({
         message: 'cancelled',
         $metadata: {},
-        CancellationReasons: [{ Code: 'ConditionalCheckFailed' }]
+        CancellationReasons: [{ Code: 'ConditionalCheckFailed' }],
       })
     )
 
@@ -98,11 +98,11 @@ describe('register handler', () => {
     ['a username with spaces', { username: 'al ice' }, 'can only use'],
     ['a username with markup', { username: '<b>alice</b>' }, 'can only use'],
     ['a malformed email', { email: 'not-an-email' }, 'valid email'],
-    ['a very long email', { email: `${'a'.repeat(250)}@x.com` }, 'too long']
+    ['a very long email', { email: `${'a'.repeat(250)}@x.com` }, 'too long'],
   ])('rejects %s with a specific 400', async (_name, override, message) => {
     const result = await handler(
       fakeEvent({
-        body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2', ...override }
+        body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2', ...override },
       }),
       {} as never,
       () => undefined

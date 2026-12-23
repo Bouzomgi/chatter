@@ -4,20 +4,20 @@ import Settings from './Settings.js'
 
 const mockNavigate = vi.fn()
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => mockNavigate
+  useNavigate: () => mockNavigate,
 }))
 
 const mockSetUser = vi.fn()
 const mockUser = { id: '1', username: 'alice', email: 'alice@example.com', avatarIndex: 2, createdAt: '' }
 vi.mock('../context/auth.js', () => ({
-  useAuth: () => ({ user: mockUser, setUser: mockSetUser })
+  useAuth: () => ({ user: mockUser, setUser: mockSetUser }),
 }))
 
 const { mockApi } = vi.hoisted(() => ({ mockApi: { put: vi.fn() } }))
 vi.mock('../lib/api.js', () => ({ api: mockApi }))
 
 vi.mock('../lib/avatars.js', () => ({
-  getAvatarSrc: (index: number) => `/avatars/${index}.png`
+  getAvatarSrc: (index: number) => `/avatars/${index}.png`,
 }))
 
 vi.mock('../components/modal/AvatarSelectionModal.js', () => ({
@@ -27,7 +27,7 @@ vi.mock('../components/modal/AvatarSelectionModal.js', () => ({
       <button onClick={() => onSelect(2)}>pick avatar 2</button>
       <button onClick={onClose}>close</button>
     </div>
-  )
+  ),
 }))
 
 afterEach(() => {

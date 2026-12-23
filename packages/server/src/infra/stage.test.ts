@@ -6,7 +6,7 @@ describe('resolveStageConfig', () => {
     expect(resolveStageConfig({})).toEqual({
       stage: 'prod',
       stackId: 'ChatterStack',
-      domainName: undefined
+      domainName: undefined,
     })
   })
 
@@ -24,7 +24,7 @@ describe('resolveStageConfig', () => {
       stage: 'staging',
       stackId: 'ChatterStack-staging',
       domainName: 'staging.chitchatter.link',
-      zoneName: 'chitchatter.link'
+      zoneName: 'chitchatter.link',
     })
   })
 
@@ -32,7 +32,7 @@ describe('resolveStageConfig', () => {
     expect(resolveStageConfig({ STAGE: 'staging' })).toMatchObject({
       stackId: 'ChatterStack-staging',
       domainName: undefined,
-      zoneName: undefined
+      zoneName: undefined,
     })
   })
 

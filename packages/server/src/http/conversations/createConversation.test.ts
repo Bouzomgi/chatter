@@ -69,7 +69,7 @@ describe('createConversation handler', () => {
       Items:
         input.ExpressionAttributeValues[':userId'] === 'user-1'
           ? [{ connectionId: 'conn-a' }]
-          : [{ connectionId: 'conn-b1' }, { connectionId: 'conn-b2' }]
+          : [{ connectionId: 'conn-b1' }, { connectionId: 'conn-b2' }],
     }))
 
     const result = await handler(
@@ -87,7 +87,7 @@ describe('createConversation handler', () => {
       expect.arrayContaining([
         expect.objectContaining({ conversationId: id, connectionId: 'conn-a' }),
         expect.objectContaining({ conversationId: id, connectionId: 'conn-b1' }),
-        expect.objectContaining({ conversationId: id, connectionId: 'conn-b2' })
+        expect.objectContaining({ conversationId: id, connectionId: 'conn-b2' }),
       ])
     )
     expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toMatchObject({ TableName: 'UserConnectionsTableTest' })
@@ -123,7 +123,7 @@ describe('createConversation handler', () => {
       new TransactionCanceledException({
         message: 'cancelled',
         $metadata: {},
-        CancellationReasons: [{ Code: 'ConditionalCheckFailed' }]
+        CancellationReasons: [{ Code: 'ConditionalCheckFailed' }],
       })
     )
     ddbMock
@@ -152,7 +152,7 @@ describe('createConversation handler', () => {
       new TransactionCanceledException({
         message: 'cancelled',
         $metadata: {},
-        CancellationReasons: [{ Code: 'ConditionalCheckFailed' }]
+        CancellationReasons: [{ Code: 'ConditionalCheckFailed' }],
       })
     )
     ddbMock
@@ -197,7 +197,7 @@ describe('createConversation handler', () => {
   it('accepts exactly 20 participants', async () => {
     const participantIds = Array.from({ length: 20 }, (_, i) => `user-${i + 2}`)
     ddbMock.on(BatchGetCommand).resolves({
-      Responses: { UsersTableTest: participantIds.map((userId) => ({ userId, username: userId, avatarIndex: 0 })) }
+      Responses: { UsersTableTest: participantIds.map((userId) => ({ userId, username: userId, avatarIndex: 0 })) },
     })
     ddbMock.on(TransactWriteCommand).resolves({})
     ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })

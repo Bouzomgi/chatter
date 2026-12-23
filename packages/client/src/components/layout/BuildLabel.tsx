@@ -20,7 +20,7 @@ export default function BuildLabel() {
         border: '1.5px solid rgba(255, 255, 255, 0.8)',
         backgroundColor: 'rgba(0, 0, 0, 0.3)',
         boxShadow: '0 2px 5px rgba(0, 0, 0, 0.45)',
-        pointerEvents: 'none'
+        pointerEvents: 'none',
       }}
     >
       {sha.slice(0, 7)}

@@ -33,7 +33,7 @@ export function issueWsTicket(userId: string, expiresIn: SignOptions['expiresIn'
   return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), {
     expiresIn,
     audience: WS_AUDIENCE,
-    algorithm: ALGORITHM
+    algorithm: ALGORITHM,
   })
 }
 

@@ -14,7 +14,7 @@ export function newUser(label: string): TestUser {
   return {
     username: `e2e-${label}-${id}`,
     email: `e2e-${label}-${id}@example.com`,
-    password: `pw-${randomBytes(12).toString('hex')}-Aa1!`
+    password: `pw-${randomBytes(12).toString('hex')}-Aa1!`,
   }
 }
 

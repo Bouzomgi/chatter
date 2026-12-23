@@ -45,37 +45,37 @@ export class ChatterStack extends Stack {
     const keepData = stage === 'prod'
     const ephemeralDefaults = {
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-      removalPolicy: RemovalPolicy.DESTROY
+      removalPolicy: RemovalPolicy.DESTROY,
     }
     const tableDefaults = keepData
       ? {
           billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
           removalPolicy: RemovalPolicy.RETAIN,
-          pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true }
+          pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
         }
       : ephemeralDefaults
 
     const usersTable = new dynamodb.Table(this, 'UsersTable', {
       ...tableDefaults,
-      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING }
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
     })
 
     // Reverse-lookup tables enforcing email/username uniqueness (src/lib/users.ts).
     // UsersByUsername is also the login lookup.
     const usersByEmailTable = new dynamodb.Table(this, 'UsersByEmailTable', {
       ...tableDefaults,
-      partitionKey: { name: 'email', type: dynamodb.AttributeType.STRING }
+      partitionKey: { name: 'email', type: dynamodb.AttributeType.STRING },
     })
 
     const usersByUsernameTable = new dynamodb.Table(this, 'UsersByUsernameTable', {
       ...tableDefaults,
-      partitionKey: { name: 'username', type: dynamodb.AttributeType.STRING }
+      partitionKey: { name: 'username', type: dynamodb.AttributeType.STRING },
     })
 
     const participantsTable = new dynamodb.Table(this, 'ParticipantsTable', {
       ...tableDefaults,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
-      sortKey: { name: 'userId', type: dynamodb.AttributeType.STRING }
+      sortKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
     })
 
     // The reverse of the table key: which conversations a user is in ($connect rejoins them).
@@ -83,38 +83,38 @@ export class ChatterStack extends Stack {
       indexName: 'ByUserIndex',
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
-      projectionType: dynamodb.ProjectionType.KEYS_ONLY
+      projectionType: dynamodb.ProjectionType.KEYS_ONLY,
     })
 
     const messagesTable = new dynamodb.Table(this, 'MessagesTable', {
       ...tableDefaults,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
-      sortKey: { name: 'sortKey', type: dynamodb.AttributeType.STRING } // createdAt#messageId
+      sortKey: { name: 'sortKey', type: dynamodb.AttributeType.STRING }, // createdAt#messageId
     })
 
     const conversationsTable = new dynamodb.Table(this, 'ConversationsTable', {
       ...tableDefaults,
-      partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING }
+      partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
     })
 
     // Uniqueness for "a conversation with exactly this set of people" (findOrCreateConversation).
     const conversationsByKeyTable = new dynamodb.Table(this, 'ConversationsByKeyTable', {
       ...tableDefaults,
-      partitionKey: { name: 'participantSetKey', type: dynamodb.AttributeType.STRING }
+      partitionKey: { name: 'participantSetKey', type: dynamodb.AttributeType.STRING },
     })
 
     const connectionsTable = new dynamodb.Table(this, 'ConnectionsTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
-      timeToLiveAttribute: 'expiresAt'
+      timeToLiveAttribute: 'expiresAt',
     })
 
     // $disconnect only gets a connectionId; this maps it back to the user.
     const connectionUsersTable = new dynamodb.Table(this, 'ConnectionUsersTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
-      timeToLiveAttribute: 'expiresAt'
+      timeToLiveAttribute: 'expiresAt',
     })
 
     // A user's open sockets. A table rather than a GSI on ConnectionsTable: a new
@@ -123,7 +123,7 @@ export class ChatterStack extends Stack {
       ...ephemeralDefaults,
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
-      timeToLiveAttribute: 'expiresAt'
+      timeToLiveAttribute: 'expiresAt',
     })
 
     // --- API layer ---
@@ -133,12 +133,12 @@ export class ChatterStack extends Stack {
     const healthFn = new NodejsFunction(this, 'HealthFn', {
       entry: path.join(__dirname, '../src/http/health.ts'),
       runtime: Runtime.NODEJS_24_X,
-      architecture: Architecture.ARM_64
+      architecture: Architecture.ARM_64,
     })
     httpApi.addRoutes({
       path: '/health',
       methods: [HttpMethod.GET],
-      integration: new HttpLambdaIntegration('HealthIntegration', healthFn)
+      integration: new HttpLambdaIntegration('HealthIntegration', healthFn),
     })
 
     // The JWT secret is an SSM SecureString created by hand (see ARCHITECTURE.md). Only its
@@ -149,21 +149,21 @@ export class ChatterStack extends Stack {
       fn.addToRolePolicy(
         new iam.PolicyStatement({
           actions: ['ssm:GetParameter'],
-          resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: jwtSecretParam.slice(1) })]
+          resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: jwtSecretParam.slice(1) })],
         })
       )
 
     // ESM for the top-level await that reads the secret; the banner gives bundled CommonJS deps a `require`.
     const bundling = {
       format: OutputFormat.ESM,
-      banner: "import { createRequire } from 'module';const require = createRequire(import.meta.url);"
+      banner: "import { createRequire } from 'module';const require = createRequire(import.meta.url);",
     }
 
     const authEnv = {
       JWT_SECRET_PARAM: jwtSecretParam,
       USERS_TABLE: usersTable.tableName,
       USERS_BY_EMAIL_TABLE: usersByEmailTable.tableName,
-      USERS_BY_USERNAME_TABLE: usersByUsernameTable.tableName
+      USERS_BY_USERNAME_TABLE: usersByUsernameTable.tableName,
     }
 
     // 1769 MB is one full vCPU. bcrypt is CPU-bound: ~5.5s at the 128 MB default,
@@ -181,7 +181,7 @@ export class ChatterStack extends Stack {
         timeout: Duration.seconds(10),
         memorySize,
         environment,
-        bundling
+        bundling,
       })
       grantJwtSecret(fn)
       return fn
@@ -208,27 +208,27 @@ export class ChatterStack extends Stack {
     httpApi.addRoutes({
       path: '/auth/register',
       methods: [HttpMethod.POST],
-      integration: new HttpLambdaIntegration('RegisterIntegration', registerFn)
+      integration: new HttpLambdaIntegration('RegisterIntegration', registerFn),
     })
     httpApi.addRoutes({
       path: '/auth/login',
       methods: [HttpMethod.POST],
-      integration: new HttpLambdaIntegration('LoginIntegration', loginFn)
+      integration: new HttpLambdaIntegration('LoginIntegration', loginFn),
     })
     httpApi.addRoutes({
       path: '/auth/logout',
       methods: [HttpMethod.POST],
-      integration: new HttpLambdaIntegration('LogoutIntegration', logoutFn)
+      integration: new HttpLambdaIntegration('LogoutIntegration', logoutFn),
     })
     httpApi.addRoutes({
       path: '/auth/me',
       methods: [HttpMethod.GET],
-      integration: new HttpLambdaIntegration('MeIntegration', meFn)
+      integration: new HttpLambdaIntegration('MeIntegration', meFn),
     })
     httpApi.addRoutes({
       path: '/auth/ws-ticket',
       methods: [HttpMethod.GET],
-      integration: new HttpLambdaIntegration('WsTicketIntegration', wsTicketFn)
+      integration: new HttpLambdaIntegration('WsTicketIntegration', wsTicketFn),
     })
 
     // Throttling is per route for the whole API, not per client: it caps cost
@@ -241,7 +241,7 @@ export class ChatterStack extends Stack {
     // Untyped pass-through, so it needs CloudFormation's capitalised keys.
     stageSettings.routeSettings = {
       'POST /auth/login': { ThrottlingRateLimit: 3, ThrottlingBurstLimit: 10 },
-      'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 }
+      'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 },
     }
 
     // --- WebSocket layer ---
@@ -251,7 +251,7 @@ export class ChatterStack extends Stack {
       MESSAGES_TABLE: messagesTable.tableName,
       CONNECTIONS_TABLE: connectionsTable.tableName,
       CONNECTION_USERS_TABLE: connectionUsersTable.tableName,
-      USER_CONNECTIONS_TABLE: userConnectionsTable.tableName
+      USER_CONNECTIONS_TABLE: userConnectionsTable.tableName,
     }
 
     const wsFn = (name: string, entry: string) => jwtFn(name, entry, wsEnv)
@@ -279,17 +279,17 @@ export class ChatterStack extends Stack {
     const webSocketApi = new WebSocketApi(this, 'WebSocketApi', {
       connectRouteOptions: { integration: new WebSocketLambdaIntegration('OnConnectIntegration', onConnectFn) },
       disconnectRouteOptions: {
-        integration: new WebSocketLambdaIntegration('OnDisconnectIntegration', onDisconnectFn)
-      }
+        integration: new WebSocketLambdaIntegration('OnDisconnectIntegration', onDisconnectFn),
+      },
     })
     webSocketApi.addRoute('sendMessage', {
-      integration: new WebSocketLambdaIntegration('SendMessageIntegration', sendMessageFn)
+      integration: new WebSocketLambdaIntegration('SendMessageIntegration', sendMessageFn),
     })
 
     const webSocketStage = new WebSocketStage(this, 'WebSocketStage', {
       webSocketApi,
       stageName: stage,
-      autoDeploy: true
+      autoDeploy: true,
     })
 
     // postToConnection is a management API call, not a DynamoDB permission.
@@ -305,7 +305,7 @@ export class ChatterStack extends Stack {
       PARTICIPANTS_TABLE: participantsTable.tableName,
       MESSAGES_TABLE: messagesTable.tableName,
       CONVERSATIONS_TABLE: conversationsTable.tableName,
-      CONVERSATIONS_BY_KEY_TABLE: conversationsByKeyTable.tableName
+      CONVERSATIONS_BY_KEY_TABLE: conversationsByKeyTable.tableName,
     }
 
     const restFn = (name: string, entry: string) => jwtFn(name, entry, restEnv)
@@ -344,32 +344,32 @@ export class ChatterStack extends Stack {
     httpApi.addRoutes({
       path: '/users',
       methods: [HttpMethod.GET],
-      integration: new HttpLambdaIntegration('GetUsersIntegration', getUsersFn)
+      integration: new HttpLambdaIntegration('GetUsersIntegration', getUsersFn),
     })
     httpApi.addRoutes({
       path: '/users/me',
       methods: [HttpMethod.PUT],
-      integration: new HttpLambdaIntegration('UpdateMeIntegration', updateMeFn)
+      integration: new HttpLambdaIntegration('UpdateMeIntegration', updateMeFn),
     })
     httpApi.addRoutes({
       path: '/conversations',
       methods: [HttpMethod.POST],
-      integration: new HttpLambdaIntegration('CreateConversationIntegration', createConversationFn)
+      integration: new HttpLambdaIntegration('CreateConversationIntegration', createConversationFn),
     })
     httpApi.addRoutes({
       path: '/conversations',
       methods: [HttpMethod.GET],
-      integration: new HttpLambdaIntegration('GetConversationsIntegration', getConversationsFn)
+      integration: new HttpLambdaIntegration('GetConversationsIntegration', getConversationsFn),
     })
     httpApi.addRoutes({
       path: '/conversations/{id}/messages',
       methods: [HttpMethod.GET],
-      integration: new HttpLambdaIntegration('GetMessagesIntegration', getMessagesFn)
+      integration: new HttpLambdaIntegration('GetMessagesIntegration', getMessagesFn),
     })
     httpApi.addRoutes({
       path: '/conversations/{id}/read',
       methods: [HttpMethod.PATCH],
-      integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn)
+      integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
     })
 
     // --- Static client hosting ---
@@ -377,7 +377,7 @@ export class ChatterStack extends Stack {
     const clientBucket = new s3.Bucket(this, 'ClientBucket', {
       removalPolicy: RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
-      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
     })
 
     let zone: route53.IHostedZone | undefined
@@ -393,7 +393,7 @@ export class ChatterStack extends Stack {
       zone = route53.HostedZone.fromLookup(this, 'Zone', { domainName: zoneName })
       certificate = new acm.Certificate(this, 'ClientCertificate', {
         domainName: props.domainName,
-        validation: acm.CertificateValidation.fromDns(zone)
+        validation: acm.CertificateValidation.fromDns(zone),
       })
     }
 
@@ -405,7 +405,7 @@ export class ChatterStack extends Stack {
     // answers 403 to an upgrade arriving via CloudFront. It doesn't need to be;
     // the handshake authenticates with the ticket in its query string.
     const apiOrigin = new origins.HttpOrigin(Fn.select(2, Fn.split('/', httpApi.apiEndpoint)), {
-      protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY
+      protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
     })
 
     // The API's routes have no /api prefix, so strip it before forwarding.
@@ -415,7 +415,7 @@ export class ChatterStack extends Stack {
   var request = event.request;
   request.uri = request.uri.replace(/^\\/api(?=\\/|$)/, '') || '/';
   return request;
-}`)
+}`),
     })
 
     // Paths with no file (e.g. /settings on refresh) serve index.html for React
@@ -427,7 +427,7 @@ export class ChatterStack extends Stack {
   var request = event.request;
   if (request.uri.indexOf('.') === -1) request.uri = '/index.html';
   return request;
-}`)
+}`),
     })
 
     // Uncached, everything forwarded except Host, which API Gateway needs to be its own.
@@ -438,7 +438,7 @@ export class ChatterStack extends Stack {
       cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
       originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
       functionAssociations: [{ function: stripPrefixFn, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
-      responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS
+      responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
     })
 
     // AWS's managed SECURITY_HEADERS plus a CSP. The WebSocket API is reached
@@ -459,21 +459,21 @@ export class ChatterStack extends Stack {
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
-            "frame-ancestors 'self'"
-          ].join('; ')
+            "frame-ancestors 'self'",
+          ].join('; '),
         },
         strictTransportSecurity: {
           override: true,
-          accessControlMaxAge: Duration.days(365)
+          accessControlMaxAge: Duration.days(365),
         },
         contentTypeOptions: { override: true },
         frameOptions: { override: true, frameOption: cloudfront.HeadersFrameOption.SAMEORIGIN },
         referrerPolicy: {
           override: true,
-          referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN
+          referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
         },
-        xssProtection: { override: true, protection: true, modeBlock: true }
-      }
+        xssProtection: { override: true, protection: true, modeBlock: true },
+      },
     })
 
     const distribution = new cloudfront.Distribution(this, 'ClientDistribution', {
@@ -484,11 +484,11 @@ export class ChatterStack extends Stack {
         origin: origins.S3BucketOrigin.withOriginAccessControl(clientBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         functionAssociations: [{ function: spaRewriteFn, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
-        responseHeadersPolicy: clientHeaders
+        responseHeadersPolicy: clientHeaders,
       },
       additionalBehaviors: {
-        '/api/*': apiBehavior(apiOrigin)
-      }
+        '/api/*': apiBehavior(apiOrigin),
+      },
     })
 
     if (zone && props.domainName) {

@@ -13,7 +13,7 @@ const base: Conversation = {
   createdAt: '2026-05-01T00:00:00.000Z',
   participants: [{ id: 'u2', username: 'bob', avatarIndex: 0 }],
   latestMessage: null,
-  unread: false
+  unread: false,
 }
 
 function makeConv(createdAt: string): Conversation {
@@ -85,7 +85,7 @@ describe('ConversationItem appearance and interaction', () => {
       person('u2', 'bob'),
       person('u3', 'carol'),
       person('u4', 'dave'),
-      person('u5', 'erin')
+      person('u5', 'erin'),
     ])
     expect(getAllByRole('img')).toHaveLength(3)
   })

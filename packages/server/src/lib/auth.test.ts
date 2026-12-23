@@ -7,7 +7,7 @@ import {
   verifyWsTicket,
   tokenCookie,
   verifyRequest,
-  verifyToken
+  verifyToken,
 } from './auth.js'
 import { fakeEvent } from '../test/fakeEvent.js'
 

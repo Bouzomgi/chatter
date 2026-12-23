@@ -12,14 +12,14 @@ vi.mock('react-router-dom', () => ({
     <a href={to} {...props}>
       {children}
     </a>
-  )
+  ),
 }))
 
 const mockSetUser = vi.fn()
 let mockUser: { id: string; username: string; email: string; avatarIndex: number; createdAt: string } | null = null
 
 vi.mock('../../context/auth.js', () => ({
-  useAuth: () => ({ user: mockUser, setUser: mockSetUser })
+  useAuth: () => ({ user: mockUser, setUser: mockSetUser }),
 }))
 
 let fetchMock: ReturnType<typeof vi.fn>

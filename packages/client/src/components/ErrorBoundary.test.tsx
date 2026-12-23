@@ -36,7 +36,7 @@ describe('ErrorBoundary', () => {
     Object.defineProperty(window, 'location', {
       value: { href: '' },
       writable: true,
-      configurable: true
+      configurable: true,
     })
     Object.defineProperty(window.location, 'href', { set: assignSpy, get: () => '', configurable: true })
 

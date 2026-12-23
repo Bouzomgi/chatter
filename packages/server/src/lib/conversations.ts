@@ -28,22 +28,22 @@ export async function findOrCreateConversation(
             Put: {
               TableName: TableNames.conversationsByKey,
               Item: { participantSetKey: key, conversationId: newConversation.conversationId },
-              ConditionExpression: 'attribute_not_exists(participantSetKey)'
-            }
+              ConditionExpression: 'attribute_not_exists(participantSetKey)',
+            },
           },
           {
             Put: {
               TableName: TableNames.conversations,
-              Item: newConversation
-            }
+              Item: newConversation,
+            },
           },
           ...participantIds.map((userId) => ({
             Put: {
               TableName: TableNames.participants,
-              Item: { conversationId: newConversation.conversationId, userId, seen: true }
-            }
-          }))
-        ]
+              Item: { conversationId: newConversation.conversationId, userId, seen: true },
+            },
+          })),
+        ],
       })
     )
     return { conversation: newConversation, isNew: true }

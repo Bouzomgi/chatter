@@ -13,7 +13,7 @@ const { socketHandlers, mockSocket } = vi.hoisted(() => {
     off: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
       socketHandlers[event] = (socketHandlers[event] ?? []).filter((h) => h !== handler)
     }),
-    sendMessage: vi.fn()
+    sendMessage: vi.fn(),
   }
   return { socketHandlers, mockSocket }
 })
@@ -22,13 +22,13 @@ vi.mock('../lib/socket.js', () => ({ socket: mockSocket }))
 
 const mockSetActiveConversationId = vi.fn()
 vi.mock('../context/socket.js', () => ({
-  useSocket: () => ({ setActiveConversationId: mockSetActiveConversationId })
+  useSocket: () => ({ setActiveConversationId: mockSetActiveConversationId }),
 }))
 
 vi.mock('../context/auth.js', () => ({
   useAuth: () => ({
-    user: { id: 'user-1', username: 'alice', email: 'a@example.com', avatarIndex: 0, createdAt: '' }
-  })
+    user: { id: 'user-1', username: 'alice', email: 'a@example.com', avatarIndex: 0, createdAt: '' },
+  }),
 }))
 
 const { mockApi } = vi.hoisted(() => ({ mockApi: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }))
@@ -42,7 +42,7 @@ const conv1: Conversation = {
   createdAt: '2024-01-01T10:00:00Z',
   participants: [bob],
   latestMessage: { body: 'hello', senderId: 'user-2', createdAt: '2024-01-01T10:00:00Z' },
-  unread: false
+  unread: false,
 }
 
 const conv2: Conversation = {
@@ -50,7 +50,7 @@ const conv2: Conversation = {
   createdAt: '2024-01-01T09:00:00Z',
   participants: [carol],
   latestMessage: { body: 'hey', senderId: 'user-3', createdAt: '2024-01-01T09:00:00Z' },
-  unread: true
+  unread: true,
 }
 
 function makeMsg(override: Partial<Message> = {}): Message {
@@ -61,7 +61,7 @@ function makeMsg(override: Partial<Message> = {}): Message {
     body: 'hi',
     createdAt: '2024-01-01T10:00:00Z',
     cursor: '2024-01-01T10:00:00Z#m1',
-    ...override
+    ...override,
   }
 }
 
@@ -495,7 +495,7 @@ describe('useChat — conversations started by someone else while connected', ()
     createdAt: '2024-01-02T10:00:00Z',
     participants: [carol],
     latestMessage: { body: 'hello alice', senderId: 'user-3', createdAt: '2024-01-02T10:00:00Z' },
-    unread: false // the server may not have flagged it yet; the client does
+    unread: false, // the server may not have flagged it yet; the client does
   }
   const firstMessage = makeMsg({
     id: 'm-new',
@@ -503,7 +503,7 @@ describe('useChat — conversations started by someone else while connected', ()
     senderId: 'user-3',
     body: 'hello alice',
     createdAt: '2024-01-02T10:00:00Z',
-    cursor: '2024-01-02T10:00:00Z#m-new'
+    cursor: '2024-01-02T10:00:00Z#m-new',
   })
 
   // First load returns only conv-1; after that the list includes the new one.
@@ -578,7 +578,7 @@ describe('useChat — conversations started by someone else while connected', ()
       senderId: 'user-3',
       body: 'you there?',
       createdAt: '2024-01-02T10:00:05Z',
-      cursor: '2024-01-02T10:00:05Z#m-new-2'
+      cursor: '2024-01-02T10:00:05Z#m-new-2',
     })
     act(() => {
       emitSocket('message:new', second)
@@ -612,7 +612,7 @@ describe('useChat — live messages in conversations that are not open', () => {
           conversationId: 'conv-2',
           senderId: 'user-3',
           body: 'latest',
-          createdAt: '2024-01-03T00:00:00Z'
+          createdAt: '2024-01-03T00:00:00Z',
         })
       )
     })
@@ -631,7 +631,7 @@ describe('useChat — starting a conversation', () => {
       if (path === `/conversations/${postResult.conv.id}/messages`) {
         return Promise.resolve({
           json: () =>
-            Promise.resolve({ messages: [makeMsg({ id: 'old', conversationId: postResult.conv.id })], hasMore: false })
+            Promise.resolve({ messages: [makeMsg({ id: 'old', conversationId: postResult.conv.id })], hasMore: false }),
         })
       }
       return Promise.resolve({ json: () => Promise.resolve(null) })

@@ -46,8 +46,8 @@ describe('getConversations handler', () => {
     ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({
       Items: [
         { conversationId: 'convo-1', userId: 'user-1', seen: false },
-        { conversationId: 'convo-1', userId: 'user-2', seen: true }
-      ]
+        { conversationId: 'convo-1', userId: 'user-2', seen: true },
+      ],
     })
     ddbMock
       .on(QueryCommand, { TableName: 'ParticipantsTableTest', IndexName: 'ByUserIndex' })
@@ -60,9 +60,9 @@ describe('getConversations handler', () => {
           id: 'msg-1',
           senderId: 'user-2',
           body: 'hi',
-          createdAt: '2026-01-02T00:00:00.000Z'
-        }
-      ]
+          createdAt: '2026-01-02T00:00:00.000Z',
+        },
+      ],
     })
     ddbMock
       .on(BatchGetCommand)
@@ -76,7 +76,7 @@ describe('getConversations handler', () => {
     expect(body[0]).toMatchObject({
       id: 'convo-1',
       participants: [{ id: 'user-2', username: 'bob', avatarIndex: 1 }],
-      unread: true
+      unread: true,
     })
   })
 
@@ -87,23 +87,23 @@ describe('getConversations handler', () => {
       id: `${conversationId}-msg`,
       senderId: 'user-2',
       body: conversationId,
-      createdAt
+      createdAt,
     })
     // Created in this order, but "old" has the oldest message and "newest" the newest.
     const latest: Record<string, ReturnType<typeof messageAt>> = {
       old: messageAt('old', '2026-01-02T00:00:00.000Z'),
       newest: messageAt('newest', '2026-01-05T00:00:00.000Z'),
-      middle: messageAt('middle', '2026-01-03T00:00:00.000Z')
+      middle: messageAt('middle', '2026-01-03T00:00:00.000Z'),
     }
 
     ddbMock.on(GetCommand, { TableName: 'ConversationsTableTest' }).callsFake((input) => ({
-      Item: { conversationId: input.Key.conversationId, createdAt: '2026-01-01T00:00:00.000Z' }
+      Item: { conversationId: input.Key.conversationId, createdAt: '2026-01-01T00:00:00.000Z' },
     }))
     ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).callsFake((input) => ({
       Items: [
         { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-1', seen: true },
-        { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-2', seen: true }
-      ]
+        { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-2', seen: true },
+      ],
     }))
     ddbMock
       .on(QueryCommand, { TableName: 'ParticipantsTableTest', IndexName: 'ByUserIndex' })

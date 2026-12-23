@@ -4,7 +4,7 @@ import { toPublicUser, updateAvatarIndex } from '../../lib/users.js'
 import { withAuth } from '../../lib/withAuth.js'
 
 const updateAvatarSchema = z.object({
-  avatarIndex: z.number().int().min(0).max(8)
+  avatarIndex: z.number().int().min(0).max(8),
 })
 
 export const handler = withAuth(async (event, auth) => {

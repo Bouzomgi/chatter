@@ -28,6 +28,6 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL,
     trace: 'retain-on-failure',
-    screenshot: 'only-on-failure'
-  }
+    screenshot: 'only-on-failure',
+  },
 })

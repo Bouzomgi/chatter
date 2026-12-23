@@ -9,7 +9,7 @@ interface SocketState {
 
 const SocketContext = createContext<SocketState>({
   socketConnected: false,
-  setActiveConversationId: () => {}
+  setActiveConversationId: () => {},
 })
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {

@@ -15,7 +15,7 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
 
   await Promise.all([
     rememberConnectionUser(connectionId, auth.userId),
-    ...conversationIds.map((conversationId) => joinConversation(conversationId, connectionId))
+    ...conversationIds.map((conversationId) => joinConversation(conversationId, connectionId)),
   ])
 
   return { statusCode: 200, body: 'Connected' }

@@ -59,16 +59,16 @@ describe('getMessages handler', () => {
           id: 'msg-1',
           senderId: 'user-1',
           body: 'hi',
-          createdAt: '2026-01-02T00:00:00.000Z'
-        }
-      ]
+          createdAt: '2026-01-02T00:00:00.000Z',
+        },
+      ],
     })
 
     const result = await handler(
       fakeEvent({
         cookies: [`token=${token}`],
         pathParameters: { id: 'convo-1' },
-        queryStringParameters: { limit: '10' }
+        queryStringParameters: { limit: '10' },
       }),
       {} as never,
       () => undefined
@@ -84,8 +84,8 @@ describe('getMessages handler', () => {
         senderId: 'user-1',
         body: 'hi',
         createdAt: '2026-01-02T00:00:00.000Z',
-        cursor: '2026-01-02T00:00:00.000Z#msg-1'
-      }
+        cursor: '2026-01-02T00:00:00.000Z#msg-1',
+      },
     ])
   })
 
@@ -107,7 +107,7 @@ describe('getMessages handler', () => {
         fakeEvent({
           cookies: [`token=${token}`],
           pathParameters: { id: 'convo-1' },
-          queryStringParameters: { limit }
+          queryStringParameters: { limit },
         }),
         {} as never,
         () => undefined
@@ -129,7 +129,7 @@ describe('getMessages handler', () => {
       fakeEvent({
         cookies: [`token=${token}`],
         pathParameters: { id: 'convo-1' },
-        queryStringParameters: { before: '2026-01-02T00:00:00.000Z#msg-9' }
+        queryStringParameters: { before: '2026-01-02T00:00:00.000Z#msg-9' },
       }),
       {} as never,
       () => undefined

@@ -95,7 +95,7 @@ describe('MessageThread message spacing', () => {
   it('does not add spacing when a timestamp is shown (timestamp provides separation)', () => {
     const messages = [
       msg('1', 'u1', '2026-05-24T10:00:00.000Z'),
-      msg('2', 'u2', '2026-05-24T13:00:00.000Z') // 3h later, different sender
+      msg('2', 'u2', '2026-05-24T13:00:00.000Z'), // 3h later, different sender
     ]
     const { container } = render(<MessageThread messages={messages} currentUserId="u1" />)
     // timestamp shown → addSpace suppressed regardless of sender change
@@ -151,7 +151,7 @@ describe('MessageThread group sender names', () => {
     const messages = [
       msg('1', 'u2', '2026-05-24T10:00:00.000Z'),
       msg('2', 'u2', '2026-05-24T10:00:05.000Z'),
-      msg('3', 'u3', '2026-05-24T10:00:10.000Z')
+      msg('3', 'u3', '2026-05-24T10:00:10.000Z'),
     ]
     const { getByText, getAllByText } = render(
       <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />

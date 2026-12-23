@@ -60,7 +60,7 @@ function reducer(state: State, action: Action): State {
         ...state,
         messages: { ...state.messages, [action.conversationId]: merged },
         buffered: stillBuffered,
-        hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore }
+        hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
       }
     }
     case 'HISTORY_FAILED':
@@ -70,9 +70,9 @@ function reducer(state: State, action: Action): State {
         ...state,
         messages: {
           ...state.messages,
-          [action.conversationId]: [...action.messages, ...(state.messages[action.conversationId] ?? [])]
+          [action.conversationId]: [...action.messages, ...(state.messages[action.conversationId] ?? [])],
         },
-        hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore }
+        hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
       }
     case 'APPEND_MESSAGE': {
       // A live message must not create a one-message list for an unfetched
@@ -88,8 +88,8 @@ function reducer(state: State, action: Action): State {
               latestMessage: {
                 body: action.message.body,
                 senderId: action.message.senderId,
-                createdAt: action.message.createdAt
-              }
+                createdAt: action.message.createdAt,
+              },
             }
           : c
       )
@@ -101,7 +101,7 @@ function reducer(state: State, action: Action): State {
         buffered: loaded
           ? state.buffered
           : { ...state.buffered, [action.message.conversationId]: [...pending, action.message] },
-        conversations: updated.sort(byLatestMessage)
+        conversations: updated.sort(byLatestMessage),
       }
     }
     case 'SET_USERS':
@@ -112,7 +112,7 @@ function reducer(state: State, action: Action): State {
         activeConversationId: action.conversationId,
         showUserList: false,
         pendingUsers: [],
-        savedConversationId: null
+        savedConversationId: null,
       }
     case 'UPSERT_CONVERSATION': {
       const exists = state.conversations.some((c) => c.id === action.conversation.id)
@@ -125,7 +125,7 @@ function reducer(state: State, action: Action): State {
         activeConversationId: action.conversation.id,
         showUserList: false,
         pendingUsers: [],
-        savedConversationId: null
+        savedConversationId: null,
       }
     }
     case 'TOGGLE_USER_LIST':
@@ -135,7 +135,7 @@ function reducer(state: State, action: Action): State {
           showUserList: true,
           pendingUsers: [],
           savedConversationId: state.activeConversationId,
-          activeConversationId: null
+          activeConversationId: null,
         }
       } else {
         return {
@@ -143,7 +143,7 @@ function reducer(state: State, action: Action): State {
           showUserList: false,
           pendingUsers: [],
           activeConversationId: state.savedConversationId,
-          savedConversationId: null
+          savedConversationId: null,
         }
       }
     case 'TOGGLE_PENDING_USER': {
@@ -152,7 +152,7 @@ function reducer(state: State, action: Action): State {
         ...state,
         pendingUsers: exists
           ? state.pendingUsers.filter((u) => u.id !== action.user.id)
-          : [...state.pendingUsers, action.user]
+          : [...state.pendingUsers, action.user],
       }
     }
     case 'PREVIEW_CONVERSATION':
@@ -162,12 +162,12 @@ function reducer(state: State, action: Action): State {
     case 'MARK_UNREAD':
       return {
         ...state,
-        conversations: state.conversations.map((c) => (c.id === action.conversationId ? { ...c, unread: true } : c))
+        conversations: state.conversations.map((c) => (c.id === action.conversationId ? { ...c, unread: true } : c)),
       }
     case 'MARK_READ':
       return {
         ...state,
-        conversations: state.conversations.map((c) => (c.id === action.conversationId ? { ...c, unread: false } : c))
+        conversations: state.conversations.map((c) => (c.id === action.conversationId ? { ...c, unread: false } : c)),
       }
     default:
       return state
@@ -185,7 +185,7 @@ const initialState: State = {
   savedConversationId: null,
   pendingUsers: [],
   showUserList: false,
-  loaded: false
+  loaded: false,
 }
 
 export function useChat() {
@@ -393,6 +393,6 @@ export function useChat() {
     loadMore,
     togglePendingUser,
     handleToggleUserList,
-    sendMessage
+    sendMessage,
   }
 }

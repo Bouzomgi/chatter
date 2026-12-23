@@ -9,7 +9,7 @@ import { createUser, toPublicUser, UsernameOrEmailTakenError } from '../../lib/u
 const registerSchema = z.object({
   username: usernameSchema,
   email: emailSchema,
-  password: newPasswordSchema
+  password: newPasswordSchema,
 })
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {

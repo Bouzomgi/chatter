@@ -22,7 +22,7 @@ export default function Sidebar({
   pendingUserIds,
   onSelectConversation,
   onTogglePendingUser,
-  onToggleUserList
+  onToggleUserList,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
 

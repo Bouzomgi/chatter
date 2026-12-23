@@ -9,12 +9,12 @@ vi.mock('react-router-dom', () => ({
       {children}
     </a>
   ),
-  useNavigate: () => mockNavigate
+  useNavigate: () => mockNavigate,
 }))
 
 const mockSetUser = vi.fn()
 vi.mock('../context/auth.js', () => ({
-  useAuth: () => ({ setUser: mockSetUser })
+  useAuth: () => ({ setUser: mockSetUser }),
 }))
 
 let fetchMock: ReturnType<typeof vi.fn>
@@ -74,7 +74,7 @@ describe('Login', () => {
     const fakeUser = { id: '1', username: 'alice', email: 'alice@example.com', avatarIndex: 0 }
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: async () => fakeUser
+      json: async () => fakeUser,
     })
     renderLogin()
     fillForm('alice', 'password')
@@ -88,7 +88,7 @@ describe('Login', () => {
   it('shows server error message on failed login', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,
-      json: async () => ({ error: 'Invalid credentials' })
+      json: async () => ({ error: 'Invalid credentials' }),
     })
     renderLogin()
     fillForm('alice', 'wrongpass')
@@ -102,7 +102,7 @@ describe('Login', () => {
   it('shows fallback error when server returns no error field', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,
-      json: async () => ({})
+      json: async () => ({}),
     })
     renderLogin()
     fillForm('alice', 'wrongpass')

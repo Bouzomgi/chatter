@@ -14,6 +14,6 @@ export function fakeEvent(
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     cookies: opts.cookies,
     pathParameters: opts.pathParameters,
-    queryStringParameters: opts.queryStringParameters
+    queryStringParameters: opts.queryStringParameters,
   } as unknown as APIGatewayProxyEventV2
 }

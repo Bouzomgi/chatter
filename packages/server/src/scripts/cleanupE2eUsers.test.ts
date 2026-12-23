@@ -6,7 +6,7 @@ import {
   DeleteCommand,
   DynamoDBDocumentClient,
   QueryCommand,
-  ScanCommand
+  ScanCommand,
 } from '@aws-sdk/lib-dynamodb'
 import { cleanupE2eUsers, isE2eUser, type Tables } from './cleanupE2eUsers.js'
 
@@ -20,7 +20,7 @@ const T: Tables = {
   participants: 'participants',
   conversations: 'conversations',
   conversationsByKey: 'byKey',
-  messages: 'messages'
+  messages: 'messages',
 }
 
 const a = { userId: 'ua', username: 'e2e-a-1', email: 'e2e-a-1@example.com' }
@@ -39,8 +39,8 @@ function setup(
     if (input.IndexName === 'ByUserIndex') {
       return {
         Items: (userConversations[input.ExpressionAttributeValues[':u']] ?? []).map((conversationId) => ({
-          conversationId
-        }))
+          conversationId,
+        })),
       }
     }
     if (input.TableName === 'participants') {
@@ -117,7 +117,7 @@ describe('cleanupE2eUsers', () => {
       users: 0,
       conversations: 0,
       messages: 0,
-      skippedUsers: []
+      skippedUsers: [],
     })
     expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(0)
   })

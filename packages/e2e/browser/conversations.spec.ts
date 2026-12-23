@@ -10,7 +10,7 @@ import {
   startConversation,
   startGroupConversation,
   threadMessage,
-  waitForSocket
+  waitForSocket,
 } from './helpers.js'
 
 test('an unread message marks the conversation and the tab title, and reading it clears both', async ({ browser }) => {

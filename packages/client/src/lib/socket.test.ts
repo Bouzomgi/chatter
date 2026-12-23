@@ -42,7 +42,7 @@ function ticketResponse(overrides: Record<string, unknown> = {}) {
   return {
     ok: true,
     status: 200,
-    json: async () => ({ token: 'a b/c', url: 'wss://ws.example.com/prod', ...overrides })
+    json: async () => ({ token: 'a b/c', url: 'wss://ws.example.com/prod', ...overrides }),
   }
 }
 
@@ -101,10 +101,10 @@ describe('socket connect', () => {
   it.each([
     [
       'the ticket request is rejected',
-      () => fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })
+      () => fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }),
     ],
     ['the ticket request fails', () => fetchMock.mockRejectedValue(new Error('offline'))],
-    ['the ticket response has no url', () => fetchMock.mockResolvedValue(ticketResponse({ url: undefined }))]
+    ['the ticket response has no url', () => fetchMock.mockResolvedValue(ticketResponse({ url: undefined }))],
   ])('opens no socket and retries later when %s', async (_name, arrange) => {
     arrange()
     const socket = await loadSocket()

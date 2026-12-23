@@ -13,23 +13,23 @@ const conversation = {
   createdAt: '2026-01-01T00:00:00.000Z',
   participants: [bob],
   latestMessage: { body: 'hi', senderId: 'u2', createdAt: '2026-01-01T00:00:00.000Z' },
-  unread: false
+  unread: false,
 }
 
 const { mockApi, state } = vi.hoisted(() => ({
   mockApi: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
-  state: { online: new Set<string>() }
+  state: { online: new Set<string>() },
 }))
 
 vi.mock('../lib/api.js', () => ({ api: mockApi }))
 vi.mock('../context/auth.js', () => ({
-  useAuth: () => ({ user: { id: 'u1', username: 'alice', email: 'a', avatarIndex: 0 } })
+  useAuth: () => ({ user: { id: 'u1', username: 'alice', email: 'a', avatarIndex: 0 } }),
 }))
 vi.mock('../context/socket.js', () => ({
-  useSocket: () => ({ socketConnected: true, setActiveConversationId: () => {} })
+  useSocket: () => ({ socketConnected: true, setActiveConversationId: () => {} }),
 }))
 vi.mock('../lib/socket.js', () => ({
-  socket: { on: vi.fn(), off: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), sendMessage: vi.fn() }
+  socket: { on: vi.fn(), off: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), sendMessage: vi.fn() },
 }))
 vi.mock('../hooks/usePresence.js', () => ({ usePresence: () => state.online }))
 
@@ -37,7 +37,7 @@ vi.mock('../components/chat/Sidebar.js', () => ({
   default: ({
     onToggleUserList,
     onTogglePendingUser,
-    users
+    users,
   }: {
     onToggleUserList: () => void
     onTogglePendingUser: (u: unknown) => void
@@ -47,7 +47,7 @@ vi.mock('../components/chat/Sidebar.js', () => ({
       <button onClick={onToggleUserList}>toggle list</button>
       <button onClick={() => users[0] && onTogglePendingUser(users[0])}>pick first user</button>
     </div>
-  )
+  ),
 }))
 vi.mock('../components/chat/MessageThread.js', () => ({ default: () => <div data-testid="thread" /> }))
 vi.mock('../components/chat/MessageInput.js', () => ({ default: () => <div data-testid="input" /> }))

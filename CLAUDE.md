@@ -34,6 +34,6 @@ Each step below is one branch/PR, in order:
 
 - `packages/shared` stays TypeScript-types-only, consumed via workspace protocol.
 - `pnpm coverage` runs the client and server unit tests with a v8 coverage report (text summary, plus HTML in each package's git-ignored `coverage/`). CI's `unit` job fails below the floors in each package's `vitest.config.ts` (roughly 85–90% statements/lines, 80–85% branches, 80% functions client / 90% server). They're a regression guard just under where we are, not a target. Coverage shows which lines ran, not whether the assertions are meaningful.
-- Code formatting is Prettier (`.prettierrc`: no semicolons, single quotes, 120 columns). `pnpm format` fixes it and CI's `static` job fails on `pnpm format:check`. Prettier only covers code under `packages/`, not the markdown docs.
+- Code formatting is Prettier (`.prettierrc`: no semicolons, single quotes, trailing commas only in objects and arrays, 120 columns). `pnpm format` fixes it and CI's `static` job fails on `pnpm format:check`. Prettier only covers code under `packages/`, not the markdown docs.
 - `FormField` renders no `<label>` — use `getByPlaceholder` in tests; `getByRole('button')` for the submit arrow.
 - E2E tests (`packages/e2e`) run against a real deployed environment, and the browser ones only against non-prod. They create `e2e-*` users that the staging deploy cleans up afterwards; they never touch other accounts.

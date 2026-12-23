@@ -3,7 +3,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import UserItem from './UserItem.js'
 
 vi.mock('../../lib/avatars.js', () => ({
-  getAvatarSrc: (index: number) => `/avatars/${index}.png`
+  getAvatarSrc: (index: number) => `/avatars/${index}.png`,
 }))
 
 afterEach(cleanup)

@@ -32,7 +32,7 @@ const tables: Tables = {
   participants: table('ParticipantsTableName'),
   conversations: table('ConversationsTableName'),
   conversationsByKey: table('ConversationsByKeyTableName'),
-  messages: table('MessagesTableName')
+  messages: table('MessagesTableName'),
 }
 
 const dryRun = flag === '--dry-run'

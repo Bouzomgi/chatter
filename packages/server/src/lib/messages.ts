@@ -34,14 +34,14 @@ export async function createMessage(
     id: randomUUID(),
     senderId,
     body,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
   }
   const sortKey = toSortKey(message)
 
   await ddb.send(
     new PutCommand({
       TableName: TableNames.messages,
-      Item: { ...message, sortKey }
+      Item: { ...message, sortKey },
     })
   )
 
@@ -55,7 +55,7 @@ export async function getLatestMessage(conversationId: string): Promise<MessageW
       KeyConditionExpression: 'conversationId = :conversationId',
       ExpressionAttributeValues: { ':conversationId': conversationId },
       ScanIndexForward: false,
-      Limit: 1
+      Limit: 1,
     })
   )
   const item = result.Items?.[0] as MessageItem | undefined
@@ -77,10 +77,10 @@ export async function listMessages(
         : 'conversationId = :conversationId',
       ExpressionAttributeValues: {
         ':conversationId': conversationId,
-        ...(beforeCursor ? { ':before': beforeCursor } : {})
+        ...(beforeCursor ? { ':before': beforeCursor } : {}),
       },
       ScanIndexForward: false,
-      Limit: limit + 1
+      Limit: limit + 1,
     })
   )
 

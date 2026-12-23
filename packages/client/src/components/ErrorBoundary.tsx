@@ -26,7 +26,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             alignItems: 'center',
             justifyContent: 'center',
             height: '100%',
-            gap: '12px'
+            gap: '12px',
           }}
         >
           <span style={{ fontSize: '20px', color: '#555' }}>something went wrong</span>
@@ -41,7 +41,7 @@ export default class ErrorBoundary extends Component<Props, State> {
               padding: '6px 16px',
               borderRadius: '8px',
               border: '1px solid #ccc',
-              background: 'transparent'
+              background: 'transparent',
             }}
           >
             go home

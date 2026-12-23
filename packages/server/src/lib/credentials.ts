@@ -30,5 +30,5 @@ export const newPasswordSchema = z
   .string()
   .min(PASSWORD_MIN, `password must be at least ${PASSWORD_MIN} characters`)
   .refine((p) => Buffer.byteLength(p, 'utf8') <= PASSWORD_MAX_BYTES, {
-    message: `password must be at most ${PASSWORD_MAX_BYTES} bytes`
+    message: `password must be at most ${PASSWORD_MAX_BYTES} bytes`,
   })

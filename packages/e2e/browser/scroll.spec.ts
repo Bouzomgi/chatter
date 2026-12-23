@@ -13,7 +13,7 @@ function scrollState(page: Page) {
   return thread(page).evaluate((el) => ({
     top: el.scrollTop,
     max: el.scrollHeight - el.clientHeight,
-    overflows: el.scrollHeight > el.clientHeight
+    overflows: el.scrollHeight > el.clientHeight,
   }))
 }
 

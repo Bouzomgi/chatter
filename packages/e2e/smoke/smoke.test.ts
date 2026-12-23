@@ -25,7 +25,7 @@ async function fetchEventually(
 describe('security headers', () => {
   it.each([
     ['the client', () => `${CLIENT_URL}/`],
-    ['the API', () => `${API_URL}/health`]
+    ['the API', () => `${API_URL}/health`],
   ])('are set on %s', async (_name, url) => {
     const res = await fetch(url())
 

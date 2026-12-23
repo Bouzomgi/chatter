@@ -10,7 +10,7 @@ import { withAuth } from '../../lib/withAuth.js'
 const MAX_PARTICIPANTS = 20
 
 const createConversationSchema = z.object({
-  participantIds: z.array(z.string().min(1)).min(1).max(MAX_PARTICIPANTS)
+  participantIds: z.array(z.string().min(1)).min(1).max(MAX_PARTICIPANTS),
 })
 
 export const handler = withAuth(async (event, auth) => {
@@ -18,7 +18,9 @@ export const handler = withAuth(async (event, auth) => {
   if (!parsed.success) {
     const tooMany = parsed.error.issues.some((i) => i.code === 'too_big')
     return json(400, {
-      error: tooMany ? `a conversation can have at most ${MAX_PARTICIPANTS} other people` : 'participantIds is required'
+      error: tooMany
+        ? `a conversation can have at most ${MAX_PARTICIPANTS} other people`
+        : 'participantIds is required',
     })
   }
   // Dedupe: a repeated id would fail the length check below with a misleading 404.
@@ -53,6 +55,6 @@ export const handler = withAuth(async (event, auth) => {
   return json(isNew ? 201 : 200, {
     id: conversation.conversationId,
     createdAt: conversation.createdAt,
-    participants
+    participants,
   })
 })

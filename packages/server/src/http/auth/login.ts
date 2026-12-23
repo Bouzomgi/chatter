@@ -8,7 +8,7 @@ import { getUserByUsername, toPublicUser } from '../../lib/users.js'
 const loginSchema = z.object({
   // Usernames are unique case-insensitively, so any casing finds the account.
   username: z.string().trim().min(1),
-  password: z.string().min(1)
+  password: z.string().min(1),
 })
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {

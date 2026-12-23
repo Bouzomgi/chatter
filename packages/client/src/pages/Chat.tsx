@@ -23,7 +23,7 @@ export default function Chat() {
     loadMore,
     togglePendingUser,
     handleToggleUserList,
-    sendMessage
+    sendMessage,
   } = useChat()
 
   const participants = activeConversation?.participants ?? pendingUsers
