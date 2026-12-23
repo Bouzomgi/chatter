@@ -25,7 +25,7 @@
     "@types/aws-lambda": "^8.10.165",
     "@types/bcryptjs": "^3.0.0",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^26.6.11",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "^5.1.2",
     "aws-cdk": "^2.1151.0",
     "aws-sdk-client-mock": "^4.1.0",
