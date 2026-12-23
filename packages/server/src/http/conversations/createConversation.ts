@@ -5,16 +5,28 @@ import { json, parseJsonBody } from '../../lib/http.js'
 import { getUsersByIds } from '../../lib/users.js'
 import { withAuth } from '../../lib/withAuth.js'
 
+// Well under BatchGetItem's 100-key limit, and far more than a group chat
+// here needs. Without a cap, a long list fails in DynamoDB instead of
+// answering with a clear 400.
+export const MAX_PARTICIPANTS = 20
+
 const createConversationSchema = z.object({
-  participantIds: z.array(z.string().min(1)).min(1),
+  participantIds: z.array(z.string().min(1)).min(1).max(MAX_PARTICIPANTS),
 })
 
 export const handler = withAuth(async (event, auth) => {
   const parsed = createConversationSchema.safeParse(parseJsonBody(event.body))
   if (!parsed.success) {
-    return json(400, { error: 'participantIds is required' })
+    const tooMany = parsed.error.issues.some((i) => i.code === 'too_big')
+    return json(400, {
+      error: tooMany
+        ? `a conversation can have at most ${MAX_PARTICIPANTS} other people`
+        : 'participantIds is required',
+    })
   }
-  const { participantIds } = parsed.data
+  // The same person listed twice is one participant. Left in, the length
+  // check below would fail the lookup with a misleading 404.
+  const participantIds = [...new Set(parsed.data.participantIds)]
 
   if (participantIds.includes(auth.userId)) {
     return json(400, { error: 'Cannot start a conversation with yourself' })
