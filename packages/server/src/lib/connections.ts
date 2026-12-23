@@ -1,21 +1,16 @@
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
 import { ddb, TableNames } from './dynamo.js'
 
-// Rows in the three connection tables carry an `expiresAt` (epoch seconds)
-// that DynamoDB's TTL uses to sweep them. A clean $disconnect is not
-// guaranteed, so without it a dead connection's rows would stay forever. A
-// WebSocket API connection lasts at most 2 hours; 3 leaves margin. Expiry is
-// a backstop, not exact (DynamoDB may delete up to ~48h late), so readers
-// still treat a failed send to a listed connection as a stale row.
+// `expiresAt` lets DynamoDB's TTL sweep rows whose $disconnect never ran. A
+// connection lasts at most 2 hours; 3 leaves margin. Expiry can be ~48h late,
+// so readers still treat a failed send as a stale row.
 const CONNECTION_TTL_SECONDS = 3 * 60 * 60
 
 function expiresAt(): number {
   return Math.floor(Date.now() / 1000) + CONNECTION_TTL_SECONDS
 }
 
-// ConnectionsTable (conversationId, connectionId) answers "who's currently
-// listening to this conversation." $connect populates it, $disconnect clears
-// it, and the sendMessage Lambda queries it to fan out.
+// ConnectionsTable: who's listening to a conversation (the fan-out list).
 export async function joinConversation(conversationId: string, connectionId: string): Promise<void> {
   await ddb.send(
     new PutCommand({
@@ -47,16 +42,8 @@ export async function getConnectionIdsForConversation(conversationId: string): P
   return (result.Items ?? []).map((item) => item.connectionId as string)
 }
 
-// ConnectionUsersTable (connectionId -> userId) exists because $disconnect
-// only gets a connectionId, and nothing else maps a bare connectionId back to
-// the user it belongs to.
-//
-// UserConnectionsTable (userId, connectionId) is its mirror image: "which
-// sockets does this user have open right now." Creating a conversation needs
-// it to join the participants' already-open sockets. It's a table of its own
-// rather than a GSI on ConnectionUsersTable because a new index can't be
-// queried while it backfills (minutes, right after a deploy), whereas a new
-// table is usable the moment it exists.
+// ConnectionUsersTable maps connectionId -> userId (all $disconnect has);
+// UserConnectionsTable is its mirror: which sockets a user has open.
 export async function rememberConnectionUser(connectionId: string, userId: string): Promise<void> {
   await Promise.all([
     ddb.send(
@@ -100,9 +87,8 @@ export async function getConnectionIdsForUser(userId: string): Promise<string[]>
   return (result.Items ?? []).map((item) => item.connectionId as string)
 }
 
-// $connect joins a socket to the conversations that exist when it opens. A
-// conversation created later has to be joined by hand, or its participants'
-// open sockets never receive its messages until they reload.
+// $connect only joins conversations that exist when the socket opens, so a new
+// conversation joins its participants' open sockets by hand.
 export async function joinUsersConnectionsToConversation(conversationId: string, userIds: string[]): Promise<void> {
   const connectionIds = (await Promise.all(userIds.map(getConnectionIdsForUser))).flat()
   await Promise.all(connectionIds.map((connectionId) => joinConversation(conversationId, connectionId)))

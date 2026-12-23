@@ -79,11 +79,8 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
     })
 
-    // DynamoDB has no unique-constraint concept outside of primary keys, so
-    // email/username uniqueness is enforced by conditionally writing to
-    // these reverse-lookup tables inside the same transaction as the user
-    // record (see src/lib/users.ts). UsersByUsername also makes login a single
-    // lookup instead of a table scan.
+    // Reverse-lookup tables that enforce email/username uniqueness (see
+    // src/lib/users.ts). UsersByUsername is also the login lookup.
     const usersByEmailTable = new dynamodb.Table(this, 'UsersByEmailTable', {
       ...tableDefaults,
       partitionKey: { name: 'email', type: dynamodb.AttributeType.STRING },
@@ -100,9 +97,8 @@ export class ChatterStack extends Stack {
       sortKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
     })
 
-    // The table's own key answers "who's in this conversation." $connect and
-    // $disconnect need the reverse — "what conversations is this user in" —
-    // to rejoin/leave rooms, which is exactly what a GSI is for.
+    // The table's key answers "who's in this conversation"; this index answers
+    // the reverse, which $connect needs to rejoin a user's rooms.
     participantsTable.addGlobalSecondaryIndex({
       indexName: 'ByUserIndex',
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
@@ -121,9 +117,8 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
     })
 
-    // Same uniqueness trick as UsersByEmail/UsersByUsername, applied to "does
-    // a conversation with exactly this participant set already exist" — see
-    // findOrCreateConversation() in src/lib/conversations.ts.
+    // Uniqueness for "a conversation with exactly this set of people" (see
+    // findOrCreateConversation in src/lib/conversations.ts).
     const conversationsByKeyTable = new dynamodb.Table(this, 'ConversationsByKeyTable', {
       ...tableDefaults,
       partitionKey: { name: 'participantSetKey', type: dynamodb.AttributeType.STRING },
@@ -136,19 +131,17 @@ export class ChatterStack extends Stack {
       timeToLiveAttribute: 'expiresAt',
     })
 
-    // Exists because $disconnect only gets a bare connectionId and needs a way
-    // back to the user (and from there, the conversations) it belonged to.
+    // $disconnect only gets a connectionId; this maps it back to the user.
     const connectionUsersTable = new dynamodb.Table(this, 'ConnectionUsersTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
       timeToLiveAttribute: 'expiresAt',
     })
 
-    // The reverse lookup: "which sockets does this user have open." Creating a
-    // conversation uses it to join the participants' already-open sockets to
-    // the new conversation (see joinUsersConnectionsToConversation). A table,
-    // not a GSI on the one above: a new GSI can't be queried while it
-    // backfills, which fails requests right after a deploy.
+    // "Which sockets does this user have open", used to join a new
+    // conversation's participants' open sockets to it. A table rather than a
+    // GSI on the one above: a new GSI can't be queried while it backfills,
+    // which fails requests right after a deploy.
     const userConnectionsTable = new dynamodb.Table(this, 'UserConnectionsTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
@@ -157,9 +150,8 @@ export class ChatterStack extends Stack {
     })
 
     // --- API layer ---
-    // No CORS config: the browser reaches this API through the client's own
-    // origin (CloudFront /api/* -> here), so requests are same-origin. See the
-    // distribution below.
+    // No CORS config: the API is reached through the client's own origin (see
+    // the distribution below).
     const httpApi = new HttpApi(this, 'HttpApi')
 
     const healthFn = new NodejsFunction(this, 'HealthFn', {
@@ -172,10 +164,9 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('HealthIntegration', healthFn),
     })
 
-    // The JWT secret lives in an SSM SecureString that's created by hand, once
-    // per stage (see DEPLOY.md). Only its *name* goes into the functions'
-    // environment, so the value is never in the CloudFormation template or the
-    // Lambda configuration; each function reads it at cold start (see
+    // The JWT secret is an SSM SecureString created by hand (see DEPLOY.md).
+    // Only its name goes into the functions' environment, so the value is never
+    // in the template or the function config (read at cold start, see
     // src/lib/loadJwtSecret.ts).
     const jwtSecretParam = `/chatter/${stage}/jwt-secret`
     const grantJwtSecret = (fn: NodejsFunction) =>
@@ -186,9 +177,8 @@ export class ChatterStack extends Stack {
         }),
       )
 
-    // The functions that read the secret do so with a top-level await, which
-    // needs an ES module bundle (esbuild's default is CommonJS). The banner
-    // gives bundled CommonJS dependencies (bcryptjs, jsonwebtoken) a `require`.
+    // Reading the secret uses a top-level await, which needs an ES module
+    // bundle. The banner gives bundled CommonJS dependencies a `require`.
     const bundling = {
       format: OutputFormat.ESM,
       banner: "import { createRequire } from 'module';const require = createRequire(import.meta.url);",
@@ -201,16 +191,13 @@ export class ChatterStack extends Stack {
       USERS_BY_USERNAME_TABLE: usersByUsernameTable.tableName,
     }
 
-    // Lambda gives CPU in proportion to memory, and 1769 MB is one full vCPU.
-    // bcrypt (cost 12, pure JS) is CPU-bound: at the 128 MB default it took
-    // ~5.5s per register/login; with a full vCPU it's a fraction of that.
-    // Billing is memory x duration, so the bigger size costs about the same.
-    // Only the two functions that hash passwords need it.
+    // 1769 MB is one full vCPU. bcrypt is CPU-bound: ~5.5s per register/login at
+    // the 128 MB default, a fraction of that here, and billing (memory x
+    // duration) comes out about the same. Only register and login hash passwords.
     const HASHING_MEMORY_MB = 1769
 
-    // Every function that signs or verifies a token gets the JWT-secret
-    // environment, the ES-module bundle that needs, and read access to its
-    // stage's one SSM parameter.
+    // Functions that sign or verify tokens: secret env, ESM bundle, and read
+    // access to this stage's one SSM parameter.
     const jwtFn = (name: string, entry: string, environment: Record<string, string>, memorySize?: number) => {
       const fn = new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
@@ -268,15 +255,11 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('WsTicketIntegration', wsTicketFn),
     })
 
-    // Throttling. API Gateway's account-wide default is thousands of requests
-    // per second, so without this one client can hammer login/register as hard
-    // as it likes. These limits are for the whole API, not per client, so a
-    // flood can still make real users see 429s on the same route; they cap the
-    // cost and the load, they don't single out the attacker (that would need a
-    // WAF). Login and register are the expensive ones: each runs bcrypt on a
-    // 1.7 GB Lambda for about 0.6s, so a sustained flood at the limit costs
-    // about $137/month for login and $92/month for register, not unbounded.
-    // Ordinary use (and the E2E suite) stays far under these.
+    // Throttling. Limits are per route for the whole API, not per client: they
+    // cap cost and load but can't single out an attacker (that needs a WAF), so
+    // real users can see 429s during a flood. Login and register are the
+    // expensive routes (bcrypt on a 1.7 GB Lambda, ~0.6s), so a sustained flood
+    // at their limits costs about $137/month and $92/month, not unbounded.
     const stageSettings = httpApi.defaultStage!.node.defaultChild as CfnStage
     stageSettings.defaultRouteSettings = { throttlingRateLimit: 15, throttlingBurstLimit: 30 }
     // routeSettings is an untyped pass-through, so unlike the typed property
@@ -444,19 +427,14 @@ export class ChatterStack extends Stack {
       })
     }
 
-    // The browser talks to this distribution for the client AND the REST API:
-    // /api/* is forwarded to the HTTP API, which makes them same-origin. That
-    // is what lets the httpOnly SameSite=Strict session cookie work (a cookie
-    // set by a different site's API, like *.execute-api.amazonaws.com, is
-    // rejected by browsers) and makes CORS unnecessary.
+    // The client and the REST API share this distribution (/api/* goes to the
+    // HTTP API), so they're same-origin: that's what lets the SameSite=Strict
+    // session cookie work and makes CORS unnecessary.
     //
-    // The WebSocket API is deliberately NOT routed through here: API Gateway
-    // answers 403 to an upgrade that arrives via CloudFront (a valid ticket
-    // connects directly and 403s through CloudFront, while plain HTTP through
-    // the same behavior works). It doesn't need to be: a WebSocket handshake
-    // authenticates with the one-time ticket in its query string and browsers
-    // apply neither cookie nor CORS rules to it. The client learns the URL
-    // from /auth/ws-ticket (WS_URL below).
+    // The WebSocket API is deliberately not routed through here: API Gateway
+    // answers 403 to an upgrade that arrives via CloudFront. It doesn't need to
+    // be, since the handshake authenticates with the ticket in its query string.
+    // The client learns the URL from /auth/ws-ticket.
     const apiOrigin = new origins.HttpOrigin(Fn.select(2, Fn.split('/', httpApi.apiEndpoint)), {
       protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
     })
@@ -472,10 +450,9 @@ export class ChatterStack extends Stack {
 }`),
     })
 
-    // React Router does client-side routing, so a path with no file in the
-    // bucket (e.g. /settings on a hard refresh) must serve index.html. This
-    // is done on the client behavior only: a distribution-level error
-    // response would also rewrite the API's own 403/404 responses into HTML.
+    // A path with no file in the bucket (e.g. /settings on a hard refresh) must
+    // serve index.html for React Router. Done on the client behavior only: a
+    // distribution-level error response would also rewrite the API's 403/404s.
     const spaRewriteFn = new cloudfront.Function(this, 'SpaRewriteFn', {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(`function handler(event) {

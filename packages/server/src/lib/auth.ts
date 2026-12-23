@@ -6,23 +6,19 @@ export interface AuthPayload {
   userId: string
 }
 
-// The WebSocket ticket is signed with the same secret and carries the same
-// userId as a session token, so it gets a distinct audience: a ticket is only
-// good for opening a socket, and a session token is never accepted as one.
+// A WebSocket ticket is signed like a session token, so it gets its own
+// audience: a ticket only opens a socket, and a session token never does.
 // Session tokens carry no audience.
 const WS_AUDIENCE = 'ws'
 
-// Tokens are signed and verified with HMAC-SHA256 only. Verification names the
-// algorithm rather than trusting the token's own header, so a token that
-// claims a different one (including `none`) is rejected.
+// Verification names the algorithm instead of trusting the token's header, so a
+// token claiming another one (including `none`) is rejected.
 const ALGORITHM = 'HS256'
 
 const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 
-// Loaded once, when the Lambda container starts (top-level await; the
-// functions are bundled as ES modules for this). A missing or bad secret then
-// fails the whole invocation loudly instead of surfacing as "invalid token",
-// which would make a broken deploy look like every user being logged out.
+// Loaded once at cold start. A missing or bad secret then fails loudly instead
+// of looking like every user being logged out.
 const SECRET = await loadJwtSecret(process.env)
 
 function jwtSecret(): string {
@@ -33,8 +29,8 @@ export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] =
   return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, algorithm: ALGORITHM })
 }
 
-// A short-lived token that is only good for opening a WebSocket (see
-// verifyWsTicket). Expiry is its only limit: it can be reused until it runs out.
+// Only good for opening a WebSocket (see verifyWsTicket); reusable until it
+// expires.
 export function issueWsTicket(userId: string, expiresIn: SignOptions['expiresIn'] = '60s'): string {
   return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, audience: WS_AUDIENCE, algorithm: ALGORITHM })
 }
