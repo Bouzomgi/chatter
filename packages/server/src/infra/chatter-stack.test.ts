@@ -282,6 +282,38 @@ describe('ChatterStack Lambda runtime', () => {
   })
 })
 
+describe('ChatterStack pagination indexes', () => {
+  it('indexes users alphabetically under one list key, projecting only what the list shows', () => {
+    synth({}).hasResourceProperties('AWS::DynamoDB::Table', {
+      GlobalSecondaryIndexes: Match.arrayWith([
+        Match.objectLike({
+          IndexName: 'ByUsernameIndex',
+          KeySchema: [
+            { AttributeName: 'listKey', KeyType: 'HASH' },
+            { AttributeName: 'usernameLower', KeyType: 'RANGE' },
+          ],
+          Projection: { ProjectionType: 'INCLUDE', NonKeyAttributes: ['username', 'avatarIndex'] },
+        }),
+      ]),
+    })
+  })
+
+  it("indexes a user's conversations by last activity, with the row's data", () => {
+    synth({}).hasResourceProperties('AWS::DynamoDB::Table', {
+      GlobalSecondaryIndexes: Match.arrayWith([
+        Match.objectLike({
+          IndexName: 'ByActivityIndex',
+          KeySchema: [
+            { AttributeName: 'userId', KeyType: 'HASH' },
+            { AttributeName: 'lastActivityAt', KeyType: 'RANGE' },
+          ],
+          Projection: { ProjectionType: 'ALL' },
+        }),
+      ]),
+    })
+  })
+})
+
 describe('ChatterStack data protection', () => {
   const DATA_TABLES = [
     'UsersTable',

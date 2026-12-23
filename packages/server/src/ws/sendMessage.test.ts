@@ -82,10 +82,13 @@ describe('sendMessage handler', () => {
 
     expect(apiGwMock.commandCalls(PostToConnectionCommand)).toHaveLength(2)
 
-    // marks unread for the other participant only, not the sender
-    const updateCalls = ddbMock.commandCalls(UpdateCommand)
-    expect(updateCalls).toHaveLength(1)
-    expect(updateCalls[0].args[0].input.Key).toMatchObject({ userId: 'user-2' })
+    // every participant's row gets the message; only the other one is marked unread
+    const updates = ddbMock.commandCalls(UpdateCommand).map((c) => c.args[0].input)
+    expect(updates).toHaveLength(2)
+    const byUser = Object.fromEntries(updates.map((u) => [u.Key!.userId, u]))
+    expect(byUser['user-1'].ExpressionAttributeValues).not.toHaveProperty(':seen')
+    expect(byUser['user-2'].ExpressionAttributeValues).toMatchObject({ ':seen': false })
+    expect(byUser['user-2'].ExpressionAttributeValues![':message']).toMatchObject({ body: 'hello', senderId: 'user-1' })
   })
 
   it('drops a stale connection that has gone away', async () => {

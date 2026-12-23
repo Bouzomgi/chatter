@@ -15,6 +15,9 @@ const USER = {
   passwordHash: 'irrelevant-hash',
   avatarIndex: 3,
   createdAt: '2026-01-01T00:00:00.000Z',
+  // index keys stored on the row, not part of the API
+  listKey: 'USERS',
+  usernameLower: 'alice',
 }
 
 beforeEach(() => {
@@ -42,6 +45,8 @@ describe('me handler', () => {
     const body = JSON.parse((result as { body: string }).body)
     expect(body).toMatchObject({ username: 'alice', avatarIndex: 3 })
     expect(body.passwordHash).toBeUndefined()
+    expect(body.listKey).toBeUndefined()
+    expect(body.usernameLower).toBeUndefined()
   })
 
   it('returns 401 when the token is valid but the user no longer exists', async () => {

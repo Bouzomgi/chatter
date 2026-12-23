@@ -14,7 +14,7 @@ import {
 import { forEachLimited } from '../lib/dynamo.js'
 import { parseJsonBody } from '../lib/http.js'
 import { createMessage } from '../lib/messages.js'
-import { isParticipant, markUnreadForOthers } from '../lib/participants.js'
+import { isParticipant, recordMessage } from '../lib/participants.js'
 
 const sendMessageSchema = z.object({
   conversationId: z.string().min(1),
@@ -52,7 +52,7 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
 
   const message = await createMessage(conversationId, senderId, body)
   await Promise.all([
-    markUnreadForOthers(conversationId, senderId),
+    recordMessage(message),
     broadcast(managementClientFor(event), conversationId, connectionId, message),
   ])
 

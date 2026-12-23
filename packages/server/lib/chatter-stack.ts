@@ -60,6 +60,17 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
     })
 
+    // Lists every user alphabetically, a page at a time. Every user shares the
+    // one partition key (see USER_LIST_KEY), which is fine for a list this
+    // small and written only at registration.
+    usersTable.addGlobalSecondaryIndex({
+      indexName: 'ByUsernameIndex',
+      partitionKey: { name: 'listKey', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'usernameLower', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.INCLUDE,
+      nonKeyAttributes: ['username', 'avatarIndex'],
+    })
+
     // Reverse-lookup tables enforcing email/username uniqueness (src/lib/users.ts).
     // UsersByUsername is also the login lookup.
     const usersByEmailTable = new dynamodb.Table(this, 'UsersByEmailTable', {
@@ -84,6 +95,17 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
       projectionType: dynamodb.ProjectionType.KEYS_ONLY,
+    })
+
+    // A user's conversations, newest activity first, a page at a time. Each row
+    // carries a copy of the conversation's latest message, so the list needs no
+    // per-conversation lookup. A conversation with no messages has no
+    // lastActivityAt and so isn't in the index, which is also why the list hides it.
+    participantsTable.addGlobalSecondaryIndex({
+      indexName: 'ByActivityIndex',
+      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'lastActivityAt', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.ALL,
     })
 
     const messagesTable = new dynamodb.Table(this, 'MessagesTable', {
@@ -270,7 +292,7 @@ export class ChatterStack extends Stack {
     userConnectionsTable.grantWriteData(onDisconnectFn)
 
     const sendMessageFn = wsFn('SendMessageFn', '../src/ws/sendMessage.ts')
-    participantsTable.grantReadWriteData(sendMessageFn) // read to check membership, write for markUnreadForOthers
+    participantsTable.grantReadWriteData(sendMessageFn) // read to check membership, write for recordMessage
     messagesTable.grantWriteData(sendMessageFn)
     connectionsTable.grantReadWriteData(sendMessageFn) // read to fan out, write to drop stale connections
     connectionUsersTable.grantReadWriteData(sendMessageFn) // read to identify the sender, write to drop stale ones

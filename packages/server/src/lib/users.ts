@@ -22,9 +22,13 @@ interface PublicUser {
 }
 
 export function toPublicUser(user: User): PublicUser {
-  const { userId, passwordHash: _passwordHash, ...rest } = user
-  return { id: userId, ...rest }
+  const { userId, username, email, avatarIndex, createdAt } = user
+  return { id: userId, username, email, avatarIndex, createdAt }
 }
+
+// Every user row carries this and a lowercase copy of the username: the keys
+// of the ByUsernameIndex that lists users alphabetically.
+export const USER_LIST_KEY = 'USERS'
 
 export class UsernameOrEmailTakenError extends Error {}
 
@@ -69,7 +73,7 @@ export async function createUser(input: {
           {
             Put: {
               TableName: TableNames.users,
-              Item: user,
+              Item: { ...user, listKey: USER_LIST_KEY, usernameLower: user.username.toLowerCase() },
             },
           },
         ],
