@@ -18,7 +18,7 @@ This provisions the S3 bucket and IAM roles CDK itself needs to deploy anything.
 No long-lived AWS keys are stored as GitHub secrets; the workflow assumes a role via OIDC.
 
 1. In IAM → Identity providers, add `token.actions.githubusercontent.com` as an OIDC provider (skip if your account already has one — it's account-wide, not per-repo).
-2. Create a role (e.g. `chatter-deploy`) trusting that provider, scoped to this repo:
+2. Create a role (e.g. `chatter-deploy`) trusting that provider, scoped to this repo and branch:
    ```json
    {
      "Version": "2012-10-17",
@@ -28,7 +28,7 @@ No long-lived AWS keys are stored as GitHub secrets; the workflow assumes a role
        "Action": "sts:AssumeRoleWithWebIdentity",
        "Condition": {
          "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
-         "StringLike": { "token.actions.githubusercontent.com:sub": "repo:Bouzomgi/chatter:*" }
+         "StringLike": { "token.actions.githubusercontent.com:sub": "repo:Bouzomgi/chatter:ref:refs/heads/main" }
        }
      }]
    }
