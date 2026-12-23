@@ -342,6 +342,21 @@ describe('ChatterStack security headers', () => {
   })
 })
 
+describe('ChatterStack table-name outputs', () => {
+  // bin/cleanup-e2e.ts reads these from the deploy's outputs file.
+  it.each([
+    'UsersTableName',
+    'UsersByEmailTableName',
+    'UsersByUsernameTableName',
+    'ParticipantsTableName',
+    'ConversationsTableName',
+    'ConversationsByKeyTableName',
+    'MessagesTableName',
+  ])('exports %s', (name) => {
+    expect(synth({}).findOutputs(name)).toHaveProperty(name)
+  })
+})
+
 describe('ChatterStack connection table expiry', () => {
   it.each(['ConnectionsTable', 'ConnectionUsersTable', 'UserConnectionsTable'])(
     'sweeps expired rows from %s',

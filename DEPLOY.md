@@ -34,6 +34,94 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
    }
    ```
 3. Attach permissions the deploy needs — CloudFormation, Lambda, DynamoDB, API Gateway (v2), S3, CloudFront, IAM (CDK creates Lambda execution roles), and CloudWatch Logs. `AdministratorAccess` is the pragmatic starting point for a personal project; worth scoping down later, not blocking on it now.
+   The policy this repo's deploy actually uses (an inline policy on the role; replace the placeholders). The DynamoDB statements are only for the staging E2E cleanup (`packages/server/bin/cleanup-e2e.ts`) and are limited to the staging tables, so the role can't touch prod data. The distribution IDs change if a distribution is ever replaced, so update them then. If a CDK deploy ever fails with an access-denied on a `cdk-hnb659fds-*` role, add that role here (e.g. `image-publishing` if you add Docker assets).
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Sid": "AssumeCdkRoles",
+         "Effect": "Allow",
+         "Action": "sts:AssumeRole",
+         "Resource": [
+           "arn:aws:iam::<ACCOUNT_ID>:role/cdk-hnb659fds-deploy-role-<ACCOUNT_ID>-<REGION>",
+           "arn:aws:iam::<ACCOUNT_ID>:role/cdk-hnb659fds-file-publishing-role-<ACCOUNT_ID>-<REGION>",
+           "arn:aws:iam::<ACCOUNT_ID>:role/cdk-hnb659fds-lookup-role-<ACCOUNT_ID>-<REGION>"
+         ]
+       },
+       {
+         "Sid": "ListClientBuckets",
+         "Effect": "Allow",
+         "Action": "s3:ListBucket",
+         "Resource": [
+           "arn:aws:s3:::chatterstack-clientbucket*",
+           "arn:aws:s3:::chatterstack-staging-clientbucket*"
+         ]
+       },
+       {
+         "Sid": "SyncClientFiles",
+         "Effect": "Allow",
+         "Action": [
+           "s3:GetObject",
+           "s3:PutObject",
+           "s3:DeleteObject"
+         ],
+         "Resource": [
+           "arn:aws:s3:::chatterstack-clientbucket*/*",
+           "arn:aws:s3:::chatterstack-staging-clientbucket*/*"
+         ]
+       },
+       {
+         "Sid": "InvalidateClientCaches",
+         "Effect": "Allow",
+         "Action": "cloudfront:CreateInvalidation",
+         "Resource": [
+           "arn:aws:cloudfront::<ACCOUNT_ID>:distribution/<PROD_DISTRIBUTION_ID>",
+           "arn:aws:cloudfront::<ACCOUNT_ID>:distribution/<STAGING_DISTRIBUTION_ID>"
+         ]
+       },
+       {
+         "Sid": "StagingE2ECleanupUsers",
+         "Effect": "Allow",
+         "Action": [
+           "dynamodb:Scan",
+           "dynamodb:DeleteItem"
+         ],
+         "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/ChatterStack-staging-UsersTable*"
+       },
+       {
+         "Sid": "StagingE2ECleanupLookups",
+         "Effect": "Allow",
+         "Action": "dynamodb:DeleteItem",
+         "Resource": [
+           "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/ChatterStack-staging-UsersByEmailTable*",
+           "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/ChatterStack-staging-UsersByUsernameTable*",
+           "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/ChatterStack-staging-ConversationsTable*",
+           "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/ChatterStack-staging-ConversationsByKeyTable*"
+         ]
+       },
+       {
+         "Sid": "StagingE2ECleanupConversationData",
+         "Effect": "Allow",
+         "Action": [
+           "dynamodb:Query",
+           "dynamodb:BatchWriteItem"
+         ],
+         "Resource": [
+           "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/ChatterStack-staging-ParticipantsTable*",
+           "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/ChatterStack-staging-MessagesTable*"
+         ]
+       },
+       {
+         "Sid": "StagingE2ECleanupParticipantsIndex",
+         "Effect": "Allow",
+         "Action": "dynamodb:Query",
+         "Resource": "arn:aws:dynamodb:<REGION>:<ACCOUNT_ID>:table/ChatterStack-staging-ParticipantsTable*/index/ByUserIndex"
+       }
+     ]
+   }
+   ```
 
 ## 3. Configure the repo
 
