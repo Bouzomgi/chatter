@@ -75,7 +75,7 @@ export async function reloadAndReconnect(page: Page) {
 
 export async function login(page: Page, user: TestUser) {
   await page.goto('/login')
-  await page.getByPlaceholder('email').fill(user.email)
+  await page.getByPlaceholder('email or username').fill(user.email)
   await page.getByPlaceholder('password').fill(user.password)
   await page.getByRole('button', { name: 'Submit' }).click()
 }

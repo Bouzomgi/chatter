@@ -20,6 +20,7 @@ Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', .
 |---|---|
 | Stays logged in across a reload | After registering and reloading, the user is still logged in (cookie stored and sent, `/auth/me` works). |
 | Log out, then log back in | Logging out ends the session (protected pages redirect to login); the same user can log in again. |
+| Login by username | Logging in with the username (in any casing) instead of the email works. |
 | Wrong password | Shows "Invalid credentials", stays on login, and no session is created. |
 | Username or email taken | Registering the same details again shows "username or email taken". |
 | Username case | A username that differs from an existing one only in case shows "username or email taken". |

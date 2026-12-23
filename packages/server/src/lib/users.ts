@@ -112,6 +112,15 @@ export async function getUserByEmail(email: string, legacyEmail?: string): Promi
   return getUserById(userId)
 }
 
+// Usernames are unique case-insensitively, so the lookup table is keyed lowercase.
+export async function getUserByUsername(username: string): Promise<User | null> {
+  const lookup = await ddb.send(
+    new GetCommand({ TableName: TableNames.usersByUsername, Key: { username: username.toLowerCase() } }),
+  )
+  const userId = (lookup.Item as { userId: string } | undefined)?.userId
+  return userId ? getUserById(userId) : null
+}
+
 export async function getUsersByIds(userIds: string[]): Promise<User[]> {
   if (userIds.length === 0) return []
   const result = await ddb.send(

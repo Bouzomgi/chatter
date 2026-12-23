@@ -89,6 +89,16 @@ test('the email matches whatever its casing or spacing', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/)
 })
 
+test('login accepts the username, whatever its casing', async ({ page }) => {
+  const user = newUser('byname')
+  await register(page, user)
+  await logout(page)
+
+  await login(page, { ...user, email: user.username.toUpperCase() })
+
+  await expect(page).toHaveURL(/\/$/)
+})
+
 test('a too-short password is rejected with the reason', async ({ page }) => {
   const user = newUser('weak')
   await page.goto('/register')

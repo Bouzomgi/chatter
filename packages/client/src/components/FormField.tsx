@@ -4,15 +4,17 @@ type FormFieldProps = {
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   error?: string
   isPassword?: boolean
+  // Defaults to the field name.
+  placeholder?: string
 }
 
-export default function FormField({ fieldName, value, onChange, error, isPassword }: FormFieldProps) {
+export default function FormField({ fieldName, value, onChange, error, isPassword, placeholder }: FormFieldProps) {
   return (
     <div className="flex flex-col w-full gap-1">
       <input
         id={fieldName}
         type={isPassword ? 'password' : 'text'}
-        placeholder={fieldName}
+        placeholder={placeholder ?? fieldName}
         value={value}
         onChange={onChange}
         autoComplete="off"

@@ -37,7 +37,7 @@ function renderLogin() {
 }
 
 function fillForm(email: string, password: string) {
-  fireEvent.change(screen.getByPlaceholderText('email'), { target: { id: 'email', value: email } })
+  fireEvent.change(screen.getByPlaceholderText('email or username'), { target: { id: 'identifier', value: email } })
   fireEvent.change(screen.getByPlaceholderText('password'), { target: { id: 'password', value: password } })
 }
 
@@ -48,9 +48,9 @@ function clickSubmit() {
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('Login', () => {
-  it('renders email and password fields', () => {
+  it('renders email-or-username and password fields', () => {
     renderLogin()
-    expect(screen.getByPlaceholderText('email')).toBeDefined()
+    expect(screen.getByPlaceholderText('email or username')).toBeDefined()
     expect(screen.getByPlaceholderText('password')).toBeDefined()
   })
 

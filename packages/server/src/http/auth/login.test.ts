@@ -69,6 +69,60 @@ describe('login handler', () => {
     expect(result).toMatchObject({ statusCode: 200 })
   })
 
+  it('logs in by email sent as `identifier`', async () => {
+    ddbMock.on(GetCommand, { TableName: 'UsersByEmailTableTest' }).resolves({ Item: { userId: USER.userId } })
+    ddbMock.on(GetCommand, { TableName: 'UsersTableTest' }).resolves({ Item: USER })
+
+    const result = await handler(
+      fakeEvent({ body: { identifier: USER.email, password: 'hunter2' } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 200 })
+  })
+
+  it('logs in by username, whatever its casing', async () => {
+    ddbMock
+      .on(GetCommand, { TableName: 'UsersByUsernameTableTest', Key: { username: 'alice' } })
+      .resolves({ Item: { userId: USER.userId } })
+    ddbMock.on(GetCommand, { TableName: 'UsersTableTest' }).resolves({ Item: USER })
+
+    const result = await handler(
+      fakeEvent({ body: { identifier: ' Alice ', password: 'hunter2' } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 200 })
+    expect(JSON.parse((result as { body: string }).body)).toMatchObject({ username: 'alice' })
+  })
+
+  it('answers an unknown username and a wrong password identically', async () => {
+    ddbMock.on(GetCommand, { TableName: 'UsersByUsernameTableTest', Key: { username: 'nobody' } }).resolves({})
+    ddbMock
+      .on(GetCommand, { TableName: 'UsersByUsernameTableTest', Key: { username: 'alice' } })
+      .resolves({ Item: { userId: USER.userId } })
+    ddbMock.on(GetCommand, { TableName: 'UsersTableTest' }).resolves({ Item: USER })
+
+    const unknown = await handler(fakeEvent({ body: { identifier: 'nobody', password: 'hunter2' } }), {} as never, () => undefined)
+    const wrong = await handler(fakeEvent({ body: { identifier: 'alice', password: 'wrong' } }), {} as never, () => undefined)
+
+    expect(unknown).toMatchObject({ statusCode: 401 })
+    expect(unknown).toEqual(wrong)
+  })
+
+  it('says what is wrong with a malformed email', async () => {
+    const result = await handler(
+      fakeEvent({ body: { identifier: 'not@valid', password: 'hunter2' } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 400 })
+    expect(JSON.parse((result as { body: string }).body)).toEqual({ error: 'enter a valid email' })
+  })
+
   it('rejects an unknown email with 401', async () => {
     ddbMock.on(GetCommand, { TableName: 'UsersByEmailTableTest' }).resolves({})
 
