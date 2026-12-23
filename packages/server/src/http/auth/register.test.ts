@@ -93,6 +93,25 @@ describe('register handler', () => {
     expect(body.usernameLower).toBeUndefined()
   })
 
+  it('gives every new user one of the nine avatars', async () => {
+    ddbMock.on(TransactWriteCommand).resolves({})
+
+    for (let i = 0; i < 20; i++) {
+      await handler(
+        fakeEvent({ body: { username: `user${i}`, email: `user${i}@example.com`, password: 'hunter2hunter2' } }),
+        {} as never,
+        () => undefined
+      )
+    }
+
+    for (const call of ddbMock.commandCalls(TransactWriteCommand)) {
+      const { avatarIndex } = call.args[0].input.TransactItems![2].Put!.Item as { avatarIndex: number }
+      expect(Number.isInteger(avatarIndex)).toBe(true)
+      expect(avatarIndex).toBeGreaterThanOrEqual(0)
+      expect(avatarIndex).toBeLessThanOrEqual(8)
+    }
+  })
+
   it('trims the username', async () => {
     ddbMock.on(TransactWriteCommand).resolves({})
 
