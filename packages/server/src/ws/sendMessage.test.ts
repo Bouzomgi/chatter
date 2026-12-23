@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import {
@@ -123,17 +123,39 @@ describe('sendMessage handler', () => {
     ])
   })
 
-  it('does not swallow unexpected errors from delivering to a connection', async () => {
+  it('rejects a body that is not JSON with 400, not a 500', async () => {
+    ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
+    const event = { ...fakeEvent({}), body: '{not json' } as APIGatewayProxyWebsocketEventV2
+
+    const result = await handler(event, {} as never, () => undefined)
+
+    expect(result).toMatchObject({ statusCode: 400 })
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0)
+  })
+
+  it('still succeeds, and delivers to the others, when one connection fails to receive', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
     ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: { conversationId: 'convo-1', userId: 'user-1' } })
-    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [{ connectionId: 'sender-conn' }] })
+    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [{ connectionId: 'flaky-conn' }] })
     ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Items: [{ conversationId: 'convo-1', userId: 'user-1', seen: true }] })
     ddbMock.on(PutCommand).resolves({})
     ddbMock.on(UpdateCommand).resolves({})
-    apiGwMock.on(PostToConnectionCommand).rejects(new Error('throttled'))
+    apiGwMock.on(PostToConnectionCommand, { ConnectionId: 'flaky-conn' }).rejects(new Error('throttled'))
+    apiGwMock.on(PostToConnectionCommand, { ConnectionId: 'sender-conn' }).resolves({})
 
-    await expect(
-      handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined),
-    ).rejects.toThrow('throttled')
+    const result = await handler(
+      fakeEvent({ conversationId: 'convo-1', body: 'hi' }),
+      {} as never,
+      () => undefined,
+    )
+
+    // The message is saved once, the sender still gets it, and the failure is
+    // logged rather than raised (a raised error invites a duplicate retry).
+    expect(result).toMatchObject({ statusCode: 200 })
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(1)
+    expect(apiGwMock.commandCalls(PostToConnectionCommand, { ConnectionId: 'sender-conn' })).toHaveLength(1)
+    expect(consoleError).toHaveBeenCalled()
+    consoleError.mockRestore()
   })
 })
