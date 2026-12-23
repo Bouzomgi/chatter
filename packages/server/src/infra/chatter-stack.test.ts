@@ -260,6 +260,20 @@ describe('ChatterStack Lambda runtime', () => {
     expect(runtimes.length).toBeGreaterThan(0)
     expect(new Set(runtimes)).toEqual(new Set(['nodejs24.x']))
   })
+
+  // arm64 bills about 20% less per GB-second. Every function is pure JS, so one
+  // added with a native module would need x86 deliberately. CDK's own
+  // auto-delete helper for the client bucket is skipped: it's CDK-managed, x86,
+  // and only runs when the stack is deleted.
+  it('runs every function of ours on arm64', () => {
+    const template = synth({})
+    const ours = Object.entries(template.findResources('AWS::Lambda::Function'))
+      .filter(([id]) => !id.startsWith('CustomS3AutoDelete'))
+      .map(([, fn]) => fn.Properties.Architectures)
+
+    expect(ours.length).toBeGreaterThan(0)
+    for (const a of ours) expect(a).toEqual(['arm64'])
+  })
 })
 
 describe('ChatterStack data protection', () => {

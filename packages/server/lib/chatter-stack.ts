@@ -10,7 +10,7 @@ import * as origins from 'aws-cdk-lib/aws-cloudfront-origins'
 import * as acm from 'aws-cdk-lib/aws-certificatemanager'
 import * as route53 from 'aws-cdk-lib/aws-route53'
 import * as targets from 'aws-cdk-lib/aws-route53-targets'
-import { Runtime } from 'aws-cdk-lib/aws-lambda'
+import { Architecture, Runtime } from 'aws-cdk-lib/aws-lambda'
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs'
 import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import {
@@ -136,6 +136,7 @@ export class ChatterStack extends Stack {
     const healthFn = new NodejsFunction(this, 'HealthFn', {
       entry: path.join(__dirname, '../src/http/health.ts'),
       runtime: Runtime.NODEJS_24_X,
+      architecture: Architecture.ARM_64,
     })
     httpApi.addRoutes({
       path: '/health',
@@ -177,6 +178,9 @@ export class ChatterStack extends Stack {
       const fn = new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
         runtime: Runtime.NODEJS_24_X,
+        // Graviton: about 20% cheaper per GB-second. Everything is pure JS
+        // (bcryptjs, no native modules), so the bundle is the same.
+        architecture: Architecture.ARM_64,
         timeout: Duration.seconds(10),
         memorySize,
         environment,
@@ -234,7 +238,7 @@ export class ChatterStack extends Stack {
     // and load but can't single out an attacker (that needs a WAF), so real
     // users can see 429s in a flood. Login and register are the expensive routes
     // (bcrypt, ~0.6s on 1.7 GB), so a sustained flood at their limits costs
-    // about $137/month and $92/month.
+    // about $110/month and $73/month.
     const stageSettings = httpApi.defaultStage!.node.defaultChild as CfnStage
     stageSettings.defaultRouteSettings = { throttlingRateLimit: 15, throttlingBurstLimit: 30 }
     // Untyped pass-through, so it needs CloudFormation's capitalised keys.
