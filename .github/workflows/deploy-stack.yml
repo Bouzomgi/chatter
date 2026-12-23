@@ -17,12 +17,10 @@ on:
         default: false
         type: boolean
     # Optional only so a skipped run (Dependabot gets none of our secrets) can
-    # still call this workflow. A real run without them fails at the first step
-    # that uses them (the JWT check, then AWS credentials).
+    # still call this workflow. A real run without it fails at the first step
+    # that uses it (AWS credentials).
     secrets:
       AWS_DEPLOY_ROLE_ARN:
-        required: false
-      JWT_SECRET:
         required: false
       # Password for the standing staging login (see the step that uses it).
       # Optional: without it, nothing is seeded.
@@ -58,17 +56,6 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
 
-      # An empty secret would deploy fine and then fail at Lambda cold start
-      # (the server rejects short secrets), so catch it here instead.
-      - name: Check JWT secret
-        env:
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-        run: |
-          if [ "${#JWT_SECRET}" -lt 32 ]; then
-            echo "::error::The JWT secret for '$STAGE' is missing or shorter than 32 characters. Set it in Settings -> Secrets and variables -> Actions (see DEPLOY.md)."
-            exit 1
-          fi
-
       # See DEPLOY.md for the role/secrets this depends on.
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
@@ -81,7 +68,6 @@ jobs:
       - name: Deploy backend (CDK)
         working-directory: packages/server
         env:
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
           # Apex of the Route 53 zone. prod is served from it; other stages
           # from <stage>.<DOMAIN_NAME> (see packages/server/lib/stage.ts).
           DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}

@@ -103,7 +103,7 @@ sequenceDiagram
 - **Session:** a 7-day JWT in an httpOnly cookie, verified by `withAuth` on every protected REST route.
 - **WebSocket ticket:** a 60-second JWT fetched immediately before connecting and passed as a query param. It's short-lived because URLs end up in logs and history.
 - **Per-message auth:** after `$connect`, the socket has no token. `sendMessage` identifies the sender by looking up `connectionId` in `ConnectionUsers`.
-- Both JWTs are signed with the same `JWT_SECRET`, injected as a Lambda environment variable at deploy time.
+- Both JWTs are signed with the same secret, kept in an SSM SecureString per stage (`/chatter/<stage>/jwt-secret`). Lambdas get only the parameter's name and read the value once at cold start (top-level await, so the functions are bundled as ES modules); it never appears in the CloudFormation template or function config.
 
 ## Data model
 

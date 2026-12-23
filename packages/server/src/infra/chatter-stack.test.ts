@@ -8,7 +8,6 @@ import { ChatterStack } from '../../lib/chatter-stack.js'
 function synth(props: { domainName?: string; zoneName?: string; stage?: string; region?: string }) {
   const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } })
   const stack = new ChatterStack(app, 'TestStack', {
-    jwtSecret: 'test-secret-do-not-use-in-real-life-0123456789',
     env: props.domainName ? { account: '123456789012', region: props.region ?? 'us-east-1' } : undefined,
     ...props,
   })

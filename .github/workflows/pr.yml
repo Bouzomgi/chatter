@@ -80,5 +80,4 @@ jobs:
       skip: ${{ github.actor == 'dependabot[bot]' }}
     secrets:
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-      JWT_SECRET: ${{ secrets.STAGING_JWT_SECRET }}
       STAGING_LOGIN_PASSWORD: ${{ secrets.STAGING_LOGIN_PASSWORD }}
