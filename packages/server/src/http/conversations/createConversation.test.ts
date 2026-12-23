@@ -183,6 +183,56 @@ describe('createConversation handler', () => {
     }
   })
 
+  it('rejects more than 20 participants with a clear 400, before touching the database', async () => {
+    const participantIds = Array.from({ length: 21 }, (_, i) => `user-${i + 2}`)
+
+    const result = await handler(
+      fakeEvent({ cookies: [`token=${token}`], body: { participantIds } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 400 })
+    expect(JSON.parse((result as { body: string }).body).error).toContain('at most 20')
+    expect(ddbMock.commandCalls(BatchGetCommand)).toHaveLength(0)
+  })
+
+  it('accepts exactly 20 participants', async () => {
+    const participantIds = Array.from({ length: 20 }, (_, i) => `user-${i + 2}`)
+    ddbMock.on(BatchGetCommand).resolves({
+      Responses: { UsersTableTest: participantIds.map((userId) => ({ userId, username: userId, avatarIndex: 0 })) },
+    })
+    ddbMock.on(TransactWriteCommand).resolves({})
+    ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
+
+    const result = await handler(
+      fakeEvent({ cookies: [`token=${token}`], body: { participantIds } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 201 })
+  })
+
+  it('treats a repeated participant as one person, not a 404', async () => {
+    ddbMock
+      .on(BatchGetCommand)
+      .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+    ddbMock.on(TransactWriteCommand).resolves({})
+    ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
+
+    const result = await handler(
+      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2', 'user-2'] } }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 201 })
+    const keys = ddbMock.commandCalls(BatchGetCommand)[0].args[0].input.RequestItems!.UsersTableTest.Keys
+    expect(keys).toEqual([{ userId: 'user-2' }])
+    expect(JSON.parse((result as { body: string }).body).participants).toHaveLength(1)
+  })
+
   it('surfaces a transaction failure that is not "already exists"', async () => {
     ddbMock.on(BatchGetCommand).resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
     ddbMock.on(TransactWriteCommand).rejects(
