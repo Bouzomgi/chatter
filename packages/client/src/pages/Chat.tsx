@@ -14,10 +14,12 @@ export default function Chat() {
   const {
     state,
     activeMessages,
+    activeHistoryFailed,
     activeHasMore,
     activeConversation,
     pendingUsers,
     selectConversation,
+    retryHistory,
     loadMore,
     togglePendingUser,
     handleToggleUserList,
@@ -56,7 +58,18 @@ export default function Chat() {
               )}
             </div>
             {activeConversation ? (
-              activeMessages === null ? (
+              activeMessages === null && activeHistoryFailed ? (
+                <div data-testid="messages-error" role="alert" className="flex-1 flex flex-col items-center justify-center gap-3 text-[18px]">
+                  <span>Could not load messages</span>
+                  <button
+                    type="button"
+                    onClick={retryHistory}
+                    className="px-4 py-1 rounded-full bg-[#00a676] text-white cursor-pointer border-none"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : activeMessages === null ? (
                 <div data-testid="messages-loading" className="flex-1 flex items-center justify-center">
                   <div className="w-6 h-6 rounded-full border-2 border-gray-300 border-t-[#00a676] animate-spin" />
                 </div>

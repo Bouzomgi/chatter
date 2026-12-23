@@ -697,5 +697,52 @@ describe('useChat — selecting a conversation while its history loads', () => {
 
     await waitFor(() => expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read'))
   })
-})
 
+  describe('when the history fetch fails', () => {
+    function failFirstHistory() {
+      let calls = 0
+      mockApi.get.mockImplementation((path: string) => {
+        if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+        if (path === '/conversations/conv-1/messages') {
+          calls++
+          return calls === 1
+            ? Promise.reject(new Error('HTTP 500'))
+            : Promise.resolve({ json: () => Promise.resolve(someMsgs) })
+        }
+        return Promise.resolve({ json: () => Promise.resolve(null) })
+      })
+    }
+
+    it('flags the failure instead of leaving the conversation loading', async () => {
+      failFirstHistory()
+      const { result } = renderHook(() => useChat())
+
+      await waitFor(() => expect(result.current.activeHistoryFailed).toBe(true))
+      expect(result.current.activeMessages).toBeNull()
+    })
+
+    it('retries, clears the flag and shows the history once it loads', async () => {
+      failFirstHistory()
+      const { result } = renderHook(() => useChat())
+      await waitFor(() => expect(result.current.activeHistoryFailed).toBe(true))
+
+      await act(async () => { await result.current.retryHistory() })
+
+      expect(result.current.activeHistoryFailed).toBe(false)
+      expect(result.current.activeMessages?.map(m => m.id)).toEqual(['m1'])
+    })
+
+    it('stays flagged if the retry fails too', async () => {
+      mockApi.get.mockImplementation((path: string) => {
+        if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+        return Promise.reject(new Error('HTTP 500'))
+      })
+      const { result } = renderHook(() => useChat())
+      await waitFor(() => expect(result.current.activeHistoryFailed).toBe(true))
+
+      await act(async () => { await result.current.retryHistory() })
+
+      expect(result.current.activeHistoryFailed).toBe(true)
+    })
+  })
+})

@@ -13,6 +13,9 @@ interface State {
   // nor the fetched history can overwrite the other.
   buffered: Record<string, Message[]>
   hasMore: Record<string, boolean>
+  // Conversations whose history fetch failed, so the page can offer a retry
+  // instead of spinning forever.
+  historyFailed: Record<string, boolean>
   users: UserSummary[]
   activeConversationId: string | null
   savedConversationId: string | null
@@ -26,6 +29,7 @@ type Action =
   | { type: 'SET_MESSAGES'; conversationId: string; messages: Message[]; hasMore: boolean }
   | { type: 'PREPEND_MESSAGES'; conversationId: string; messages: Message[]; hasMore: boolean }
   | { type: 'APPEND_MESSAGE'; message: Message }
+  | { type: 'HISTORY_FAILED'; conversationId: string; failed: boolean }
   | { type: 'SET_USERS'; users: UserSummary[] }
   | { type: 'SET_ACTIVE'; conversationId: string }
   | { type: 'UPSERT_CONVERSATION'; conversation: Conversation }
@@ -64,6 +68,8 @@ function reducer(state: State, action: Action): State {
         hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
       }
     }
+    case 'HISTORY_FAILED':
+      return { ...state, historyFailed: { ...state.historyFailed, [action.conversationId]: action.failed } }
     case 'PREPEND_MESSAGES':
       return {
         ...state,
@@ -154,6 +160,7 @@ const initialState: State = {
   messages: {},
   buffered: {},
   hasMore: {},
+  historyFailed: {},
   users: [],
   activeConversationId: null,
   savedConversationId: null,
@@ -262,8 +269,24 @@ export function useChat() {
     setActiveConversationId(id)
     api.patch(`/conversations/${id}/read`)
     if (!state.messages[id]) {
-      await fetchMessages(id)
+      await loadHistory(id)
     }
+  }
+
+  // A failed fetch is shown as an error with a retry (see retryHistory), not
+  // left as a spinner that never ends.
+  async function loadHistory(id: string) {
+    dispatch({ type: 'HISTORY_FAILED', conversationId: id, failed: false })
+    try {
+      await fetchMessages(id)
+    } catch {
+      dispatch({ type: 'HISTORY_FAILED', conversationId: id, failed: true })
+    }
+  }
+
+  async function retryHistory() {
+    const id = state.activeConversationId
+    if (id && !state.messages[id]) await loadHistory(id)
   }
 
   async function loadMore(id: string) {
@@ -352,13 +375,19 @@ export function useChat() {
 
   const activeConversation = state.conversations.find(c => c.id === state.activeConversationId)
 
+  const activeHistoryFailed = state.activeConversationId
+    ? (state.historyFailed[state.activeConversationId] ?? false)
+    : false
+
   return {
     state,
     activeMessages,
+    activeHistoryFailed,
     activeHasMore,
     activeConversation,
     pendingUsers: state.pendingUsers,
     selectConversation,
+    retryHistory,
     loadMore,
     togglePendingUser,
     handleToggleUserList,
