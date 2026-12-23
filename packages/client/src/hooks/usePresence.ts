@@ -9,10 +9,10 @@ export function usePresence(): Set<string> {
       setOnlineUserIds(new Set(onlineUserIds))
     }
     function onUserOnline({ userId }: { userId: string }) {
-      setOnlineUserIds(prev => new Set([...prev, userId]))
+      setOnlineUserIds((prev) => new Set([...prev, userId]))
     }
     function onUserOffline({ userId }: { userId: string }) {
-      setOnlineUserIds(prev => {
+      setOnlineUserIds((prev) => {
         const next = new Set(prev)
         next.delete(userId)
         return next

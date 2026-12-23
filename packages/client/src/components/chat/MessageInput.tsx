@@ -19,7 +19,7 @@ export default function MessageInput({ onSend }: Props) {
       <input
         type="text"
         value={text}
-        onChange={e => setText(e.target.value)}
+        onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
         data-testid="message-input"
         placeholder="message"

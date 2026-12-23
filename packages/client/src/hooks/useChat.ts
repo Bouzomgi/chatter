@@ -53,8 +53,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, conversations: [...action.conversations].sort(byLatestMessage), loaded: true }
     case 'SET_MESSAGES': {
       const buffered = state.buffered[action.conversationId] ?? []
-      const known = new Set(action.messages.map(m => m.id))
-      const merged = [...action.messages, ...buffered.filter(m => !known.has(m.id))].sort(byCursor)
+      const known = new Set(action.messages.map((m) => m.id))
+      const merged = [...action.messages, ...buffered.filter((m) => !known.has(m.id))].sort(byCursor)
       const { [action.conversationId]: _drained, ...stillBuffered } = state.buffered
       return {
         ...state,
@@ -80,11 +80,18 @@ function reducer(state: State, action: Action): State {
       // show only that message. Buffer it instead; the preview still updates.
       const loaded = state.messages[action.message.conversationId]
       const pending = state.buffered[action.message.conversationId] ?? []
-      if ((loaded ?? pending).some(m => m.id === action.message.id)) return state
-      const updated = state.conversations.map(c =>
+      if ((loaded ?? pending).some((m) => m.id === action.message.id)) return state
+      const updated = state.conversations.map((c) =>
         c.id === action.message.conversationId
-          ? { ...c, latestMessage: { body: action.message.body, senderId: action.message.senderId, createdAt: action.message.createdAt } }
-          : c
+          ? {
+              ...c,
+              latestMessage: {
+                body: action.message.body,
+                senderId: action.message.senderId,
+                createdAt: action.message.createdAt,
+              },
+            }
+          : c,
       )
       return {
         ...state,
@@ -100,26 +107,51 @@ function reducer(state: State, action: Action): State {
     case 'SET_USERS':
       return { ...state, users: action.users }
     case 'SET_ACTIVE':
-      return { ...state, activeConversationId: action.conversationId, showUserList: false, pendingUsers: [], savedConversationId: null }
+      return {
+        ...state,
+        activeConversationId: action.conversationId,
+        showUserList: false,
+        pendingUsers: [],
+        savedConversationId: null,
+      }
     case 'UPSERT_CONVERSATION': {
-      const exists = state.conversations.some(c => c.id === action.conversation.id)
+      const exists = state.conversations.some((c) => c.id === action.conversation.id)
       const conversations = exists
         ? state.conversations
         : [...state.conversations, action.conversation].sort(byLatestMessage)
-      return { ...state, conversations, activeConversationId: action.conversation.id, showUserList: false, pendingUsers: [], savedConversationId: null }
+      return {
+        ...state,
+        conversations,
+        activeConversationId: action.conversation.id,
+        showUserList: false,
+        pendingUsers: [],
+        savedConversationId: null,
+      }
     }
     case 'TOGGLE_USER_LIST':
       if (!state.showUserList) {
-        return { ...state, showUserList: true, pendingUsers: [], savedConversationId: state.activeConversationId, activeConversationId: null }
+        return {
+          ...state,
+          showUserList: true,
+          pendingUsers: [],
+          savedConversationId: state.activeConversationId,
+          activeConversationId: null,
+        }
       } else {
-        return { ...state, showUserList: false, pendingUsers: [], activeConversationId: state.savedConversationId, savedConversationId: null }
+        return {
+          ...state,
+          showUserList: false,
+          pendingUsers: [],
+          activeConversationId: state.savedConversationId,
+          savedConversationId: null,
+        }
       }
     case 'TOGGLE_PENDING_USER': {
-      const exists = state.pendingUsers.some(u => u.id === action.user.id)
+      const exists = state.pendingUsers.some((u) => u.id === action.user.id)
       return {
         ...state,
         pendingUsers: exists
-          ? state.pendingUsers.filter(u => u.id !== action.user.id)
+          ? state.pendingUsers.filter((u) => u.id !== action.user.id)
           : [...state.pendingUsers, action.user],
       }
     }
@@ -130,16 +162,12 @@ function reducer(state: State, action: Action): State {
     case 'MARK_UNREAD':
       return {
         ...state,
-        conversations: state.conversations.map(c =>
-          c.id === action.conversationId ? { ...c, unread: true } : c
-        ),
+        conversations: state.conversations.map((c) => (c.id === action.conversationId ? { ...c, unread: true } : c)),
       }
     case 'MARK_READ':
       return {
         ...state,
-        conversations: state.conversations.map(c =>
-          c.id === action.conversationId ? { ...c, unread: false } : c
-        ),
+        conversations: state.conversations.map((c) => (c.id === action.conversationId ? { ...c, unread: false } : c)),
       }
     default:
       return state
@@ -171,7 +199,7 @@ export function useChat() {
   const knownConversationIdsRef = useRef(new Set<string>())
 
   useEffect(() => {
-    knownConversationIdsRef.current = new Set(state.conversations.map(c => c.id))
+    knownConversationIdsRef.current = new Set(state.conversations.map((c) => c.id))
   }, [state.conversations])
 
   useEffect(() => {
@@ -184,17 +212,19 @@ export function useChat() {
       hasAutoSelectedRef.current = true
       selectConversation(state.conversations[0].id)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.conversations])
 
   useEffect(() => {
-    api.get('/conversations')
-      .then(r => r.json())
+    api
+      .get('/conversations')
+      .then((r) => r.json())
       .then((conversations: Conversation[]) => dispatch({ type: 'SET_CONVERSATIONS', conversations }))
 
     function refetchConversations() {
-      api.get('/conversations')
-        .then(r => r.json())
+      api
+        .get('/conversations')
+        .then((r) => r.json())
         .then((conversations: Conversation[]) => dispatch({ type: 'SET_CONVERSATIONS', conversations }))
     }
 
@@ -205,8 +235,9 @@ export function useChat() {
       // A conversation started after we loaded: the server joined this socket to
       // it, so its messages arrive live, but it isn't in our list yet.
       if (!knownConversationIdsRef.current.has(message.conversationId)) {
-        api.get('/conversations')
-          .then(r => r.json())
+        api
+          .get('/conversations')
+          .then((r) => r.json())
           .then((conversations: Conversation[]) => {
             dispatch({ type: 'SET_CONVERSATIONS', conversations })
             if (message.senderId !== userRef.current!.id && message.conversationId !== activeConvRef.current) {
@@ -230,14 +261,14 @@ export function useChat() {
       socket.off('reconnect', refetchConversations)
       setActiveConversationId(null)
     }
-  // Runs once on mount
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function fetchMessages(id: string) {
     const data: { messages: Message[]; hasMore: boolean } = await api
       .get(`/conversations/${id}/messages`)
-      .then(r => r.json())
+      .then((r) => r.json())
     dispatch({ type: 'SET_MESSAGES', conversationId: id, messages: data.messages, hasMore: data.hasMore })
   }
 
@@ -275,15 +306,13 @@ export function useChat() {
     if (!oldest) return
     const data: { messages: Message[]; hasMore: boolean } = await api
       .get(`/conversations/${id}/messages?before=${oldest.cursor}`)
-      .then(r => r.json())
+      .then((r) => r.json())
     dispatch({ type: 'PREPEND_MESSAGES', conversationId: id, messages: data.messages, hasMore: data.hasMore })
   }
 
   async function togglePendingUser(u: UserSummary) {
-    const exists = state.pendingUsers.some(p => p.id === u.id)
-    const newPending = exists
-      ? state.pendingUsers.filter(p => p.id !== u.id)
-      : [...state.pendingUsers, u]
+    const exists = state.pendingUsers.some((p) => p.id === u.id)
+    const newPending = exists ? state.pendingUsers.filter((p) => p.id !== u.id) : [...state.pendingUsers, u]
 
     dispatch({ type: 'TOGGLE_PENDING_USER', user: u })
 
@@ -292,9 +321,10 @@ export function useChat() {
       return
     }
 
-    const match = state.conversations.find(c =>
-      c.participants.length === newPending.length &&
-      newPending.every(pu => c.participants.some(p => p.id === pu.id))
+    const match = state.conversations.find(
+      (c) =>
+        c.participants.length === newPending.length &&
+        newPending.every((pu) => c.participants.some((p) => p.id === pu.id)),
     )
 
     dispatch({ type: 'PREVIEW_CONVERSATION', conversationId: match?.id ?? null })
@@ -302,14 +332,14 @@ export function useChat() {
     if (match && !state.messages[match.id]) {
       const data: { messages: Message[]; hasMore: boolean } = await api
         .get(`/conversations/${match.id}/messages`)
-        .then(r => r.json())
+        .then((r) => r.json())
       dispatch({ type: 'SET_MESSAGES', conversationId: match.id, messages: data.messages, hasMore: data.hasMore })
     }
   }
 
   async function handleToggleUserList() {
     if (!state.showUserList && state.users.length === 0) {
-      const users: UserSummary[] = await api.get('/users').then(r => r.json())
+      const users: UserSummary[] = await api.get('/users').then((r) => r.json())
       dispatch({ type: 'SET_USERS', users })
     }
     dispatch({ type: 'TOGGLE_USER_LIST' })
@@ -317,7 +347,7 @@ export function useChat() {
 
   async function sendMessage(body: string) {
     if (state.pendingUsers.length > 0) {
-      const res = await api.post('/conversations', { participantIds: state.pendingUsers.map(u => u.id) })
+      const res = await api.post('/conversations', { participantIds: state.pendingUsers.map((u) => u.id) })
       const conversation: Conversation = await res.json()
       knownConversationIdsRef.current.add(conversation.id)
       if (!state.messages[conversation.id]) {
@@ -341,15 +371,11 @@ export function useChat() {
     socket.sendMessage(id, body)
   }
 
-  const activeMessages = state.activeConversationId
-    ? (state.messages[state.activeConversationId] ?? null)
-    : null
+  const activeMessages = state.activeConversationId ? (state.messages[state.activeConversationId] ?? null) : null
 
-  const activeHasMore = state.activeConversationId
-    ? (state.hasMore[state.activeConversationId] ?? false)
-    : false
+  const activeHasMore = state.activeConversationId ? (state.hasMore[state.activeConversationId] ?? false) : false
 
-  const activeConversation = state.conversations.find(c => c.id === state.activeConversationId)
+  const activeConversation = state.conversations.find((c) => c.id === state.activeConversationId)
 
   const activeHistoryFailed = state.activeConversationId
     ? (state.historyFailed[state.activeConversationId] ?? false)

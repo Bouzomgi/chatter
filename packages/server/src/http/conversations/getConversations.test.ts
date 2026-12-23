@@ -99,14 +99,12 @@ describe('getConversations handler', () => {
     ddbMock.on(GetCommand, { TableName: 'ConversationsTableTest' }).callsFake((input) => ({
       Item: { conversationId: input.Key.conversationId, createdAt: '2026-01-01T00:00:00.000Z' },
     }))
-    ddbMock
-      .on(QueryCommand, { TableName: 'ParticipantsTableTest' })
-      .callsFake((input) => ({
-        Items: [
-          { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-1', seen: true },
-          { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-2', seen: true },
-        ],
-      }))
+    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).callsFake((input) => ({
+      Items: [
+        { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-1', seen: true },
+        { conversationId: input.ExpressionAttributeValues[':conversationId'], userId: 'user-2', seen: true },
+      ],
+    }))
     ddbMock
       .on(QueryCommand, { TableName: 'ParticipantsTableTest', IndexName: 'ByUserIndex' })
       .resolves({ Items: [{ conversationId: 'old' }, { conversationId: 'newest' }, { conversationId: 'middle' }] })

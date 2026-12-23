@@ -34,7 +34,11 @@ vi.mock('../lib/socket.js', () => ({
 vi.mock('../hooks/usePresence.js', () => ({ usePresence: () => state.online }))
 
 vi.mock('../components/chat/Sidebar.js', () => ({
-  default: ({ onToggleUserList, onTogglePendingUser, users }: {
+  default: ({
+    onToggleUserList,
+    onTogglePendingUser,
+    users,
+  }: {
     onToggleUserList: () => void
     onTogglePendingUser: (u: unknown) => void
     users: unknown[]
@@ -95,9 +99,11 @@ describe('Chat page', () => {
     expect(await screen.findByText('Online')).toBeDefined()
   })
 
-  it('shows a loading spinner until the active conversation\'s messages arrive', async () => {
+  it("shows a loading spinner until the active conversation's messages arrive", async () => {
     let release!: (v: unknown) => void
-    const held = new Promise(r => { release = r })
+    const held = new Promise((r) => {
+      release = r
+    })
     mockApi.get.mockImplementation((path: string) => {
       if (path.includes('/messages')) return held
       return Promise.resolve({ json: () => Promise.resolve([conversation]) })
@@ -110,7 +116,9 @@ describe('Chat page', () => {
     // The header is already up: it's clear which conversation is loading.
     expect(screen.getByText('bob')).toBeDefined()
 
-    await act(async () => { release({ json: () => Promise.resolve({ messages: [], hasMore: false }) }) })
+    await act(async () => {
+      release({ json: () => Promise.resolve({ messages: [], hasMore: false }) })
+    })
 
     await waitFor(() => expect(screen.getByTestId('thread')).toBeDefined())
     expect(screen.queryByTestId('messages-loading')).toBeNull()

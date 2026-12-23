@@ -10,7 +10,9 @@ export function validateJwtSecret(secret: string | undefined): string {
     )
   }
   if (secret.length < MIN_SECRET_LENGTH) {
-    throw new Error(`The JWT secret is too short (${secret.length} characters); it must be at least ${MIN_SECRET_LENGTH}.`)
+    throw new Error(
+      `The JWT secret is too short (${secret.length} characters); it must be at least ${MIN_SECRET_LENGTH}.`,
+    )
   }
   return secret
 }

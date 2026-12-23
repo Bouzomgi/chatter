@@ -13,9 +13,7 @@ import {
   waitForSocket,
 } from './helpers.js'
 
-test('an unread message marks the conversation and the tab title, and reading it clears both', async ({
-  browser,
-}) => {
+test('an unread message marks the conversation and the tab title, and reading it clears both', async ({ browser }) => {
   const [a, b, c] = await createSessions(browser, 'a', 'b', 'c')
 
   // B ends up with two conversations: one with A and one with C.

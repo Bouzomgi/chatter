@@ -1,6 +1,6 @@
 {
   "singleQuote": true,
-  "semi": true,
-  "tabWidth": 2,
-  "trailingComma": "es5"
+  "semi": false,
+  "printWidth": 120,
+  "trailingComma": "all"
 }

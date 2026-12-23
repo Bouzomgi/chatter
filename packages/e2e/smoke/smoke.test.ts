@@ -9,7 +9,11 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // Right after a deploy CloudFront may still serve the previous (or no) build
 // until its invalidation lands. The deploy role can't read invalidations, so retry.
-async function fetchEventually(url: string, accept: (res: Response) => boolean, timeoutMs = 150_000): Promise<Response> {
+async function fetchEventually(
+  url: string,
+  accept: (res: Response) => boolean,
+  timeoutMs = 150_000,
+): Promise<Response> {
   const deadline = Date.now() + timeoutMs
   for (;;) {
     const res = await fetch(url)
@@ -72,11 +76,14 @@ describe('API', () => {
     expect(await res.json()).toEqual({ status: 'ok' })
   })
 
-  it.each(['/auth/me', '/auth/ws-ticket', '/conversations', '/users'])('rejects an unauthenticated GET %s', async (path) => {
-    const res = await fetch(`${API_URL}${path}`)
+  it.each(['/auth/me', '/auth/ws-ticket', '/conversations', '/users'])(
+    'rejects an unauthenticated GET %s',
+    async (path) => {
+      const res = await fetch(`${API_URL}${path}`)
 
-    expect(res.status).toBe(401)
-  })
+      expect(res.status).toBe(401)
+    },
+  )
 
   // /api/* routing must stay same-origin so the login cookie is first-party.
   it('is served from the same origin as the client', () => {

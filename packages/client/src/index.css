@@ -1,6 +1,8 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   width: 100%;
   min-width: 650px;
@@ -25,8 +27,16 @@ html, body, #root {
 }
 
 @keyframes shake {
-  0%, 40%, 80%  { transform: rotate(4deg); }
-  20%, 60%, 100% { transform: rotate(-4deg); }
+  0%,
+  40%,
+  80% {
+    transform: rotate(4deg);
+  }
+  20%,
+  60%,
+  100% {
+    transform: rotate(-4deg);
+  }
 }
 
 .shake {
@@ -34,11 +44,21 @@ html, body, #root {
 }
 
 @keyframes dot-shrink {
-  from { transform: scale(1); opacity: 1; }
-  to   { transform: scale(0); opacity: 0; }
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0);
+    opacity: 0;
+  }
 }
 
 @keyframes bar-grow {
-  from { transform: scaleY(0); }
-  to   { transform: scaleY(1); }
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
 }

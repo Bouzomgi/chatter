@@ -41,4 +41,5 @@ const r = await cleanupE2eUsers(ddb, tables, { dryRun })
 console.log(
   `${dryRun ? 'Would delete' : 'Deleted'} ${r.users} E2E users, ${r.conversations} conversations and ${r.messages} messages from ${stack}.`,
 )
-if (r.skippedUsers.length > 0) console.log(`Left alone (a real account shares a conversation): ${r.skippedUsers.join(', ')}`)
+if (r.skippedUsers.length > 0)
+  console.log(`Left alone (a real account shares a conversation): ${r.skippedUsers.join(', ')}`)

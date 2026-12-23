@@ -29,7 +29,9 @@ export function resolveStageConfig(env: Record<string, string | undefined>): Sta
 
   // The stage is part of a stack id, DNS label and API Gateway stage name.
   if (!STAGE_PATTERN.test(stage)) {
-    throw new Error(`Invalid STAGE "${stage}": use lowercase letters, digits and hyphens (max 20, starting with a letter)`)
+    throw new Error(
+      `Invalid STAGE "${stage}": use lowercase letters, digits and hyphens (max 20, starting with a letter)`,
+    )
   }
 
   return {

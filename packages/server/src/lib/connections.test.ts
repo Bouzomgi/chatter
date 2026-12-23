@@ -43,7 +43,10 @@ describe('joinUsersConnectionsToConversation', () => {
   it('joins every socket of every listed user', async () => {
     ddbMock.on(PutCommand).resolves({})
     ddbMock.on(QueryCommand).callsFake((input) => ({
-      Items: input.ExpressionAttributeValues[':userId'] === 'u1' ? [{ connectionId: 'a' }] : [{ connectionId: 'b' }, { connectionId: 'c' }],
+      Items:
+        input.ExpressionAttributeValues[':userId'] === 'u1'
+          ? [{ connectionId: 'a' }]
+          : [{ connectionId: 'b' }, { connectionId: 'c' }],
     }))
 
     await joinUsersConnectionsToConversation('convo-1', ['u1', 'u2'])
@@ -69,7 +72,7 @@ describe('joinUsersConnectionsToConversation', () => {
 })
 
 describe('remembering and forgetting a connection', () => {
-  it("records the owner in both directions", async () => {
+  it('records the owner in both directions', async () => {
     ddbMock.on(PutCommand).resolves({})
 
     await rememberConnectionUser('conn-1', 'user-1')

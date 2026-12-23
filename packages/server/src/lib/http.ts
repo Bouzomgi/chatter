@@ -1,10 +1,6 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda'
 
-export function json(
-  statusCode: number,
-  body: unknown,
-  cookies?: string[],
-): APIGatewayProxyStructuredResultV2 {
+export function json(statusCode: number, body: unknown, cookies?: string[]): APIGatewayProxyStructuredResultV2 {
   return {
     statusCode,
     headers: { 'content-type': 'application/json' },

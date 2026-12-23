@@ -16,7 +16,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' })
-      .then(res => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? res.json() : null))
       .then((data: User | null) => setUser(data))
       .catch(() => setUser(null))
       .finally(() => setLoading(false))

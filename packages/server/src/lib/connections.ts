@@ -51,14 +51,14 @@ export async function rememberConnectionUser(connectionId: string, userId: strin
         Item: { connectionId, userId, connectedAt: new Date().toISOString(), expiresAt: expiresAt() },
       }),
     ),
-    ddb.send(new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId, expiresAt: expiresAt() } })),
+    ddb.send(
+      new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId, expiresAt: expiresAt() } }),
+    ),
   ])
 }
 
 export async function getConnectionUser(connectionId: string): Promise<string | null> {
-  const result = await ddb.send(
-    new GetCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } }),
-  )
+  const result = await ddb.send(new GetCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } }))
   return (result.Item?.userId as string | undefined) ?? null
 }
 

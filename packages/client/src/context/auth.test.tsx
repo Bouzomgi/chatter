@@ -18,7 +18,11 @@ function Consumer() {
 }
 
 function renderAuth() {
-  render(<AuthProvider><Consumer /></AuthProvider>)
+  render(
+    <AuthProvider>
+      <Consumer />
+    </AuthProvider>,
+  )
 }
 
 let fetchMock: ReturnType<typeof vi.fn>
@@ -67,7 +71,9 @@ describe('AuthProvider', () => {
     fetchMock.mockResolvedValueOnce({ ok: false })
     renderAuth()
     await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('done'))
-    act(() => { screen.getByRole('button', { name: 'set bob' }).click() })
+    act(() => {
+      screen.getByRole('button', { name: 'set bob' }).click()
+    })
     expect(screen.getByTestId('user').textContent).toBe('bob')
   })
 
@@ -76,7 +82,9 @@ describe('AuthProvider', () => {
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => alice })
     renderAuth()
     await waitFor(() => expect(screen.getByTestId('user').textContent).toBe('alice'))
-    act(() => { screen.getByRole('button', { name: 'clear user' }).click() })
+    act(() => {
+      screen.getByRole('button', { name: 'clear user' }).click()
+    })
     expect(screen.getByTestId('user').textContent).toBe('none')
   })
 })

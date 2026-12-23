@@ -26,8 +26,12 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     if (!user) return
 
     socket.connect()
-    function onConnect() { setSocketConnected(true) }
-    function onDisconnect() { setSocketConnected(false) }
+    function onConnect() {
+      setSocketConnected(true)
+    }
+    function onDisconnect() {
+      setSocketConnected(false)
+    }
     function onMessageNew(message: { conversationId: string }) {
       if (message.conversationId !== activeConversationIdRef.current) {
         document.title = 'chatter!!!'
@@ -48,9 +52,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   }, [user])
 
   return (
-    <SocketContext.Provider value={{ socketConnected, setActiveConversationId }}>
-      {children}
-    </SocketContext.Provider>
+    <SocketContext.Provider value={{ socketConnected, setActiveConversationId }}>{children}</SocketContext.Provider>
   )
 }
 

@@ -52,9 +52,7 @@ describe('onConnect handler', () => {
   })
 
   it('joins every conversation the user is a participant in', async () => {
-    ddbMock
-      .on(QueryCommand)
-      .resolves({ Items: [{ conversationId: 'convo-1' }, { conversationId: 'convo-2' }] })
+    ddbMock.on(QueryCommand).resolves({ Items: [{ conversationId: 'convo-1' }, { conversationId: 'convo-2' }] })
     ddbMock.on(PutCommand).resolves({})
 
     const token = issueWsTicket('user-1')

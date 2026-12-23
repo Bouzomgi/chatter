@@ -36,7 +36,9 @@ interface CleanupResult {
 
 // Both must match, so a real account can't be caught by accident.
 export function isE2eUser(user: { username?: string; email?: string }): boolean {
-  return !!user.username?.startsWith('e2e-') && !!user.email?.startsWith('e2e-') && !!user.email?.endsWith('@example.com')
+  return (
+    !!user.username?.startsWith('e2e-') && !!user.email?.startsWith('e2e-') && !!user.email?.endsWith('@example.com')
+  )
 }
 
 async function queryAll(
@@ -108,7 +110,10 @@ export async function cleanupE2eUsers(
         KeyConditionExpression: 'conversationId = :c',
         ExpressionAttributeValues: { ':c': conversationId },
       })
-      conversations.set(conversationId, members.map((m) => m.userId as string))
+      conversations.set(
+        conversationId,
+        members.map((m) => m.userId as string),
+      )
     }
   }
 
@@ -116,7 +121,7 @@ export async function cleanupE2eUsers(
   // either half would leave a dangling conversation list. This spreads (a kept
   // user may be in other conversations), so repeat until nothing new is kept.
   const keep = new Set<string>()
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false
     for (const members of conversations.values()) {
       if (!members.some((id) => !candidateIds.has(id) || keep.has(id))) continue
@@ -167,7 +172,9 @@ export async function cleanupE2eUsers(
   if (!dryRun) {
     for (const user of users) {
       await ddb.send(new DeleteCommand({ TableName: tables.usersByEmail, Key: { email: user.email } }))
-      await ddb.send(new DeleteCommand({ TableName: tables.usersByUsername, Key: { username: user.username.toLowerCase() } }))
+      await ddb.send(
+        new DeleteCommand({ TableName: tables.usersByUsername, Key: { username: user.username.toLowerCase() } }),
+      )
       await ddb.send(new DeleteCommand({ TableName: tables.users, Key: { userId: user.userId } }))
     }
   }

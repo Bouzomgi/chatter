@@ -29,11 +29,7 @@ describe('sendMessage handler', () => {
   it('rejects an unrecognized connection with 401', async () => {
     ddbMock.on(GetCommand).resolves({})
 
-    const result = await handler(
-      fakeEvent({ conversationId: 'convo-1', body: 'hi' }),
-      {} as never,
-      () => undefined,
-    )
+    const result = await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 401 })
   })
@@ -50,24 +46,25 @@ describe('sendMessage handler', () => {
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
     ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({})
 
-    const result = await handler(
-      fakeEvent({ conversationId: 'convo-1', body: 'hi' }),
-      {} as never,
-      () => undefined,
-    )
+    const result = await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 403 })
   })
 
   it('persists the message and broadcasts to every listener', async () => {
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
-    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: { conversationId: 'convo-1', userId: 'user-1' } })
+    ddbMock
+      .on(GetCommand, { TableName: 'ParticipantsTableTest' })
+      .resolves({ Item: { conversationId: 'convo-1', userId: 'user-1' } })
     ddbMock
       .on(QueryCommand, { TableName: 'ConnectionsTableTest' })
       .resolves({ Items: [{ connectionId: 'sender-conn' }, { connectionId: 'other-conn' }] })
-    ddbMock
-      .on(QueryCommand, { TableName: 'ParticipantsTableTest' })
-      .resolves({ Items: [{ conversationId: 'convo-1', userId: 'user-1', seen: true }, { conversationId: 'convo-1', userId: 'user-2', seen: true }] })
+    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({
+      Items: [
+        { conversationId: 'convo-1', userId: 'user-1', seen: true },
+        { conversationId: 'convo-1', userId: 'user-2', seen: true },
+      ],
+    })
     ddbMock.on(PutCommand).resolves({})
     ddbMock.on(UpdateCommand).resolves({})
     apiGwMock.on(PostToConnectionCommand).resolves({})
@@ -93,9 +90,15 @@ describe('sendMessage handler', () => {
 
   it('drops a stale connection that has gone away', async () => {
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
-    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: { conversationId: 'convo-1', userId: 'user-1' } })
-    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [{ connectionId: 'stale-conn' }] })
-    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Items: [{ conversationId: 'convo-1', userId: 'user-1', seen: true }] })
+    ddbMock
+      .on(GetCommand, { TableName: 'ParticipantsTableTest' })
+      .resolves({ Item: { conversationId: 'convo-1', userId: 'user-1' } })
+    ddbMock
+      .on(QueryCommand, { TableName: 'ConnectionsTableTest' })
+      .resolves({ Items: [{ connectionId: 'stale-conn' }] })
+    ddbMock
+      .on(QueryCommand, { TableName: 'ParticipantsTableTest' })
+      .resolves({ Items: [{ conversationId: 'convo-1', userId: 'user-1', seen: true }] })
     ddbMock.on(PutCommand).resolves({})
     ddbMock.on(UpdateCommand).resolves({})
     ddbMock.on(DeleteCommand).resolves({})
@@ -106,11 +109,7 @@ describe('sendMessage handler', () => {
       .rejects(new GoneException({ message: 'gone', $metadata: {} }))
     apiGwMock.on(PostToConnectionCommand, { ConnectionId: 'sender-conn' }).resolves({})
 
-    const result = await handler(
-      fakeEvent({ conversationId: 'convo-1', body: 'hi' }),
-      {} as never,
-      () => undefined,
-    )
+    const result = await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 200 })
     // Leaves the conversation, then forgets the connection in both directions: stale-conn only.
@@ -136,19 +135,21 @@ describe('sendMessage handler', () => {
   it('still succeeds, and delivers to the others, when one connection fails to receive', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
-    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: { conversationId: 'convo-1', userId: 'user-1' } })
-    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [{ connectionId: 'flaky-conn' }] })
-    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Items: [{ conversationId: 'convo-1', userId: 'user-1', seen: true }] })
+    ddbMock
+      .on(GetCommand, { TableName: 'ParticipantsTableTest' })
+      .resolves({ Item: { conversationId: 'convo-1', userId: 'user-1' } })
+    ddbMock
+      .on(QueryCommand, { TableName: 'ConnectionsTableTest' })
+      .resolves({ Items: [{ connectionId: 'flaky-conn' }] })
+    ddbMock
+      .on(QueryCommand, { TableName: 'ParticipantsTableTest' })
+      .resolves({ Items: [{ conversationId: 'convo-1', userId: 'user-1', seen: true }] })
     ddbMock.on(PutCommand).resolves({})
     ddbMock.on(UpdateCommand).resolves({})
     apiGwMock.on(PostToConnectionCommand, { ConnectionId: 'flaky-conn' }).rejects(new Error('throttled'))
     apiGwMock.on(PostToConnectionCommand, { ConnectionId: 'sender-conn' }).resolves({})
 
-    const result = await handler(
-      fakeEvent({ conversationId: 'convo-1', body: 'hi' }),
-      {} as never,
-      () => undefined,
-    )
+    const result = await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
 
     // The message is saved once, the sender still gets it, and the failure is
     // logged rather than raised (a raised error invites a duplicate retry).

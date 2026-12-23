@@ -5,7 +5,12 @@ import {
   PostToConnectionCommand,
 } from '@aws-sdk/client-apigatewaymanagementapi'
 import type { APIGatewayProxyWebsocketEventV2, APIGatewayProxyWebsocketHandlerV2 } from 'aws-lambda'
-import { forgetConnectionUser, getConnectionIdsForConversation, getConnectionUser, leaveConversation } from '../lib/connections.js'
+import {
+  forgetConnectionUser,
+  getConnectionIdsForConversation,
+  getConnectionUser,
+  leaveConversation,
+} from '../lib/connections.js'
 import { parseJsonBody } from '../lib/http.js'
 import { createMessage } from '../lib/messages.js'
 import { isParticipant, markUnreadForOthers } from '../lib/participants.js'

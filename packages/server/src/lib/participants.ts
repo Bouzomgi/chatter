@@ -8,9 +8,7 @@ interface Participant {
 }
 
 export async function isParticipant(conversationId: string, userId: string): Promise<boolean> {
-  const result = await ddb.send(
-    new GetCommand({ TableName: TableNames.participants, Key: { conversationId, userId } }),
-  )
+  const result = await ddb.send(new GetCommand({ TableName: TableNames.participants, Key: { conversationId, userId } }))
   return result.Item !== undefined
 }
 

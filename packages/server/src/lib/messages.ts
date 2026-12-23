@@ -24,7 +24,11 @@ function fromItem({ sortKey, ...message }: MessageItem): MessageWithCursor {
 
 // sortKey is `${createdAt}#${id}`: ISO-8601 sorts correctly as a string, so no
 // separate index is needed. Live and fetched messages both carry it as `cursor`.
-export async function createMessage(conversationId: string, senderId: string, body: string): Promise<MessageWithCursor> {
+export async function createMessage(
+  conversationId: string,
+  senderId: string,
+  body: string,
+): Promise<MessageWithCursor> {
   const message: Message = {
     conversationId,
     id: randomUUID(),

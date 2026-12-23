@@ -36,7 +36,10 @@ describe('resolveStageConfig', () => {
     })
   })
 
-  it.each(['Staging', '1abc', 'has_underscore', 'a.b', 'x'.repeat(21), '-lead'])('rejects invalid stage %j', (stage) => {
-    expect(() => resolveStageConfig({ STAGE: stage })).toThrow(/Invalid STAGE/)
-  })
+  it.each(['Staging', '1abc', 'has_underscore', 'a.b', 'x'.repeat(21), '-lead'])(
+    'rejects invalid stage %j',
+    (stage) => {
+      expect(() => resolveStageConfig({ STAGE: stage })).toThrow(/Invalid STAGE/)
+    },
+  )
 })

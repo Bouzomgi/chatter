@@ -17,6 +17,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm lint
+      # Formatting is checked, not fixed: run `pnpm format` locally.
+      - run: pnpm format:check
 
   unit:
     runs-on: ubuntu-latest

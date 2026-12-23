@@ -14,9 +14,9 @@ describe('loadJwtSecret', () => {
   it('prefers the parameter over a JWT_SECRET that happens to be set', async () => {
     const fetchParameter = vi.fn().mockResolvedValue(GOOD)
 
-    await expect(
-      loadJwtSecret({ JWT_SECRET_PARAM: '/p', JWT_SECRET: 'x'.repeat(40) }, fetchParameter),
-    ).resolves.toBe(GOOD)
+    await expect(loadJwtSecret({ JWT_SECRET_PARAM: '/p', JWT_SECRET: 'x'.repeat(40) }, fetchParameter)).resolves.toBe(
+      GOOD,
+    )
   })
 
   it('falls back to JWT_SECRET for local runs and tests, without calling SSM', async () => {
@@ -31,8 +31,12 @@ describe('loadJwtSecret', () => {
   })
 
   it('fails loudly on an empty or short parameter', async () => {
-    await expect(loadJwtSecret({ JWT_SECRET_PARAM: '/p' }, vi.fn().mockResolvedValue(undefined))).rejects.toThrow(/not set/)
-    await expect(loadJwtSecret({ JWT_SECRET_PARAM: '/p' }, vi.fn().mockResolvedValue('short'))).rejects.toThrow(/too short/)
+    await expect(loadJwtSecret({ JWT_SECRET_PARAM: '/p' }, vi.fn().mockResolvedValue(undefined))).rejects.toThrow(
+      /not set/,
+    )
+    await expect(loadJwtSecret({ JWT_SECRET_PARAM: '/p' }, vi.fn().mockResolvedValue('short'))).rejects.toThrow(
+      /too short/,
+    )
   })
 
   it('passes SSM errors through (a missing parameter must not look like logged-out users)', async () => {

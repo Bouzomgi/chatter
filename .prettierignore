@@ -1,0 +1,7 @@
+node_modules
+cdk.out
+coverage
+dist
+test-results
+playwright-report
+pnpm-lock.yaml

@@ -95,7 +95,7 @@ export default function MessageThread({ messages, currentUserId, participants, h
           const addSpace = !showTs && addSpacing(prev, msg)
           const isNewRun = !prev || prev.senderId !== msg.senderId || showTs
           const showSenderInfo = isGroup && !isMine && isNewRun
-          const sender = showSenderInfo ? participants?.find(p => p.id === msg.senderId) : undefined
+          const sender = showSenderInfo ? participants?.find((p) => p.id === msg.senderId) : undefined
 
           return (
             <div key={msg.id}>

@@ -42,7 +42,7 @@ export default function Sidebar({
           </div>
         )}
         {showUserList
-          ? users.map(u => (
+          ? users.map((u) => (
               <UserItem
                 key={u.id}
                 user={u}
@@ -50,7 +50,7 @@ export default function Sidebar({
                 onClick={() => onTogglePendingUser(u)}
               />
             ))
-          : conversations.map(c => (
+          : conversations.map((c) => (
               <ConversationItem
                 key={c.id}
                 conversation={c}
