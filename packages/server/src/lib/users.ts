@@ -45,7 +45,7 @@ export async function createUser(input: {
     email: input.email,
     passwordHash: input.passwordHash,
     avatarIndex: input.avatarIndex,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date().toISOString()
   }
 
   try {
@@ -56,24 +56,24 @@ export async function createUser(input: {
             Put: {
               TableName: TableNames.usersByEmail,
               Item: { email: user.email, userId: user.userId },
-              ConditionExpression: 'attribute_not_exists(email)',
-            },
+              ConditionExpression: 'attribute_not_exists(email)'
+            }
           },
           {
             Put: {
               TableName: TableNames.usersByUsername,
               Item: { username: user.username.toLowerCase(), userId: user.userId },
-              ConditionExpression: 'attribute_not_exists(username)',
-            },
+              ConditionExpression: 'attribute_not_exists(username)'
+            }
           },
           {
             Put: {
               TableName: TableNames.users,
-              Item: user,
-            },
-          },
-        ],
-      }),
+              Item: user
+            }
+          }
+        ]
+      })
     )
   } catch (err) {
     if (err instanceof TransactionCanceledException) {
@@ -93,7 +93,7 @@ export async function getUserById(userId: string): Promise<User | null> {
 // Usernames are unique case-insensitively, so the lookup table is keyed lowercase.
 export async function getUserByUsername(username: string): Promise<User | null> {
   const lookup = await ddb.send(
-    new GetCommand({ TableName: TableNames.usersByUsername, Key: { username: username.toLowerCase() } }),
+    new GetCommand({ TableName: TableNames.usersByUsername, Key: { username: username.toLowerCase() } })
   )
   const userId = (lookup.Item as { userId: string } | undefined)?.userId
   return userId ? getUserById(userId) : null
@@ -103,8 +103,8 @@ export async function getUsersByIds(userIds: string[]): Promise<User[]> {
   if (userIds.length === 0) return []
   const result = await ddb.send(
     new BatchGetCommand({
-      RequestItems: { [TableNames.users]: { Keys: userIds.map((userId) => ({ userId })) } },
-    }),
+      RequestItems: { [TableNames.users]: { Keys: userIds.map((userId) => ({ userId })) } }
+    })
   )
   return (result.Responses?.[TableNames.users] as User[] | undefined) ?? []
 }
@@ -134,8 +134,8 @@ export async function updateAvatarIndex(userId: string, avatarIndex: number): Pr
       Key: { userId },
       UpdateExpression: 'SET avatarIndex = :avatarIndex',
       ExpressionAttributeValues: { ':avatarIndex': avatarIndex },
-      ReturnValues: 'ALL_NEW',
-    }),
+      ReturnValues: 'ALL_NEW'
+    })
   )
   return result.Attributes as User
 }

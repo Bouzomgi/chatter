@@ -20,8 +20,8 @@ export async function getConversationIdsForUser(userId: string): Promise<string[
       IndexName: IndexNames.participantsByUser,
       KeyConditionExpression: 'userId = :userId',
       ExpressionAttributeValues: { ':userId': userId },
-      ProjectionExpression: 'conversationId',
-    }),
+      ProjectionExpression: 'conversationId'
+    })
   )
   return (result.Items ?? []).map((item) => item.conversationId as string)
 }
@@ -31,8 +31,8 @@ export async function getParticipantsForConversation(conversationId: string): Pr
     new QueryCommand({
       TableName: TableNames.participants,
       KeyConditionExpression: 'conversationId = :conversationId',
-      ExpressionAttributeValues: { ':conversationId': conversationId },
-    }),
+      ExpressionAttributeValues: { ':conversationId': conversationId }
+    })
   )
   return (result.Items ?? []) as Participant[]
 }
@@ -49,10 +49,10 @@ export async function markUnreadForOthers(conversationId: string, exceptUserId: 
             TableName: TableNames.participants,
             Key: { conversationId, userId: p.userId },
             UpdateExpression: 'SET seen = :seen',
-            ExpressionAttributeValues: { ':seen': false },
-          }),
-        ),
-      ),
+            ExpressionAttributeValues: { ':seen': false }
+          })
+        )
+      )
   )
 }
 
@@ -62,7 +62,7 @@ export async function markRead(conversationId: string, userId: string): Promise<
       TableName: TableNames.participants,
       Key: { conversationId, userId },
       UpdateExpression: 'SET seen = :seen',
-      ExpressionAttributeValues: { ':seen': true },
-    }),
+      ExpressionAttributeValues: { ':seen': true }
+    })
   )
 }

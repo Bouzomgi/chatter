@@ -2,14 +2,14 @@ import { z } from 'zod'
 import {
   ApiGatewayManagementApiClient,
   GoneException,
-  PostToConnectionCommand,
+  PostToConnectionCommand
 } from '@aws-sdk/client-apigatewaymanagementapi'
 import type { APIGatewayProxyWebsocketEventV2, APIGatewayProxyWebsocketHandlerV2 } from 'aws-lambda'
 import {
   forgetConnectionUser,
   getConnectionIdsForConversation,
   getConnectionUser,
-  leaveConversation,
+  leaveConversation
 } from '../lib/connections.js'
 import { parseJsonBody } from '../lib/http.js'
 import { createMessage } from '../lib/messages.js'
@@ -22,7 +22,7 @@ const sendMessageSchema = z.object({
     .min(1)
     .max(4000)
     .transform((s) => s.trim())
-    .refine((s) => s.length > 0, { message: 'body is required' }),
+    .refine((s) => s.length > 0, { message: 'body is required' })
 })
 
 // The stage/domain is only known at invocation time, so build this per request.
@@ -52,7 +52,7 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   const message = await createMessage(conversationId, senderId, body)
   await Promise.all([
     markUnreadForOthers(conversationId, senderId),
-    broadcast(managementClientFor(event), conversationId, connectionId, message),
+    broadcast(managementClientFor(event), conversationId, connectionId, message)
   ])
 
   return { statusCode: 200, body: 'sent' }
@@ -69,7 +69,7 @@ async function broadcast(
   client: ApiGatewayManagementApiClient,
   conversationId: string,
   senderConnectionId: string,
-  payload: unknown,
+  payload: unknown
 ): Promise<void> {
   const listenerIds = await getConnectionIdsForConversation(conversationId)
   const connectionIds = [...new Set([...listenerIds, senderConnectionId])]
@@ -86,6 +86,6 @@ async function broadcast(
         }
         console.error('could not deliver message to connection', connectionId, err)
       }
-    }),
+    })
   )
 }

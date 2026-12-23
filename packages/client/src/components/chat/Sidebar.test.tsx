@@ -4,7 +4,7 @@ import Sidebar from './Sidebar.js'
 import type { Conversation, UserSummary } from '@chatter/shared'
 
 vi.mock('../../lib/avatars.js', () => ({
-  getAvatarSrc: (index: number) => `/avatars/${index}.png`,
+  getAvatarSrc: (index: number) => `/avatars/${index}.png`
 }))
 
 afterEach(cleanup)
@@ -15,20 +15,20 @@ const conversations: Conversation[] = [
     createdAt: '2026-01-01T00:00:00.000Z',
     participants: [{ id: 'u2', username: 'bob', avatarIndex: 1 }],
     latestMessage: { body: 'hey', senderId: 'u2', createdAt: '2026-01-01T00:00:00.000Z' },
-    unread: false,
+    unread: false
   },
   {
     id: 'c2',
     createdAt: '2026-01-01T00:00:00.000Z',
     participants: [{ id: 'u3', username: 'carol', avatarIndex: 2 }],
     latestMessage: null,
-    unread: true,
-  },
+    unread: true
+  }
 ]
 
 const users: UserSummary[] = [
   { id: 'u4', username: 'dave', avatarIndex: 4 },
-  { id: 'u5', username: 'eve', avatarIndex: 5 },
+  { id: 'u5', username: 'eve', avatarIndex: 5 }
 ]
 
 const baseProps = {
@@ -39,7 +39,7 @@ const baseProps = {
   pendingUserIds: new Set<string>(),
   onSelectConversation: vi.fn(),
   onTogglePendingUser: vi.fn(),
-  onToggleUserList: vi.fn(),
+  onToggleUserList: vi.fn()
 }
 
 describe('Sidebar', () => {

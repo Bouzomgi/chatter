@@ -14,7 +14,7 @@ export default defineConfig({
       include: ['src/**'],
       exclude: ['src/**/*.test.ts', 'src/**/*.d.ts'],
       // A global floor just under the current level, not a target.
-      thresholds: { statements: 90, lines: 90, branches: 85, functions: 90 },
+      thresholds: { statements: 90, lines: 90, branches: 85, functions: 90 }
     },
     env: {
       JWT_SECRET: 'test-secret-do-not-use-in-real-life-0123456789',
@@ -27,7 +27,7 @@ export default defineConfig({
       CONNECTION_USERS_TABLE: 'ConnectionUsersTableTest',
       USER_CONNECTIONS_TABLE: 'UserConnectionsTableTest',
       CONVERSATIONS_TABLE: 'ConversationsTableTest',
-      CONVERSATIONS_BY_KEY_TABLE: 'ConversationsByKeyTableTest',
-    },
-  },
+      CONVERSATIONS_BY_KEY_TABLE: 'ConversationsByKeyTableTest'
+    }
+  }
 })

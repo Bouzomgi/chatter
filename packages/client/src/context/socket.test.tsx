@@ -13,7 +13,7 @@ const { socketHandlers, mockSocket } = vi.hoisted(() => {
     }),
     off: vi.fn((event: string) => {
       delete socketHandlers[event]
-    }),
+    })
   }
   return { socketHandlers, mockSocket }
 })
@@ -21,7 +21,7 @@ const { socketHandlers, mockSocket } = vi.hoisted(() => {
 vi.mock('../lib/socket.js', () => ({ socket: mockSocket }))
 
 vi.mock('./auth.js', () => ({
-  useAuth: () => ({ user: { id: 'user-1', username: 'alice', email: 'a', avatarIndex: 0 } }),
+  useAuth: () => ({ user: { id: 'user-1', username: 'alice', email: 'a', avatarIndex: 0 } })
 }))
 
 function emit(event: string, payload: unknown) {
@@ -39,7 +39,7 @@ function renderProvider() {
   return render(
     <SocketProvider>
       <Consumer />
-    </SocketProvider>,
+    </SocketProvider>
   )
 }
 

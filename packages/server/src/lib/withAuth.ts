@@ -6,7 +6,7 @@ import { json } from './http.js'
 // answers 401 otherwise, and passes the user on. Saves repeating that check in
 // every protected route.
 export function withAuth(
-  handler: (event: APIGatewayProxyEventV2, auth: AuthPayload) => Promise<APIGatewayProxyStructuredResultV2>,
+  handler: (event: APIGatewayProxyEventV2, auth: AuthPayload) => Promise<APIGatewayProxyStructuredResultV2>
 ): APIGatewayProxyHandlerV2 {
   return async (event) => {
     const auth = verifyRequest(event)

@@ -39,6 +39,6 @@ test('a changed avatar is saved, survives a reload, and other users see it', asy
   // CSS locator: a button's children aren't exposed as roles, so getByRole('img') can't see inside it.
   await expect(conversationWith(b.page, a.user).locator(`img[alt="${a.user.username}"]`)).toHaveAttribute(
     'src',
-    chosenSrc!,
+    chosenSrc!
   )
 })

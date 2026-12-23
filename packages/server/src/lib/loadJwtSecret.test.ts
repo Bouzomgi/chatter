@@ -15,7 +15,7 @@ describe('loadJwtSecret', () => {
     const fetchParameter = vi.fn().mockResolvedValue(GOOD)
 
     await expect(loadJwtSecret({ JWT_SECRET_PARAM: '/p', JWT_SECRET: 'x'.repeat(40) }, fetchParameter)).resolves.toBe(
-      GOOD,
+      GOOD
     )
   })
 
@@ -32,10 +32,10 @@ describe('loadJwtSecret', () => {
 
   it('fails loudly on an empty or short parameter', async () => {
     await expect(loadJwtSecret({ JWT_SECRET_PARAM: '/p' }, vi.fn().mockResolvedValue(undefined))).rejects.toThrow(
-      /not set/,
+      /not set/
     )
     await expect(loadJwtSecret({ JWT_SECRET_PARAM: '/p' }, vi.fn().mockResolvedValue('short'))).rejects.toThrow(
-      /too short/,
+      /too short/
     )
   })
 

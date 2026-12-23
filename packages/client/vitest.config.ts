@@ -16,7 +16,7 @@ export default defineConfig({
       exclude: ['src/**/*.test.{ts,tsx}', 'src/test-setup.ts', 'src/**/*.d.ts', 'src/main.tsx', 'src/vite-env.d.ts'],
       // A global floor just under the current level, not a target. Functions is
       // lower: the noisiest metric (small callbacks, App.tsx, avatars.ts).
-      thresholds: { statements: 85, lines: 90, branches: 80, functions: 80 },
-    },
-  },
+      thresholds: { statements: 85, lines: 90, branches: 80, functions: 80 }
+    }
+  }
 })

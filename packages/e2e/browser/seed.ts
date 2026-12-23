@@ -23,8 +23,8 @@ async function api(path: string, init: RequestInit & { cookie?: string } = {}): 
     headers: {
       'content-type': 'application/json',
       ...(cookie ? { cookie } : {}),
-      ...(rest.headers ?? {}),
-    },
+      ...(rest.headers ?? {})
+    }
   })
   if (!res.ok) throw new Error(`${rest.method ?? 'GET'} /api${path} -> ${res.status} ${await res.text()}`)
   return res
@@ -43,7 +43,7 @@ async function apiCreateConversation(from: ApiUser, others: ApiUser[]): Promise<
   const res = await api('/conversations', {
     method: 'POST',
     cookie: from.cookie,
-    body: JSON.stringify({ participantIds: others.map((o) => o.id) }),
+    body: JSON.stringify({ participantIds: others.map((o) => o.id) })
   })
   return ((await res.json()) as { id: string }).id
 }
@@ -88,7 +88,7 @@ async function openLiveClient(user: ApiUser): Promise<LiveClient> {
         ws.send(JSON.stringify({ action: 'sendMessage', conversationId, body }))
       })
     },
-    close: () => ws.close(),
+    close: () => ws.close()
   }
 }
 

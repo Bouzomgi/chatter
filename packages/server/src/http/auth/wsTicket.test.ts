@@ -29,7 +29,7 @@ describe('wsTicket handler', () => {
     const result = await handler(fakeEvent({ cookies: [`token=${token}`] }), {} as never, () => undefined)
 
     expect(JSON.parse((result as { body: string }).body).url).toBe(
-      'wss://abc123.execute-api.us-east-1.amazonaws.com/prod',
+      'wss://abc123.execute-api.us-east-1.amazonaws.com/prod'
     )
   })
 })

@@ -6,7 +6,7 @@ import {
   DeleteCommand,
   DynamoDBDocumentClient,
   QueryCommand,
-  ScanCommand,
+  ScanCommand
 } from '@aws-sdk/lib-dynamodb'
 import { cleanupE2eUsers, isE2eUser, type Tables } from './cleanupE2eUsers.js'
 
@@ -20,7 +20,7 @@ const T: Tables = {
   participants: 'participants',
   conversations: 'conversations',
   conversationsByKey: 'byKey',
-  messages: 'messages',
+  messages: 'messages'
 }
 
 const a = { userId: 'ua', username: 'e2e-a-1', email: 'e2e-a-1@example.com' }
@@ -32,15 +32,15 @@ const real = { userId: 'ur', username: 'demo', email: 'demo@example.com' }
 function setup(
   members: Record<string, string[]>,
   userConversations: Record<string, string[]>,
-  accounts: object[] = [a, b, real],
+  accounts: object[] = [a, b, real]
 ) {
   ddbMock.on(ScanCommand).resolves({ Items: accounts })
   ddbMock.on(QueryCommand).callsFake((input) => {
     if (input.IndexName === 'ByUserIndex') {
       return {
         Items: (userConversations[input.ExpressionAttributeValues[':u']] ?? []).map((conversationId) => ({
-          conversationId,
-        })),
+          conversationId
+        }))
       }
     }
     if (input.TableName === 'participants') {
@@ -100,7 +100,7 @@ describe('cleanupE2eUsers', () => {
     setup(
       { c1: ['ua', 'ur'], c2: ['ua', 'ub'], c3: ['uc', 'ud'] },
       { ua: ['c1', 'c2'], ub: ['c2'], uc: ['c3'], ud: ['c3'] },
-      [a, b, c, d, real],
+      [a, b, c, d, real]
     )
 
     const result = await cleanupE2eUsers(client, T, { dryRun: false })
@@ -117,7 +117,7 @@ describe('cleanupE2eUsers', () => {
       users: 0,
       conversations: 0,
       messages: 0,
-      skippedUsers: [],
+      skippedUsers: []
     })
     expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(0)
   })

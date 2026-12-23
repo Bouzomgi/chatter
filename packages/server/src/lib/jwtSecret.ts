@@ -6,12 +6,12 @@ export const MIN_SECRET_LENGTH = 32
 export function validateJwtSecret(secret: string | undefined): string {
   if (!secret) {
     throw new Error(
-      'The JWT secret is not set. Create the SSM parameter (a random string of at least 32 characters; see ARCHITECTURE.md).',
+      'The JWT secret is not set. Create the SSM parameter (a random string of at least 32 characters; see ARCHITECTURE.md).'
     )
   }
   if (secret.length < MIN_SECRET_LENGTH) {
     throw new Error(
-      `The JWT secret is too short (${secret.length} characters); it must be at least ${MIN_SECRET_LENGTH}.`,
+      `The JWT secret is too short (${secret.length} characters); it must be at least ${MIN_SECRET_LENGTH}.`
     )
   }
   return secret

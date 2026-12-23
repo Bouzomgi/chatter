@@ -9,7 +9,7 @@ beforeEach(() => {
   Object.defineProperty(window, 'location', {
     value: { href: '' },
     writable: true,
-    configurable: true,
+    configurable: true
   })
 })
 
@@ -67,8 +67,8 @@ describe('api client', () => {
       '/api/test',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ key: 'value' }),
-      }),
+        body: JSON.stringify({ key: 'value' })
+      })
     )
   })
 
@@ -85,8 +85,8 @@ describe('api client', () => {
       '/api/test',
       expect.objectContaining({
         method: 'PUT',
-        body: JSON.stringify({ avatarIndex: 3 }),
-      }),
+        body: JSON.stringify({ avatarIndex: 3 })
+      })
     )
   })
 

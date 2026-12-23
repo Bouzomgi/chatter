@@ -16,5 +16,5 @@ new ChatterStack(app, config.stackId, {
     ? { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION }
     : undefined,
   domainName: config.domainName,
-  zoneName: config.zoneName,
+  zoneName: config.zoneName
 })

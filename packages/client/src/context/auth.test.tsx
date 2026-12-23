@@ -21,7 +21,7 @@ function renderAuth() {
   render(
     <AuthProvider>
       <Consumer />
-    </AuthProvider>,
+    </AuthProvider>
   )
 }
 

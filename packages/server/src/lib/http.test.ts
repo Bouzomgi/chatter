@@ -21,7 +21,7 @@ describe('json', () => {
     expect(json(201, { ok: true })).toEqual({
       statusCode: 201,
       headers: { 'content-type': 'application/json' },
-      body: '{"ok":true}',
+      body: '{"ok":true}'
     })
   })
 

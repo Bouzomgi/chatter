@@ -12,7 +12,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 async function fetchEventually(
   url: string,
   accept: (res: Response) => boolean,
-  timeoutMs = 150_000,
+  timeoutMs = 150_000
 ): Promise<Response> {
   const deadline = Date.now() + timeoutMs
   for (;;) {
@@ -25,7 +25,7 @@ async function fetchEventually(
 describe('security headers', () => {
   it.each([
     ['the client', () => `${CLIENT_URL}/`],
-    ['the API', () => `${API_URL}/health`],
+    ['the API', () => `${API_URL}/health`]
   ])('are set on %s', async (_name, url) => {
     const res = await fetch(url())
 
@@ -82,7 +82,7 @@ describe('API', () => {
       const res = await fetch(`${API_URL}${path}`)
 
       expect(res.status).toBe(401)
-    },
+    }
   )
 
   // /api/* routing must stay same-origin so the login cookie is first-party.

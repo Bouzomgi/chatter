@@ -25,7 +25,7 @@ describe('getMessages handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], pathParameters: { id: 'convo-1' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
     expect(result).toMatchObject({ statusCode: 404 })
   })
@@ -39,7 +39,7 @@ describe('getMessages handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], pathParameters: { id: 'convo-1' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
     expect(result).toMatchObject({ statusCode: 403 })
   })
@@ -59,19 +59,19 @@ describe('getMessages handler', () => {
           id: 'msg-1',
           senderId: 'user-1',
           body: 'hi',
-          createdAt: '2026-01-02T00:00:00.000Z',
-        },
-      ],
+          createdAt: '2026-01-02T00:00:00.000Z'
+        }
+      ]
     })
 
     const result = await handler(
       fakeEvent({
         cookies: [`token=${token}`],
         pathParameters: { id: 'convo-1' },
-        queryStringParameters: { limit: '10' },
+        queryStringParameters: { limit: '10' }
       }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 200 })
@@ -84,8 +84,8 @@ describe('getMessages handler', () => {
         senderId: 'user-1',
         body: 'hi',
         createdAt: '2026-01-02T00:00:00.000Z',
-        cursor: '2026-01-02T00:00:00.000Z#msg-1',
-      },
+        cursor: '2026-01-02T00:00:00.000Z#msg-1'
+      }
     ])
   })
 
@@ -107,10 +107,10 @@ describe('getMessages handler', () => {
         fakeEvent({
           cookies: [`token=${token}`],
           pathParameters: { id: 'convo-1' },
-          queryStringParameters: { limit },
+          queryStringParameters: { limit }
         }),
         {} as never,
-        () => undefined,
+        () => undefined
       )
       expect(result, `limit=${limit}`).toMatchObject({ statusCode: 400 })
     }
@@ -129,10 +129,10 @@ describe('getMessages handler', () => {
       fakeEvent({
         cookies: [`token=${token}`],
         pathParameters: { id: 'convo-1' },
-        queryStringParameters: { before: '2026-01-02T00:00:00.000Z#msg-9' },
+        queryStringParameters: { before: '2026-01-02T00:00:00.000Z#msg-9' }
       }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     const input = ddbMock.commandCalls(QueryCommand)[0].args[0].input

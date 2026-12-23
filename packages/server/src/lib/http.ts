@@ -5,7 +5,7 @@ export function json(statusCode: number, body: unknown, cookies?: string[]): API
     statusCode,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
-    ...(cookies ? { cookies } : {}),
+    ...(cookies ? { cookies } : {})
   }
 }
 

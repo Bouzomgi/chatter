@@ -11,7 +11,7 @@ const { socketHandlers, mockSocket } = vi.hoisted(() => {
     }),
     off: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
       socketHandlers[event] = (socketHandlers[event] ?? []).filter((h) => h !== handler)
-    }),
+    })
   }
   return { socketHandlers, mockSocket }
 })

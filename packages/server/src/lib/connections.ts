@@ -14,8 +14,8 @@ export async function joinConversation(conversationId: string, connectionId: str
   await ddb.send(
     new PutCommand({
       TableName: TableNames.connections,
-      Item: { conversationId, connectionId, expiresAt: expiresAt() },
-    }),
+      Item: { conversationId, connectionId, expiresAt: expiresAt() }
+    })
   )
 }
 
@@ -23,8 +23,8 @@ export async function leaveConversation(conversationId: string, connectionId: st
   await ddb.send(
     new DeleteCommand({
       TableName: TableNames.connections,
-      Key: { conversationId, connectionId },
-    }),
+      Key: { conversationId, connectionId }
+    })
   )
 }
 
@@ -35,8 +35,8 @@ export async function getConnectionIdsForConversation(conversationId: string): P
       TableName: TableNames.connections,
       KeyConditionExpression: 'conversationId = :conversationId',
       ExpressionAttributeValues: { ':conversationId': conversationId },
-      ProjectionExpression: 'connectionId',
-    }),
+      ProjectionExpression: 'connectionId'
+    })
   )
   return (result.Items ?? []).map((item) => item.connectionId as string)
 }
@@ -48,12 +48,12 @@ export async function rememberConnectionUser(connectionId: string, userId: strin
     ddb.send(
       new PutCommand({
         TableName: TableNames.connectionUsers,
-        Item: { connectionId, userId, connectedAt: new Date().toISOString(), expiresAt: expiresAt() },
-      }),
+        Item: { connectionId, userId, connectedAt: new Date().toISOString(), expiresAt: expiresAt() }
+      })
     ),
     ddb.send(
-      new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId, expiresAt: expiresAt() } }),
-    ),
+      new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId, expiresAt: expiresAt() } })
+    )
   ])
 }
 
@@ -69,7 +69,7 @@ export async function forgetConnectionUser(connectionId: string, userId?: string
     ddb.send(new DeleteCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } })),
     owner
       ? ddb.send(new DeleteCommand({ TableName: TableNames.userConnections, Key: { userId: owner, connectionId } }))
-      : undefined,
+      : undefined
   ])
 }
 
@@ -79,8 +79,8 @@ export async function getConnectionIdsForUser(userId: string): Promise<string[]>
       TableName: TableNames.userConnections,
       KeyConditionExpression: 'userId = :userId',
       ExpressionAttributeValues: { ':userId': userId },
-      ProjectionExpression: 'connectionId',
-    }),
+      ProjectionExpression: 'connectionId'
+    })
   )
   return (result.Items ?? []).map((item) => item.connectionId as string)
 }

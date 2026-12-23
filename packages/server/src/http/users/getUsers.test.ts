@@ -23,8 +23,8 @@ describe('getUsers handler', () => {
       Items: [
         { userId: 'user-1', username: 'zeta', email: 'z@example.com', passwordHash: 'x', avatarIndex: 0 },
         { userId: 'user-2', username: 'alice', email: 'a@example.com', passwordHash: 'x', avatarIndex: 1 },
-        { userId: 'caller', username: 'me', email: 'me@example.com', passwordHash: 'x', avatarIndex: 2 },
-      ],
+        { userId: 'caller', username: 'me', email: 'me@example.com', passwordHash: 'x', avatarIndex: 2 }
+      ]
     })
 
     const token = issueToken('caller')

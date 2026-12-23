@@ -3,7 +3,7 @@ import {
   DeleteCommand,
   QueryCommand,
   ScanCommand,
-  type DynamoDBDocumentClient,
+  type DynamoDBDocumentClient
 } from '@aws-sdk/lib-dynamodb'
 
 // Removes the `e2e-*` accounts the browser tests leave on staging (see
@@ -43,7 +43,7 @@ export function isE2eUser(user: { username?: string; email?: string }): boolean 
 
 async function queryAll(
   ddb: DynamoDBDocumentClient,
-  input: ConstructorParameters<typeof QueryCommand>[0],
+  input: ConstructorParameters<typeof QueryCommand>[0]
 ): Promise<Record<string, unknown>[]> {
   const items: Record<string, unknown>[] = []
   let key: Record<string, unknown> | undefined
@@ -64,8 +64,8 @@ async function findE2eUsers(ddb: DynamoDBDocumentClient, table: string): Promise
         TableName: table,
         FilterExpression: 'begins_with(username, :p)',
         ExpressionAttributeValues: { ':p': 'e2e-' },
-        ExclusiveStartKey: key,
-      }),
+        ExclusiveStartKey: key
+      })
     )
     for (const item of (page.Items as UserRow[] | undefined) ?? []) if (isE2eUser(item)) found.push(item)
     key = page.LastEvaluatedKey
@@ -88,7 +88,7 @@ async function batchDelete(ddb: DynamoDBDocumentClient, table: string, keys: Rec
 export async function cleanupE2eUsers(
   ddb: DynamoDBDocumentClient,
   tables: Tables,
-  { dryRun }: { dryRun: boolean },
+  { dryRun }: { dryRun: boolean }
 ): Promise<CleanupResult> {
   const candidates = await findE2eUsers(ddb, tables.users)
   const candidateIds = new Set(candidates.map((u) => u.userId))
@@ -100,7 +100,7 @@ export async function cleanupE2eUsers(
       TableName: tables.participants,
       IndexName: 'ByUserIndex',
       KeyConditionExpression: 'userId = :u',
-      ExpressionAttributeValues: { ':u': user.userId },
+      ExpressionAttributeValues: { ':u': user.userId }
     })
     for (const row of mine) {
       const conversationId = row.conversationId as string
@@ -108,11 +108,11 @@ export async function cleanupE2eUsers(
       const members = await queryAll(ddb, {
         TableName: tables.participants,
         KeyConditionExpression: 'conversationId = :c',
-        ExpressionAttributeValues: { ':c': conversationId },
+        ExpressionAttributeValues: { ':c': conversationId }
       })
       conversations.set(
         conversationId,
-        members.map((m) => m.userId as string),
+        members.map((m) => m.userId as string)
       )
     }
   }
@@ -140,7 +140,7 @@ export async function cleanupE2eUsers(
     users: users.length,
     conversations: doomed.length,
     messages: 0,
-    skippedUsers: candidates.filter((u) => keep.has(u.userId)).map((u) => u.username),
+    skippedUsers: candidates.filter((u) => keep.has(u.userId)).map((u) => u.username)
   }
 
   for (const [conversationId, members] of doomed) {
@@ -148,7 +148,7 @@ export async function cleanupE2eUsers(
       TableName: tables.messages,
       KeyConditionExpression: 'conversationId = :c',
       ExpressionAttributeValues: { ':c': conversationId },
-      ProjectionExpression: 'conversationId, sortKey',
+      ProjectionExpression: 'conversationId, sortKey'
     })
     result.messages += messages.length
     if (dryRun) continue
@@ -157,14 +157,14 @@ export async function cleanupE2eUsers(
     await batchDelete(
       ddb,
       tables.participants,
-      members.map((userId) => ({ conversationId, userId })),
+      members.map((userId) => ({ conversationId, userId }))
     )
     // Same key findOrCreateConversation() writes (src/lib/conversations.ts).
     await ddb.send(
       new DeleteCommand({
         TableName: tables.conversationsByKey,
-        Key: { participantSetKey: [...members].sort().join('#') },
-      }),
+        Key: { participantSetKey: [...members].sort().join('#') }
+      })
     )
     await ddb.send(new DeleteCommand({ TableName: tables.conversations, Key: { conversationId } }))
   }
@@ -173,7 +173,7 @@ export async function cleanupE2eUsers(
     for (const user of users) {
       await ddb.send(new DeleteCommand({ TableName: tables.usersByEmail, Key: { email: user.email } }))
       await ddb.send(
-        new DeleteCommand({ TableName: tables.usersByUsername, Key: { username: user.username.toLowerCase() } }),
+        new DeleteCommand({ TableName: tables.usersByUsername, Key: { username: user.username.toLowerCase() } })
       )
       await ddb.send(new DeleteCommand({ TableName: tables.users, Key: { userId: user.userId } }))
     }

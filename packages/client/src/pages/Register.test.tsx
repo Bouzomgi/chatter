@@ -9,12 +9,12 @@ vi.mock('react-router-dom', () => ({
       {children}
     </a>
   ),
-  useNavigate: () => mockNavigate,
+  useNavigate: () => mockNavigate
 }))
 
 const mockSetUser = vi.fn()
 vi.mock('../context/auth.js', () => ({
-  useAuth: () => ({ setUser: mockSetUser }),
+  useAuth: () => ({ setUser: mockSetUser })
 }))
 
 let fetchMock: ReturnType<typeof vi.fn>
@@ -76,7 +76,7 @@ describe('Register', () => {
     const fakeUser = { id: '1', username: 'alice', email: 'alice@example.com', avatarIndex: 0 }
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: async () => fakeUser,
+      json: async () => fakeUser
     })
     renderRegister()
     fillForm('alice@example.com', 'alice', 'password123')
@@ -90,7 +90,7 @@ describe('Register', () => {
   it('shows server error on failed registration', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,
-      json: async () => ({ error: 'Email already taken' }),
+      json: async () => ({ error: 'Email already taken' })
     })
     renderRegister()
     fillForm('taken@example.com', 'alice', 'password123')
@@ -104,7 +104,7 @@ describe('Register', () => {
   it('shows fallback error when server returns no error field', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,
-      json: async () => ({}),
+      json: async () => ({})
     })
     renderRegister()
     fillForm('user@example.com', 'alice', 'password123')

@@ -27,7 +27,7 @@ export default function Header() {
         padding: '0 25px',
         boxSizing: 'border-box',
         flexShrink: 0,
-        position: 'relative',
+        position: 'relative'
       }}
     >
       <h1
@@ -49,7 +49,7 @@ export default function Header() {
           margin: 0,
           lineHeight: '65%',
           paddingTop: '35px',
-          paddingBottom: '10px',
+          paddingBottom: '10px'
         }}
       >
         chatter

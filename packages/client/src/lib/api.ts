@@ -4,7 +4,7 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
   const res = await fetch(`${API_BASE_URL}${path}`, {
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options,
+    ...options
   })
   if (res.status === 401) {
     window.location.href = '/login'
@@ -23,5 +23,5 @@ export const api = {
 
   put: <T>(path: string, body: T) => apiFetch(path, { method: 'PUT', body: JSON.stringify(body) }),
 
-  patch: (path: string) => apiFetch(path, { method: 'PATCH' }),
+  patch: (path: string) => apiFetch(path, { method: 'PATCH' })
 }

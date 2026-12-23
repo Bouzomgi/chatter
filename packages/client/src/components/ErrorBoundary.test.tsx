@@ -13,7 +13,7 @@ describe('ErrorBoundary', () => {
     render(
       <ErrorBoundary>
         <span>ok</span>
-      </ErrorBoundary>,
+      </ErrorBoundary>
     )
     expect(screen.getByText('ok')).toBeDefined()
   })
@@ -23,7 +23,7 @@ describe('ErrorBoundary', () => {
     render(
       <ErrorBoundary>
         <Bomb />
-      </ErrorBoundary>,
+      </ErrorBoundary>
     )
     expect(screen.getByText('something went wrong')).toBeDefined()
     expect(screen.getByRole('button', { name: 'go home' })).toBeDefined()
@@ -36,14 +36,14 @@ describe('ErrorBoundary', () => {
     Object.defineProperty(window, 'location', {
       value: { href: '' },
       writable: true,
-      configurable: true,
+      configurable: true
     })
     Object.defineProperty(window.location, 'href', { set: assignSpy, get: () => '', configurable: true })
 
     render(
       <ErrorBoundary>
         <Bomb />
-      </ErrorBoundary>,
+      </ErrorBoundary>
     )
     fireEvent.click(screen.getByRole('button', { name: 'go home' }))
     expect(assignSpy).toHaveBeenCalledWith('/')

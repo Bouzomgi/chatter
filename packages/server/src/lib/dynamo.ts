@@ -5,7 +5,7 @@ const client = new DynamoDBClient({})
 
 // Strip undefined attributes instead of throwing.
 export const ddb = DynamoDBDocumentClient.from(client, {
-  marshallOptions: { removeUndefinedValues: true },
+  marshallOptions: { removeUndefinedValues: true }
 })
 
 export const TableNames = {
@@ -18,10 +18,10 @@ export const TableNames = {
   connectionUsers: process.env.CONNECTION_USERS_TABLE!,
   userConnections: process.env.USER_CONNECTIONS_TABLE!,
   conversations: process.env.CONVERSATIONS_TABLE!,
-  conversationsByKey: process.env.CONVERSATIONS_BY_KEY_TABLE!,
+  conversationsByKey: process.env.CONVERSATIONS_BY_KEY_TABLE!
 }
 
 export const IndexNames = {
   // GSI on ParticipantsTable (userId, conversationId): the reverse of the table key.
-  participantsByUser: 'ByUserIndex',
+  participantsByUser: 'ByUserIndex'
 }

@@ -27,22 +27,22 @@ function fromItem({ sortKey, ...message }: MessageItem): MessageWithCursor {
 export async function createMessage(
   conversationId: string,
   senderId: string,
-  body: string,
+  body: string
 ): Promise<MessageWithCursor> {
   const message: Message = {
     conversationId,
     id: randomUUID(),
     senderId,
     body,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date().toISOString()
   }
   const sortKey = toSortKey(message)
 
   await ddb.send(
     new PutCommand({
       TableName: TableNames.messages,
-      Item: { ...message, sortKey },
-    }),
+      Item: { ...message, sortKey }
+    })
   )
 
   return { ...message, cursor: sortKey }
@@ -55,8 +55,8 @@ export async function getLatestMessage(conversationId: string): Promise<MessageW
       KeyConditionExpression: 'conversationId = :conversationId',
       ExpressionAttributeValues: { ':conversationId': conversationId },
       ScanIndexForward: false,
-      Limit: 1,
-    }),
+      Limit: 1
+    })
   )
   const item = result.Items?.[0] as MessageItem | undefined
   return item ? fromItem(item) : null
@@ -67,7 +67,7 @@ export async function getLatestMessage(conversationId: string): Promise<MessageW
 export async function listMessages(
   conversationId: string,
   limit: number,
-  beforeCursor?: string,
+  beforeCursor?: string
 ): Promise<{ messages: MessageWithCursor[]; hasMore: boolean }> {
   const result = await ddb.send(
     new QueryCommand({
@@ -77,11 +77,11 @@ export async function listMessages(
         : 'conversationId = :conversationId',
       ExpressionAttributeValues: {
         ':conversationId': conversationId,
-        ...(beforeCursor ? { ':before': beforeCursor } : {}),
+        ...(beforeCursor ? { ':before': beforeCursor } : {})
       },
       ScanIndexForward: false,
-      Limit: limit + 1,
-    }),
+      Limit: limit + 1
+    })
   )
 
   const items = (result.Items ?? []) as MessageItem[]

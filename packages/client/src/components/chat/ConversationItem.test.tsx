@@ -13,7 +13,7 @@ const base: Conversation = {
   createdAt: '2026-05-01T00:00:00.000Z',
   participants: [{ id: 'u2', username: 'bob', avatarIndex: 0 }],
   latestMessage: null,
-  unread: false,
+  unread: false
 }
 
 function makeConv(createdAt: string): Conversation {
@@ -37,21 +37,21 @@ describe('ConversationItem timestamp', () => {
 
   it('shows time for a same-day message', () => {
     const { getByText } = render(
-      <ConversationItem conversation={makeConv('2026-05-24T10:00:00.000Z')} isActive={false} onClick={() => {}} />,
+      <ConversationItem conversation={makeConv('2026-05-24T10:00:00.000Z')} isActive={false} onClick={() => {}} />
     )
     expect(getByText('10:00 AM')).toBeTruthy()
   })
 
   it('shows weekday for a message earlier this week', () => {
     const { getByText } = render(
-      <ConversationItem conversation={makeConv('2026-05-23T10:00:00.000Z')} isActive={false} onClick={() => {}} />,
+      <ConversationItem conversation={makeConv('2026-05-23T10:00:00.000Z')} isActive={false} onClick={() => {}} />
     )
     expect(getByText('Saturday')).toBeTruthy()
   })
 
   it('shows short date for a message 7+ days old', () => {
     const { getByText } = render(
-      <ConversationItem conversation={makeConv('2026-05-17T10:00:00.000Z')} isActive={false} onClick={() => {}} />,
+      <ConversationItem conversation={makeConv('2026-05-17T10:00:00.000Z')} isActive={false} onClick={() => {}} />
     )
     expect(getByText('5/17/26')).toBeTruthy()
   })
@@ -63,7 +63,7 @@ describe('ConversationItem appearance and interaction', () => {
   const person = (id: string, username: string) => ({ id, username, avatarIndex: 0 })
   const render3 = (participants: Conversation['participants'], overrides: Partial<Conversation> = {}) =>
     render(
-      <ConversationItem conversation={{ ...base, participants, ...overrides }} isActive={false} onClick={() => {}} />,
+      <ConversationItem conversation={{ ...base, participants, ...overrides }} isActive={false} onClick={() => {}} />
     )
 
   it('shows one avatar for a one-on-one conversation', () => {
@@ -76,7 +76,7 @@ describe('ConversationItem appearance and interaction', () => {
     expect(
       getAllByRole('img')
         .map((i) => i.getAttribute('alt'))
-        .sort(),
+        .sort()
     ).toEqual(['bob', 'carol'])
   })
 
@@ -85,7 +85,7 @@ describe('ConversationItem appearance and interaction', () => {
       person('u2', 'bob'),
       person('u3', 'carol'),
       person('u4', 'dave'),
-      person('u5', 'erin'),
+      person('u5', 'erin')
     ])
     expect(getAllByRole('img')).toHaveLength(3)
   })
@@ -99,7 +99,7 @@ describe('ConversationItem appearance and interaction', () => {
         conversation={{ ...base, participants: [person('u2', 'bob')], unread: true }}
         isActive={false}
         onClick={() => {}}
-      />,
+      />
     )
     expect(getByRole('button').getAttribute('aria-label')).toBe('Conversation with bob, unread')
   })
@@ -113,7 +113,7 @@ describe('ConversationItem appearance and interaction', () => {
         conversation={{ ...base, participants: [person('u2', 'bob')], unread: true }}
         isActive={false}
         onClick={() => {}}
-      />,
+      />
     )
     expect(container.querySelector('.rounded-full.h-2.w-2')).not.toBeNull()
   })

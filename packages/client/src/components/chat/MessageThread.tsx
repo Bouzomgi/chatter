@@ -125,7 +125,7 @@ export default function MessageThread({ messages, currentUserId, participants, h
                   <div
                     className="px-3 py-2 rounded-[10px] text-[15px] leading-snug"
                     style={{
-                      background: isMine ? 'rgba(0,166,118,0.2)' : 'rgba(217,217,217,0.7)',
+                      background: isMine ? 'rgba(0,166,118,0.2)' : 'rgba(217,217,217,0.7)'
                     }}
                   >
                     {msg.body}

@@ -14,7 +14,7 @@ const USER = {
   email: 'alice@example.com',
   passwordHash: bcrypt.hashSync('hunter2', 12),
   avatarIndex: 3,
-  createdAt: '2026-01-01T00:00:00.000Z',
+  createdAt: '2026-01-01T00:00:00.000Z'
 }
 
 beforeEach(() => {

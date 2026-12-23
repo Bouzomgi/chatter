@@ -28,7 +28,7 @@ async function buildSummary(conversationId: string, currentUserId: string) {
   const [conversation, participants, latestMessage] = await Promise.all([
     getConversationById(conversationId),
     getParticipantsForConversation(conversationId),
-    getLatestMessage(conversationId),
+    getLatestMessage(conversationId)
   ])
 
   if (!conversation || !latestMessage) return null
@@ -44,6 +44,6 @@ async function buildSummary(conversationId: string, currentUserId: string) {
       .map((u) => ({ id: u.userId, username: u.username, avatarIndex: u.avatarIndex }))
       .sort((a, b) => a.username.localeCompare(b.username)),
     latestMessage,
-    unread: myParticipant ? !myParticipant.seen : false,
+    unread: myParticipant ? !myParticipant.seen : false
   }
 }

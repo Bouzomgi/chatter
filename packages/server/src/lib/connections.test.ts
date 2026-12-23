@@ -7,7 +7,7 @@ import {
   joinConversation,
   getConnectionIdsForUser,
   joinUsersConnectionsToConversation,
-  rememberConnectionUser,
+  rememberConnectionUser
 } from './connections.js'
 
 const ddbMock = mockClient(ddb)
@@ -24,7 +24,7 @@ describe('getConnectionIdsForUser', () => {
 
     expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toMatchObject({
       TableName: 'UserConnectionsTableTest',
-      ExpressionAttributeValues: { ':userId': 'user-1' },
+      ExpressionAttributeValues: { ':userId': 'user-1' }
     })
     // A table of its own, not an index (a new index can't be read while it backfills).
     expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input.IndexName).toBeUndefined()
@@ -46,7 +46,7 @@ describe('joinUsersConnectionsToConversation', () => {
       Items:
         input.ExpressionAttributeValues[':userId'] === 'u1'
           ? [{ connectionId: 'a' }]
-          : [{ connectionId: 'b' }, { connectionId: 'c' }],
+          : [{ connectionId: 'b' }, { connectionId: 'c' }]
     }))
 
     await joinUsersConnectionsToConversation('convo-1', ['u1', 'u2'])
@@ -57,8 +57,8 @@ describe('joinUsersConnectionsToConversation', () => {
       expect.arrayContaining([
         expect.objectContaining({ conversationId: 'convo-1', connectionId: 'a' }),
         expect.objectContaining({ conversationId: 'convo-1', connectionId: 'b' }),
-        expect.objectContaining({ conversationId: 'convo-1', connectionId: 'c' }),
-      ]),
+        expect.objectContaining({ conversationId: 'convo-1', connectionId: 'c' })
+      ])
     )
   })
 
@@ -81,11 +81,11 @@ describe('remembering and forgetting a connection', () => {
     expect(puts).toHaveLength(2)
     expect(puts.find((p) => p.TableName === 'ConnectionUsersTableTest')?.Item).toMatchObject({
       connectionId: 'conn-1',
-      userId: 'user-1',
+      userId: 'user-1'
     })
     expect(puts.find((p) => p.TableName === 'UserConnectionsTableTest')?.Item).toMatchObject({
       userId: 'user-1',
-      connectionId: 'conn-1',
+      connectionId: 'conn-1'
     })
   })
 
@@ -99,7 +99,7 @@ describe('remembering and forgetting a connection', () => {
     expect(deletes).toHaveLength(2)
     expect(deletes.find((d) => d.TableName === 'UserConnectionsTableTest')?.Key).toEqual({
       userId: 'user-1',
-      connectionId: 'conn-1',
+      connectionId: 'conn-1'
     })
   })
 
@@ -111,7 +111,7 @@ describe('remembering and forgetting a connection', () => {
 
     expect(
       ddbMock.commandCalls(DeleteCommand).find((c) => c.args[0].input.TableName === 'UserConnectionsTableTest')?.args[0]
-        .input.Key,
+        .input.Key
     ).toEqual({ userId: 'user-9', connectionId: 'conn-1' })
   })
 
@@ -151,7 +151,7 @@ describe('connection row expiry', () => {
     const puts = ddbMock.commandCalls(PutCommand)
     expect(puts.map((c) => c.args[0].input.TableName).sort()).toEqual([
       'ConnectionUsersTableTest',
-      'UserConnectionsTableTest',
+      'UserConnectionsTableTest'
     ])
     for (const call of puts) expectExpiresInAbout3Hours(call.args[0].input.Item!)
   })

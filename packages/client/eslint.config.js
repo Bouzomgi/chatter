@@ -14,8 +14,8 @@ export default tseslint.config({ ignores: ['dist/**', 'coverage/**'] }, ...tsesl
         argsIgnorePattern: '^_',
         varsIgnorePattern: '^_',
         caughtErrorsIgnorePattern: '^_',
-        ignoreRestSiblings: true,
-      },
-    ],
-  },
+        ignoreRestSiblings: true
+      }
+    ]
+  }
 })

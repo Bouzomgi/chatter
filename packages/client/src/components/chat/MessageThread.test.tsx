@@ -31,7 +31,7 @@ describe('MessageThread timestamp labels', () => {
 
   it('shows a timestamp for the first message', () => {
     const { getByText } = render(
-      <MessageThread messages={[msg('1', 'u1', '2026-05-24T10:00:00.000Z')]} currentUserId="u1" />,
+      <MessageThread messages={[msg('1', 'u1', '2026-05-24T10:00:00.000Z')]} currentUserId="u1" />
     )
     expect(getByText('10:00 AM')).toBeTruthy()
   })
@@ -69,7 +69,7 @@ describe('MessageThread message spacing', () => {
 
   it('does not add spacing for a single message', () => {
     const { container } = render(
-      <MessageThread messages={[msg('1', 'u1', '2026-05-24T10:00:00.000Z')]} currentUserId="u1" />,
+      <MessageThread messages={[msg('1', 'u1', '2026-05-24T10:00:00.000Z')]} currentUserId="u1" />
     )
     expect(container.querySelector('.flex.mt-2')).toBeNull()
   })
@@ -95,7 +95,7 @@ describe('MessageThread message spacing', () => {
   it('does not add spacing when a timestamp is shown (timestamp provides separation)', () => {
     const messages = [
       msg('1', 'u1', '2026-05-24T10:00:00.000Z'),
-      msg('2', 'u2', '2026-05-24T13:00:00.000Z'), // 3h later, different sender
+      msg('2', 'u2', '2026-05-24T13:00:00.000Z') // 3h later, different sender
     ]
     const { container } = render(<MessageThread messages={messages} currentUserId="u1" />)
     // timestamp shown → addSpace suppressed regardless of sender change
@@ -118,7 +118,7 @@ describe('MessageThread group sender names', () => {
   it('shows sender name above the first message in a run from another participant', () => {
     const messages = [msg('1', 'u2', '2026-05-24T10:00:00.000Z')]
     const { getByText } = render(
-      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />,
+      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />
     )
     expect(getByText('bob')).toBeTruthy()
   })
@@ -126,7 +126,7 @@ describe('MessageThread group sender names', () => {
   it('shows avatar on the first message in a run from another participant', () => {
     const messages = [msg('1', 'u2', '2026-05-24T10:00:00.000Z')]
     const { container } = render(
-      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />,
+      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />
     )
     expect(container.querySelector('img[alt="bob"]')).toBeTruthy()
   })
@@ -134,7 +134,7 @@ describe('MessageThread group sender names', () => {
   it('does not show sender name on continuation messages from the same sender', () => {
     const messages = [msg('1', 'u2', '2026-05-24T10:00:00.000Z'), msg('2', 'u2', '2026-05-24T10:00:05.000Z')]
     const { getAllByText } = render(
-      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />,
+      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />
     )
     expect(getAllByText('bob')).toHaveLength(1)
   })
@@ -142,7 +142,7 @@ describe('MessageThread group sender names', () => {
   it('does not show sender name for own messages', () => {
     const messages = [msg('1', 'u1', '2026-05-24T10:00:00.000Z')]
     const { queryByText } = render(
-      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />,
+      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />
     )
     expect(queryByText('alice')).toBeNull()
   })
@@ -151,10 +151,10 @@ describe('MessageThread group sender names', () => {
     const messages = [
       msg('1', 'u2', '2026-05-24T10:00:00.000Z'),
       msg('2', 'u2', '2026-05-24T10:00:05.000Z'),
-      msg('3', 'u3', '2026-05-24T10:00:10.000Z'),
+      msg('3', 'u3', '2026-05-24T10:00:10.000Z')
     ]
     const { getByText, getAllByText } = render(
-      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />,
+      <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />
     )
     expect(getAllByText('bob')).toHaveLength(1)
     expect(getByText('carol')).toBeTruthy()

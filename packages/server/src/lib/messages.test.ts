@@ -16,7 +16,7 @@ const item = (n: number) => ({
   id: `m${n}`,
   senderId: 'user-1',
   body: `message ${n}`,
-  createdAt: `2026-01-01T00:00:${String(n).padStart(2, '0')}.000Z`,
+  createdAt: `2026-01-01T00:00:${String(n).padStart(2, '0')}.000Z`
 })
 
 describe('listMessages', () => {

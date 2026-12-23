@@ -8,7 +8,7 @@ import {
   send,
   startConversation,
   threadMessage,
-  type TestUser,
+  type TestUser
 } from './helpers.js'
 
 // Two real browsers talking through the deployed client, API and WebSocket.

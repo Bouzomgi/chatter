@@ -35,7 +35,7 @@ export default function Register() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify(form)
       })
       if (!res.ok) {
         const body = await res.json()

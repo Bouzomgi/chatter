@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import AvatarSelectionModal from './AvatarSelectionModal.js'
 
 vi.mock('../../lib/avatars.js', () => ({
-  getAvatarSrc: (index: number) => `/avatars/${index}.png`,
+  getAvatarSrc: (index: number) => `/avatars/${index}.png`
 }))
 
 afterEach(cleanup)

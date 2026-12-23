@@ -4,7 +4,7 @@ import { DeleteCommand, GetCommand, PutCommand, QueryCommand, UpdateCommand } fr
 import {
   ApiGatewayManagementApiClient,
   GoneException,
-  PostToConnectionCommand,
+  PostToConnectionCommand
 } from '@aws-sdk/client-apigatewaymanagementapi'
 import type { APIGatewayProxyWebsocketEventV2 } from 'aws-lambda'
 import { ddb } from '../lib/dynamo.js'
@@ -21,7 +21,7 @@ beforeEach(() => {
 function fakeEvent(body: unknown, connectionId = 'sender-conn'): APIGatewayProxyWebsocketEventV2 {
   return {
     body: JSON.stringify(body),
-    requestContext: { connectionId, domainName: 'abc123.execute-api.us-east-1.amazonaws.com', stage: 'prod' },
+    requestContext: { connectionId, domainName: 'abc123.execute-api.us-east-1.amazonaws.com', stage: 'prod' }
   } as unknown as APIGatewayProxyWebsocketEventV2
 }
 
@@ -62,8 +62,8 @@ describe('sendMessage handler', () => {
     ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({
       Items: [
         { conversationId: 'convo-1', userId: 'user-1', seen: true },
-        { conversationId: 'convo-1', userId: 'user-2', seen: true },
-      ],
+        { conversationId: 'convo-1', userId: 'user-2', seen: true }
+      ]
     })
     ddbMock.on(PutCommand).resolves({})
     ddbMock.on(UpdateCommand).resolves({})
@@ -72,7 +72,7 @@ describe('sendMessage handler', () => {
     const result = await handler(
       fakeEvent({ conversationId: 'convo-1', body: '  hello  ' }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 200 })
@@ -118,7 +118,7 @@ describe('sendMessage handler', () => {
     expect(deletes.map((c) => c.args[0].input.TableName).sort()).toEqual([
       'ConnectionUsersTableTest',
       'ConnectionsTableTest',
-      'UserConnectionsTableTest',
+      'UserConnectionsTableTest'
     ])
   })
 

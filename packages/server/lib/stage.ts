@@ -23,14 +23,14 @@ export function resolveStageConfig(env: Record<string, string | undefined>): Sta
     return {
       stage,
       stackId: 'ChatterStack',
-      domainName,
+      domainName
     }
   }
 
   // The stage is part of a stack id, DNS label and API Gateway stage name.
   if (!STAGE_PATTERN.test(stage)) {
     throw new Error(
-      `Invalid STAGE "${stage}": use lowercase letters, digits and hyphens (max 20, starting with a letter)`,
+      `Invalid STAGE "${stage}": use lowercase letters, digits and hyphens (max 20, starting with a letter)`
     )
   }
 
@@ -40,6 +40,6 @@ export function resolveStageConfig(env: Record<string, string | undefined>): Sta
     // Served from <stage>.<DOMAIN_NAME> in prod's zone. Without DOMAIN_NAME (CI
     // synth has no credentials for the zone lookup) it uses the CloudFront URL.
     domainName: domainName ? `${stage}.${domainName}` : undefined,
-    zoneName: domainName,
+    zoneName: domainName
   }
 }

@@ -8,7 +8,7 @@ function synth(props: { domainName?: string; zoneName?: string; stage?: string; 
   const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } })
   const stack = new ChatterStack(app, 'TestStack', {
     env: props.domainName ? { account: '123456789012', region: props.region ?? 'us-east-1' } : undefined,
-    ...props,
+    ...props
   })
   return Template.fromStack(stack)
 }
@@ -26,10 +26,10 @@ describe('ChatterStack custom domain', () => {
 
     template.hasResourceProperties('AWS::CertificateManager::Certificate', {
       DomainName: 'chitchatter.link',
-      ValidationMethod: 'DNS',
+      ValidationMethod: 'DNS'
     })
     template.hasResourceProperties('AWS::CloudFront::Distribution', {
-      DistributionConfig: Match.objectLike({ Aliases: ['chitchatter.link'] }),
+      DistributionConfig: Match.objectLike({ Aliases: ['chitchatter.link'] })
     })
     template.resourceCountIs('AWS::Route53::RecordSet', 2)
   })
@@ -52,7 +52,7 @@ describe('ChatterStack stages', () => {
 
     template.hasResourceProperties('AWS::ApiGatewayV2::Stage', { StageName: 'staging' })
     template.hasResourceProperties('AWS::DynamoDB::Table', {
-      Tags: Match.arrayWith([{ Key: 'stage', Value: 'staging' }]),
+      Tags: Match.arrayWith([{ Key: 'stage', Value: 'staging' }])
     })
   })
 
@@ -61,10 +61,10 @@ describe('ChatterStack stages', () => {
 
     template.hasResourceProperties('AWS::CertificateManager::Certificate', {
       DomainName: 'staging.chitchatter.link',
-      ValidationMethod: 'DNS',
+      ValidationMethod: 'DNS'
     })
     template.hasResourceProperties('AWS::CloudFront::Distribution', {
-      DistributionConfig: Match.objectLike({ Aliases: ['staging.chitchatter.link'] }),
+      DistributionConfig: Match.objectLike({ Aliases: ['staging.chitchatter.link'] })
     })
     template.hasResourceProperties('AWS::Route53::RecordSet', { Name: 'staging.chitchatter.link.', Type: 'A' })
     template.hasResourceProperties('AWS::Route53::RecordSet', { Name: 'staging.chitchatter.link.', Type: 'AAAA' })
@@ -72,7 +72,7 @@ describe('ChatterStack stages', () => {
 
   it('rejects a domain outside the given hosted zone', () => {
     expect(() => synth({ domainName: 'staging.example.com', zoneName: 'chitchatter.link' })).toThrow(
-      /not inside the hosted zone/,
+      /not inside the hosted zone/
     )
   })
 })
@@ -108,10 +108,10 @@ describe('ChatterStack same-origin API routing', () => {
 
     template.hasResourceProperties('AWS::Lambda::Function', {
       Environment: { Variables: Match.objectLike({ WS_URL: Match.anyValue() }) },
-      Handler: Match.stringLikeRegexp('index.handler'),
+      Handler: Match.stringLikeRegexp('index.handler')
     })
     const withWsUrl = Object.values(template.findResources('AWS::Lambda::Function')).filter(
-      (f) => (f.Properties.Environment?.Variables ?? {}).WS_URL !== undefined,
+      (f) => (f.Properties.Environment?.Variables ?? {}).WS_URL !== undefined
     )
     expect(withWsUrl).toHaveLength(1)
   })
@@ -167,7 +167,7 @@ describe('ChatterStack live conversations', () => {
 
     expect(table.Properties.KeySchema).toEqual([
       { AttributeName: 'userId', KeyType: 'HASH' },
-      { AttributeName: 'connectionId', KeyType: 'RANGE' },
+      { AttributeName: 'connectionId', KeyType: 'RANGE' }
     ])
   })
 
@@ -249,8 +249,8 @@ describe('ChatterStack API throttling', () => {
       DefaultRouteSettings: { ThrottlingRateLimit: 15, ThrottlingBurstLimit: 30 },
       RouteSettings: {
         'POST /auth/login': { ThrottlingRateLimit: 3, ThrottlingBurstLimit: 10 },
-        'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 },
-      },
+        'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 }
+      }
     })
   })
 })
@@ -290,7 +290,7 @@ describe('ChatterStack data protection', () => {
     'ParticipantsTable',
     'MessagesTable',
     'ConversationsTable',
-    'ConversationsByKeyTable',
+    'ConversationsByKeyTable'
   ]
   const CONNECTION_TABLES = ['ConnectionsTable', 'ConnectionUsersTable', 'UserConnectionsTable']
 
@@ -367,7 +367,7 @@ describe('ChatterStack table-name outputs', () => {
     'ParticipantsTableName',
     'ConversationsTableName',
     'ConversationsByKeyTableName',
-    'MessagesTableName',
+    'MessagesTableName'
   ])('exports %s', (name) => {
     expect(synth({}).findOutputs(name)).toHaveProperty(name)
   })
@@ -378,17 +378,17 @@ describe('ChatterStack connection table expiry', () => {
     'sweeps expired rows from %s',
     (prefix) => {
       const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(([id]) =>
-        id.startsWith(prefix),
+        id.startsWith(prefix)
       )
 
       expect(tables).toHaveLength(1)
       expect(tables[0][1].Properties.TimeToLiveSpecification).toEqual({ AttributeName: 'expiresAt', Enabled: true })
-    },
+    }
   )
 
   it('does not expire the data tables', () => {
     const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(
-      ([id]) => !id.startsWith('Connection') && !id.startsWith('UserConnections'),
+      ([id]) => !id.startsWith('Connection') && !id.startsWith('UserConnections')
     )
 
     expect(tables.length).toBeGreaterThan(0)

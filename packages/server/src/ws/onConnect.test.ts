@@ -15,7 +15,7 @@ beforeEach(() => {
 function fakeEvent(opts: { token?: string; connectionId?: string }): APIGatewayProxyWebsocketEventV2 {
   return {
     queryStringParameters: opts.token ? { token: opts.token } : undefined,
-    requestContext: { connectionId: opts.connectionId ?? 'conn-1' },
+    requestContext: { connectionId: opts.connectionId ?? 'conn-1' }
   } as unknown as APIGatewayProxyWebsocketEventV2
 }
 
@@ -34,7 +34,7 @@ describe('onConnect handler', () => {
     const result = await handler(
       fakeEvent({ token: issueToken('user-1'), connectionId: 'conn-1' }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 401 })
@@ -45,7 +45,7 @@ describe('onConnect handler', () => {
     const result = await handler(
       fakeEvent({ token: issueWsTicket('user-1', '-1s'), connectionId: 'conn-1' }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 401 })
