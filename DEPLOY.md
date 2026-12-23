@@ -1,6 +1,6 @@
 # Deploying Chatter
 
-One-time AWS setup for `.github/workflows/deploy.yml`, which runs on every push to `main`. None of this is automated — it's account-level setup that has to happen before the pipeline can run at all.
+One-time AWS setup for the deploy pipeline: `.github/workflows/pr.yml` deploys every PR to staging, and `deploy.yml` deploys prod on every push to `main`. None of this is automated — it's account-level setup that has to happen before the pipeline can run at all.
 
 ## 1. Bootstrap CDK (once per AWS account/region)
 
@@ -96,7 +96,7 @@ The staging stack reads `/chatter/staging/jwt-secret` (see above). Tear it down 
 
 ## What the pipeline actually does
 
-Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`, which deploys a single environment end to end: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client (it calls `/api` on its own origin and learns the WebSocket URL from `/api/auth/ws-ticket`, so nothing from the deploy is baked in), syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. The smoke tests are read-only, so they're safe on prod.
+Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`, which deploys a single environment end to end: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client (it calls `/api` on its own origin and learns the WebSocket URL from `/api/auth/ws-ticket`, so nothing from the deploy is baked in), syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. The smoke tests are read-only, so they're safe on prod. On non-prod stages it also seeds a standing `demo` login (see `STAGING_LOGIN_PASSWORD`), runs the Playwright browser tests, and then deletes the `e2e-*` test users they created. Non-prod builds also show the deployed commit in the header.
 
 - **Pull requests** (`pr.yml`): after `test` passes, the `staging` job deploys the PR to the shared staging stack and smoke-tests it, so infra and client changes are proven against real AWS before they merge. It's skipped for fork and Dependabot PRs, which don't get repo secrets.
 - **Merge to `main`** (`deploy.yml`): deploys straight to `prod`, with no second staging deploy: the PR already ran the same code through staging, and the `main` ruleset requires branches to be up to date, so what merges is what was tested. Prod's read-only smoke test runs after the deploy; a smoke failure fails the run but can't roll the deploy back. Staging keeps whatever the last PR deployed until the next PR runs.

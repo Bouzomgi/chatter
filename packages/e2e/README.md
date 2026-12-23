@@ -13,13 +13,13 @@ WS_URL=wss://<id>.execute-api.us-east-1.amazonaws.com/<stage> \
 pnpm --filter @chatter/e2e run smoke
 ```
 
-`CLIENT_URL` is the stack's `ClientUrl` output, `API_URL` is that plus `/api` (CloudFront forwards it to the HTTP API), and `WS_URL` is the `WebSocketUrl` output (the WebSocket API is reached directly). `deploy.yml` runs this after every deploy.
+`CLIENT_URL` is the stack's `ClientUrl` output, `API_URL` is that plus `/api` (CloudFront forwards it to the HTTP API), and `WS_URL` is the `WebSocketUrl` output (the WebSocket API is reached directly). The deploy workflow (`deploy-stack.yml`) runs this after every deploy, staging and prod.
 
 ## Browser E2E tests (Playwright)
 
 `browser/` drives real Chromium sessions through the deployed client: two users (separate browser contexts) register, start a conversation, and message each other, covering login and its cookie, the REST API, the WebSocket and live delivery together. This is the layer that catches wiring bugs unit and smoke tests can't, such as the session cookie being rejected as cross-site.
 
-These tests **write data** (they register throwaway users named `e2e-<label>-<id>@example.com`, unique per run, and never touch existing accounts). After the run, the deploy workflow removes those `e2e-*` users and their conversations and messages (`packages/server/bin/cleanup-e2e.ts`). So they refuse to run unless `E2E_ALLOW_WRITES=true`, and the deploy workflow only runs them against non-prod stages (`staging`), whose tables are separate from prod's.
+These tests **write data**: they register throwaway users named `e2e-<label>-<id>@example.com`, unique per run, and never touch existing accounts. So they refuse to run unless `E2E_ALLOW_WRITES=true`, and the deploy workflow only runs them against non-prod stages (`staging`), whose tables are separate from prod's. After the run, the workflow removes those `e2e-*` users and their conversations and messages (`packages/server/bin/cleanup-e2e.ts`).
 
 ```sh
 CLIENT_URL=https://staging.chitchatter.link \
@@ -30,4 +30,5 @@ pnpm --filter @chatter/e2e run browser
 Tests run in parallel (3 workers); set `E2E_WORKERS=1` to run them one at a time, e.g. to read a single run in the logs.
 
 First time locally: `pnpm --filter @chatter/e2e exec playwright install chromium`. On failure Playwright keeps screenshots and traces in `test-results/` (uploaded as a workflow artifact in CI; open a trace with `pnpm exec playwright show-trace <trace.zip>`).
+
 Each test is described in [`BROWSER_TESTS.md`](./BROWSER_TESTS.md). Keep that file updated when tests change.
