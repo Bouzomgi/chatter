@@ -39,7 +39,7 @@ flowchart LR
 | Edge routing | CloudFront behavior | `/api/*` -> HTTP API (a function strips the prefix). The client and REST API are one origin, so the session cookie is first-party and there is no CORS. |
 | REST | API Gateway HTTP API | One Lambda per route. Reached through the client's own origin at `/api`. |
 | Realtime | API Gateway WebSocket API | Routes: `$connect`, `$disconnect`, `sendMessage`. One stage per environment (named after it), auto-deploy. |
-| Compute | Lambda, Node 24, 128 MB default | 10 s timeout on everything except `/health`. `register` and `login` get 1769 MB (one full vCPU) because bcrypt is CPU-bound. Bundled as ES modules. Not in a VPC. |
+| Compute | Lambda, Node 24 on arm64, 128 MB default | 10 s timeout on everything except `/health`. `register` and `login` get 1769 MB (one full vCPU) because bcrypt is CPU-bound. Bundled as ES modules. Not in a VPC. |
 | Storage | DynamoDB, on-demand | Prod's data tables are retained on stack deletion and have point-in-time recovery. Staging's tables, and the connection tables everywhere, are disposable. |
 
 ## Packages
