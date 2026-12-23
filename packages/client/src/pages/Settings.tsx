@@ -14,7 +14,6 @@ export default function Settings() {
   const [selectedAvatarIndex, setSelectedAvatarIndex] = useState(user?.avatarIndex ?? 0)
   const [showModal, setShowModal] = useState(false)
   const [isShaking, setIsShaking] = useState(false)
-  const [isHovered, setIsHovered] = useState(false)
 
   function shake() {
     setIsShaking(true)
@@ -34,20 +33,6 @@ export default function Settings() {
 
   return (
     <div className="flex items-center justify-center h-full w-full">
-      <svg width="0" height="0" className="absolute">
-        <defs>
-          <filter id="avatar-outline" x="-10%" y="-10%" width="130%" height="130%">
-            <feMorphology in="SourceAlpha" operator="dilate" radius="1" result="expanded" />
-            <feOffset in="expanded" dx="3" dy="3" result="offsetShape" />
-            <feFlood floodColor="#00a676" floodOpacity="0.65" result="color" />
-            <feComposite in="color" in2="offsetShape" operator="in" result="outline" />
-            <feMerge>
-              <feMergeNode in="outline" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-      </svg>
       {showModal && (
         <AvatarSelectionModal
           onSelect={(index) => {
@@ -63,16 +48,19 @@ export default function Settings() {
 
         <div className="flex flex-col items-center gap-3">
           <span className="text-[22px]">current avatar</span>
-          <img
-            src={getAvatarSrc(selectedAvatarIndex)}
-            alt="current avatar"
-            className="w-[120px] cursor-pointer transition-transform hover:scale-105"
-            style={isHovered ? { filter: 'url(#avatar-outline)' } : {}}
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseLeave={() => setIsHovered(false)}
-            onClick={() => setShowModal(true)}
-            data-testid="current-avatar"
-          />
+          {/* The outline is a filter on this wrapper, not the <img>: Safari
+              clips an image's filter to the image's own box, which cut the
+              outline off. The padding gives it room; the negative margin keeps
+              the layout where it was. */}
+          <div className="-m-3 p-3 cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]">
+            <img
+              src={getAvatarSrc(selectedAvatarIndex)}
+              alt="current avatar"
+              className="w-[120px] block"
+              onClick={() => setShowModal(true)}
+              data-testid="current-avatar"
+            />
+          </div>
           <span className="text-[16px] text-gray-500">click to change</span>
         </div>
 
