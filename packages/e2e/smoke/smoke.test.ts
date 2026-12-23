@@ -34,6 +34,29 @@ describe('security headers', () => {
   })
 })
 
+// Set by the deploy for non-prod stages. Proves the live site is the build
+// just deployed (not a stale CloudFront copy). Skipped when unset (prod,
+// which deliberately carries no commit).
+const EXPECTED_COMMIT = process.env.EXPECTED_COMMIT
+
+describe.skipIf(!EXPECTED_COMMIT)('deployed commit', () => {
+  it('is the one embedded in the live client bundle', async () => {
+    const deadline = Date.now() + 150_000
+    let found = false
+    while (!found) {
+      const html = await (await fetch(`${CLIENT_URL}/`)).text()
+      const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1])
+      for (const src of scripts) {
+        const js = await (await fetch(new URL(src, `${CLIENT_URL}/`))).text()
+        if (js.includes(EXPECTED_COMMIT!)) found = true
+      }
+      if (found || Date.now() > deadline) break
+      await sleep(5_000)
+    }
+    expect(found).toBe(true)
+  }, 180_000)
+})
+
 describe('content security policy', () => {
   it('is set on the client, allowing only its own scripts and the WebSocket API', async () => {
     const csp = (await fetch(`${CLIENT_URL}/`)).headers.get('content-security-policy') ?? ''
