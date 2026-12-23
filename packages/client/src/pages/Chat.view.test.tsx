@@ -116,6 +116,29 @@ describe('Chat page', () => {
     expect(screen.queryByTestId('messages-loading')).toBeNull()
   })
 
+  it('shows an error with a retry when the messages fail to load, then the thread once it works', async () => {
+    let fail = true
+    mockApi.get.mockImplementation((path: string) => {
+      if (path.includes('/messages')) {
+        return fail
+          ? Promise.reject(new Error('HTTP 500'))
+          : Promise.resolve({ json: () => Promise.resolve({ messages: [], hasMore: false }) })
+      }
+      return Promise.resolve({ json: () => Promise.resolve([conversation]) })
+    })
+    mockApi.patch.mockResolvedValue({})
+    render(<Chat />)
+
+    expect(await screen.findByText('Could not load messages')).toBeDefined()
+    expect(screen.queryByTestId('messages-loading')).toBeNull()
+
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await waitFor(() => expect(screen.getByTestId('thread')).toBeDefined())
+    expect(screen.queryByText('Could not load messages')).toBeNull()
+  })
+
   it('asks the user to pick people when the new-chat list opens with nobody selected', async () => {
     respondWith([conversation])
     render(<Chat />)
