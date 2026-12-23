@@ -1,5 +1,5 @@
-import { GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
-import { ddb, IndexNames, TableNames } from './dynamo.js'
+import { GetCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import { ddb, IndexNames, queryAll, TableNames } from './dynamo.js'
 
 interface Participant {
   conversationId: string
@@ -14,27 +14,23 @@ export async function isParticipant(conversationId: string, userId: string): Pro
 
 // Queries the ByUserIndex GSI, the reverse of the table key.
 export async function getConversationIdsForUser(userId: string): Promise<string[]> {
-  const result = await ddb.send(
-    new QueryCommand({
-      TableName: TableNames.participants,
-      IndexName: IndexNames.participantsByUser,
-      KeyConditionExpression: 'userId = :userId',
-      ExpressionAttributeValues: { ':userId': userId },
-      ProjectionExpression: 'conversationId',
-    })
-  )
-  return (result.Items ?? []).map((item) => item.conversationId as string)
+  const items = await queryAll({
+    TableName: TableNames.participants,
+    IndexName: IndexNames.participantsByUser,
+    KeyConditionExpression: 'userId = :userId',
+    ExpressionAttributeValues: { ':userId': userId },
+    ProjectionExpression: 'conversationId',
+  })
+  return items.map((item) => item.conversationId as string)
 }
 
 export async function getParticipantsForConversation(conversationId: string): Promise<Participant[]> {
-  const result = await ddb.send(
-    new QueryCommand({
-      TableName: TableNames.participants,
-      KeyConditionExpression: 'conversationId = :conversationId',
-      ExpressionAttributeValues: { ':conversationId': conversationId },
-    })
-  )
-  return (result.Items ?? []) as Participant[]
+  const items = await queryAll({
+    TableName: TableNames.participants,
+    KeyConditionExpression: 'conversationId = :conversationId',
+    ExpressionAttributeValues: { ':conversationId': conversationId },
+  })
+  return items as unknown as Participant[]
 }
 
 // DynamoDB has no batch update, so this is one UpdateItem per other participant.

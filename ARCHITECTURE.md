@@ -187,7 +187,7 @@ No real fixed costs: no NAT gateway, VPC, WAF, or Secrets Manager. The one stand
 Things that are deliberately unfinished or worth knowing before real users:
 
 - **Logout doesn't revoke.** Tokens are valid for their 7 days wherever they were copied. Adding a per-user token version would fix it; we decided it isn't worth it yet (see the closed ticket #68).
-- **Scaling limits.** The user list is a full-table scan, and `getConversations` makes several DynamoDB calls per conversation with no pagination. Fine at personal scale; see #69.
+- **Scaling limits.** The user list is a full-table scan (read in full, across pages), and `getConversations` makes several DynamoDB calls per conversation with no pagination. Fine at personal scale; see #69.
 - **Log retention.** Lambda log groups keep logs indefinitely.
 - **No monitoring or alerting.** Nothing watches errors, latency or cost (exploration is ticket #75).
 - **No video signaling yet.** Roadmap step 8 (`call:*` WebSocket routes) is not built.
