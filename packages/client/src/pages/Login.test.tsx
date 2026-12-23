@@ -4,8 +4,11 @@ import Login from './Login.js'
 
 const mockNavigate = vi.fn()
 vi.mock('react-router-dom', () => ({
-  Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) =>
-    <a href={to} {...props}>{children}</a>,
+  Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
   useNavigate: () => mockNavigate,
 }))
 
@@ -50,7 +53,9 @@ describe('Login', () => {
 
   it('shows error and does not fetch when fields are empty', async () => {
     renderLogin()
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     expect(screen.getByText('all fields required')).toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -58,7 +63,9 @@ describe('Login', () => {
   it('shows error when only username is filled', async () => {
     renderLogin()
     fillForm('user', '')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     expect(screen.getByText('all fields required')).toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -71,7 +78,9 @@ describe('Login', () => {
     })
     renderLogin()
     fillForm('alice', 'password')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     await waitFor(() => expect(mockSetUser).toHaveBeenCalledWith(fakeUser))
     expect(mockNavigate).toHaveBeenCalledWith('/')
   })
@@ -83,7 +92,9 @@ describe('Login', () => {
     })
     renderLogin()
     fillForm('alice', 'wrongpass')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     await waitFor(() => expect(screen.getByText('Invalid credentials')).toBeDefined())
     expect(mockSetUser).not.toHaveBeenCalled()
   })
@@ -95,7 +106,9 @@ describe('Login', () => {
     })
     renderLogin()
     fillForm('alice', 'wrongpass')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     await waitFor(() => expect(screen.getByText('Invalid credentials')).toBeDefined())
   })
 
@@ -103,7 +116,9 @@ describe('Login', () => {
     fetchMock.mockRejectedValueOnce(new Error('network failure'))
     renderLogin()
     fillForm('alice', 'password')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     await waitFor(() => expect(screen.getByText('Could not connect to server')).toBeDefined())
   })
 

@@ -4,8 +4,11 @@ import Register from './Register.js'
 
 const mockNavigate = vi.fn()
 vi.mock('react-router-dom', () => ({
-  Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) =>
-    <a href={to} {...props}>{children}</a>,
+  Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
   useNavigate: () => mockNavigate,
 }))
 
@@ -52,7 +55,9 @@ describe('Register', () => {
 
   it('shows error and does not fetch when all fields are empty', async () => {
     renderRegister()
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     expect(screen.getByText('all fields required')).toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -60,7 +65,9 @@ describe('Register', () => {
   it('shows error when password is missing', async () => {
     renderRegister()
     fillForm('user@example.com', 'alice', '')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     expect(screen.getByText('all fields required')).toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -73,7 +80,9 @@ describe('Register', () => {
     })
     renderRegister()
     fillForm('alice@example.com', 'alice', 'password123')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     await waitFor(() => expect(mockSetUser).toHaveBeenCalledWith(fakeUser))
     expect(mockNavigate).toHaveBeenCalledWith('/')
   })
@@ -85,7 +94,9 @@ describe('Register', () => {
     })
     renderRegister()
     fillForm('taken@example.com', 'alice', 'password123')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     await waitFor(() => expect(screen.getByText('Email already taken')).toBeDefined())
     expect(mockSetUser).not.toHaveBeenCalled()
   })
@@ -97,7 +108,9 @@ describe('Register', () => {
     })
     renderRegister()
     fillForm('user@example.com', 'alice', 'password123')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     await waitFor(() => expect(screen.getByText('Could not register')).toBeDefined())
   })
 
@@ -105,7 +118,9 @@ describe('Register', () => {
     fetchMock.mockRejectedValueOnce(new Error('network failure'))
     renderRegister()
     fillForm('user@example.com', 'alice', 'password123')
-    await act(async () => { clickSubmit() })
+    await act(async () => {
+      clickSubmit()
+    })
     await waitFor(() => expect(screen.getByText('Could not connect to server')).toBeDefined())
   })
 

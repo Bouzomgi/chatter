@@ -71,7 +71,9 @@ describe('ChatterStack stages', () => {
   })
 
   it('rejects a domain outside the given hosted zone', () => {
-    expect(() => synth({ domainName: 'staging.example.com', zoneName: 'chitchatter.link' })).toThrow(/not inside the hosted zone/)
+    expect(() => synth({ domainName: 'staging.example.com', zoneName: 'chitchatter.link' })).toThrow(
+      /not inside the hosted zone/
+    )
   })
 })
 
@@ -109,7 +111,7 @@ describe('ChatterStack same-origin API routing', () => {
       Handler: Match.stringLikeRegexp('index.handler'),
     })
     const withWsUrl = Object.values(template.findResources('AWS::Lambda::Function')).filter(
-      (f) => (f.Properties.Environment?.Variables ?? {}).WS_URL !== undefined,
+      (f) => (f.Properties.Environment?.Variables ?? {}).WS_URL !== undefined
     )
     expect(withWsUrl).toHaveLength(1)
   })
@@ -196,7 +198,10 @@ describe('ChatterStack live conversations', () => {
     const [policy] = Object.entries(policies)
       .filter(([logicalId]) => logicalId.startsWith('CreateConversationFn'))
       .map(([, p]) => p)
-    const statements = policy.Properties.PolicyDocument.Statement as Array<{ Action: string | string[]; Resource: unknown }>
+    const statements = policy.Properties.PolicyDocument.Statement as Array<{
+      Action: string | string[]
+      Resource: unknown
+    }>
     // Match the quoted logical id so 'ConnectionsTable' doesn't also match
     // inside 'UserConnectionsTable'.
     const actionsFor = (table: string) =>
@@ -221,7 +226,10 @@ describe('ChatterStack live conversations', () => {
       const [policy] = Object.entries(policies)
         .filter(([logicalId]) => logicalId.startsWith(fn))
         .map(([, p]) => p)
-      const statements = policy.Properties.PolicyDocument.Statement as Array<{ Action: string | string[]; Resource: unknown }>
+      const statements = policy.Properties.PolicyDocument.Statement as Array<{
+        Action: string | string[]
+        Resource: unknown
+      }>
       const actions = statements
         .filter((st) => JSON.stringify(st.Resource).includes('UserConnectionsTable'))
         .flatMap((st) => (Array.isArray(st.Action) ? st.Action : [st.Action]))
@@ -253,9 +261,7 @@ describe('ChatterStack Lambda runtime', () => {
   // stack defines should be on the same, current runtime.
   it('runs every function on nodejs24.x', () => {
     const template = synth({})
-    const runtimes = Object.values(template.findResources('AWS::Lambda::Function')).map(
-      (fn) => fn.Properties.Runtime,
-    )
+    const runtimes = Object.values(template.findResources('AWS::Lambda::Function')).map((fn) => fn.Properties.Runtime)
 
     expect(runtimes.length).toBeGreaterThan(0)
     expect(new Set(runtimes)).toEqual(new Set(['nodejs24.x']))
@@ -372,17 +378,17 @@ describe('ChatterStack connection table expiry', () => {
     'sweeps expired rows from %s',
     (prefix) => {
       const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(([id]) =>
-        id.startsWith(prefix),
+        id.startsWith(prefix)
       )
 
       expect(tables).toHaveLength(1)
       expect(tables[0][1].Properties.TimeToLiveSpecification).toEqual({ AttributeName: 'expiresAt', Enabled: true })
-    },
+    }
   )
 
   it('does not expire the data tables', () => {
     const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(
-      ([id]) => !id.startsWith('Connection') && !id.startsWith('UserConnections'),
+      ([id]) => !id.startsWith('Connection') && !id.startsWith('UserConnections')
     )
 
     expect(tables.length).toBeGreaterThan(0)

@@ -13,10 +13,7 @@ import * as targets from 'aws-cdk-lib/aws-route53-targets'
 import { Architecture, Runtime } from 'aws-cdk-lib/aws-lambda'
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs'
 import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
-import {
-  HttpLambdaIntegration,
-  WebSocketLambdaIntegration,
-} from 'aws-cdk-lib/aws-apigatewayv2-integrations'
+import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -153,7 +150,7 @@ export class ChatterStack extends Stack {
         new iam.PolicyStatement({
           actions: ['ssm:GetParameter'],
           resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: jwtSecretParam.slice(1) })],
-        }),
+        })
       )
 
     // ESM for the top-level await that reads the secret; the banner gives bundled CommonJS deps a `require`.
@@ -455,7 +452,7 @@ export class ChatterStack extends Stack {
             "script-src 'self'",
             // Inline styles: React style props, Vite's CSS injection.
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "font-src https://fonts.gstatic.com",
+            'font-src https://fonts.gstatic.com',
             // data: for small assets Vite inlines (avatars).
             "img-src 'self' data: blob:",
             `connect-src 'self' wss://*.execute-api.${this.region}.amazonaws.com`,

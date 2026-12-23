@@ -8,9 +8,7 @@ interface Participant {
 }
 
 export async function isParticipant(conversationId: string, userId: string): Promise<boolean> {
-  const result = await ddb.send(
-    new GetCommand({ TableName: TableNames.participants, Key: { conversationId, userId } }),
-  )
+  const result = await ddb.send(new GetCommand({ TableName: TableNames.participants, Key: { conversationId, userId } }))
   return result.Item !== undefined
 }
 
@@ -23,7 +21,7 @@ export async function getConversationIdsForUser(userId: string): Promise<string[
       KeyConditionExpression: 'userId = :userId',
       ExpressionAttributeValues: { ':userId': userId },
       ProjectionExpression: 'conversationId',
-    }),
+    })
   )
   return (result.Items ?? []).map((item) => item.conversationId as string)
 }
@@ -34,7 +32,7 @@ export async function getParticipantsForConversation(conversationId: string): Pr
       TableName: TableNames.participants,
       KeyConditionExpression: 'conversationId = :conversationId',
       ExpressionAttributeValues: { ':conversationId': conversationId },
-    }),
+    })
   )
   return (result.Items ?? []) as Participant[]
 }
@@ -52,9 +50,9 @@ export async function markUnreadForOthers(conversationId: string, exceptUserId: 
             Key: { conversationId, userId: p.userId },
             UpdateExpression: 'SET seen = :seen',
             ExpressionAttributeValues: { ':seen': false },
-          }),
-        ),
-      ),
+          })
+        )
+      )
   )
 }
 
@@ -65,6 +63,6 @@ export async function markRead(conversationId: string, userId: string): Promise<
       Key: { conversationId, userId },
       UpdateExpression: 'SET seen = :seen',
       ExpressionAttributeValues: { ':seen': true },
-    }),
+    })
   )
 }

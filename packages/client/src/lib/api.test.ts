@@ -63,10 +63,13 @@ describe('api client', () => {
   it('sends POST with JSON body', async () => {
     fetchMock.mockResolvedValueOnce(okResponse({}))
     await api.post('/test', { key: 'value' })
-    expect(fetchMock).toHaveBeenCalledWith('/api/test', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ key: 'value' }),
-    }))
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/test',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ key: 'value' }),
+      })
+    )
   })
 
   it('sends PATCH with no body', async () => {
@@ -78,10 +81,13 @@ describe('api client', () => {
   it('sends PUT with JSON body', async () => {
     fetchMock.mockResolvedValueOnce(okResponse({}))
     await api.put('/test', { avatarIndex: 3 })
-    expect(fetchMock).toHaveBeenCalledWith('/api/test', expect.objectContaining({
-      method: 'PUT',
-      body: JSON.stringify({ avatarIndex: 3 }),
-    }))
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/test',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ avatarIndex: 3 }),
+      })
+    )
   })
 
   it('throws on 400', async () => {

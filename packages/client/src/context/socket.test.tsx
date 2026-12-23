@@ -11,7 +11,9 @@ const { socketHandlers, mockSocket } = vi.hoisted(() => {
       socketHandlers[event] = socketHandlers[event] ?? []
       socketHandlers[event].push(handler)
     }),
-    off: vi.fn((event: string) => { delete socketHandlers[event] }),
+    off: vi.fn((event: string) => {
+      delete socketHandlers[event]
+    }),
   }
   return { socketHandlers, mockSocket }
 })
@@ -23,7 +25,7 @@ vi.mock('./auth.js', () => ({
 }))
 
 function emit(event: string, payload: unknown) {
-  socketHandlers[event]?.forEach(h => h(payload))
+  socketHandlers[event]?.forEach((h) => h(payload))
 }
 
 let testSetActive: (id: string | null) => void = () => {}
@@ -41,13 +43,13 @@ function renderProvider() {
   )
 }
 
-const MSG_OTHER  = { id: 'm1', conversationId: 'conv-other', senderId: 'user-2', body: 'hi', createdAt: '' }
-const MSG_ACTIVE = { id: 'm2', conversationId: 'conv-1',     senderId: 'user-2', body: 'yo', createdAt: '' }
+const MSG_OTHER = { id: 'm1', conversationId: 'conv-other', senderId: 'user-2', body: 'hi', createdAt: '' }
+const MSG_ACTIVE = { id: 'm2', conversationId: 'conv-1', senderId: 'user-2', body: 'yo', createdAt: '' }
 
 describe('SocketContext tab title', () => {
   beforeEach(() => {
     document.title = 'chatter'
-    Object.keys(socketHandlers).forEach(k => delete socketHandlers[k])
+    Object.keys(socketHandlers).forEach((k) => delete socketHandlers[k])
   })
 
   afterEach(() => {
@@ -57,22 +59,32 @@ describe('SocketContext tab title', () => {
 
   it('sets title to chatter!!! when message arrives in a non-active conversation', async () => {
     renderProvider()
-    await act(async () => { emit('message:new', MSG_OTHER) })
+    await act(async () => {
+      emit('message:new', MSG_OTHER)
+    })
     expect(document.title).toBe('chatter!!!')
   })
 
   it('does not change title when message arrives in the active conversation', async () => {
     renderProvider()
-    await act(async () => { testSetActive('conv-1') })
-    await act(async () => { emit('message:new', MSG_ACTIVE) })
+    await act(async () => {
+      testSetActive('conv-1')
+    })
+    await act(async () => {
+      emit('message:new', MSG_ACTIVE)
+    })
     expect(document.title).toBe('chatter')
   })
 
   it('resets title to chatter when setActiveConversationId is called', async () => {
     renderProvider()
-    await act(async () => { emit('message:new', MSG_OTHER) })
+    await act(async () => {
+      emit('message:new', MSG_OTHER)
+    })
     expect(document.title).toBe('chatter!!!')
-    await act(async () => { testSetActive('conv-1') })
+    await act(async () => {
+      testSetActive('conv-1')
+    })
     expect(document.title).toBe('chatter')
   })
 
@@ -85,7 +97,9 @@ describe('SocketContext tab title', () => {
   it('sets the title for a message when no conversation is open', async () => {
     // e.g. the user is on a page other than the chat, so nothing is active.
     renderProvider()
-    await act(async () => { emit('message:new', MSG_ACTIVE) })
+    await act(async () => {
+      emit('message:new', MSG_ACTIVE)
+    })
     expect(document.title).toBe('chatter!!!')
   })
 })

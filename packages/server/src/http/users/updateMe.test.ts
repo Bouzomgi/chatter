@@ -18,7 +18,7 @@ describe('updateMe handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { avatarIndex: 99 } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
     expect(result).toMatchObject({ statusCode: 400 })
   })
@@ -32,7 +32,7 @@ describe('updateMe handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { avatarIndex: 5 } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 200 })

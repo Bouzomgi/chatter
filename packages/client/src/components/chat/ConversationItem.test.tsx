@@ -21,13 +21,17 @@ function makeConv(createdAt: string): Conversation {
 }
 
 describe('ConversationItem timestamp', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
-  afterEach(() => { cleanup(); vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   it('shows no timestamp when there is no latest message', () => {
-    const { queryByText } = render(
-      <ConversationItem conversation={base} isActive={false} onClick={() => {}} />
-    )
+    const { queryByText } = render(<ConversationItem conversation={base} isActive={false} onClick={() => {}} />)
     expect(queryByText(/AM|PM|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|\d+\/\d+/)).toBeNull()
   })
 
@@ -59,11 +63,7 @@ describe('ConversationItem appearance and interaction', () => {
   const person = (id: string, username: string) => ({ id, username, avatarIndex: 0 })
   const render3 = (participants: Conversation['participants'], overrides: Partial<Conversation> = {}) =>
     render(
-      <ConversationItem
-        conversation={{ ...base, participants, ...overrides }}
-        isActive={false}
-        onClick={() => {}}
-      />,
+      <ConversationItem conversation={{ ...base, participants, ...overrides }} isActive={false} onClick={() => {}} />
     )
 
   it('shows one avatar for a one-on-one conversation', () => {
@@ -73,11 +73,20 @@ describe('ConversationItem appearance and interaction', () => {
 
   it('shows two avatars for a two-person group', () => {
     const { getAllByRole } = render3([person('u2', 'bob'), person('u3', 'carol')])
-    expect(getAllByRole('img').map((i) => i.getAttribute('alt')).sort()).toEqual(['bob', 'carol'])
+    expect(
+      getAllByRole('img')
+        .map((i) => i.getAttribute('alt'))
+        .sort()
+    ).toEqual(['bob', 'carol'])
   })
 
   it('shows three avatars for a larger group', () => {
-    const { getAllByRole } = render3([person('u2', 'bob'), person('u3', 'carol'), person('u4', 'dave'), person('u5', 'erin')])
+    const { getAllByRole } = render3([
+      person('u2', 'bob'),
+      person('u3', 'carol'),
+      person('u4', 'dave'),
+      person('u5', 'erin'),
+    ])
     expect(getAllByRole('img')).toHaveLength(3)
   })
 
@@ -90,7 +99,7 @@ describe('ConversationItem appearance and interaction', () => {
         conversation={{ ...base, participants: [person('u2', 'bob')], unread: true }}
         isActive={false}
         onClick={() => {}}
-      />,
+      />
     )
     expect(getByRole('button').getAttribute('aria-label')).toBe('Conversation with bob, unread')
   })
@@ -104,25 +113,17 @@ describe('ConversationItem appearance and interaction', () => {
         conversation={{ ...base, participants: [person('u2', 'bob')], unread: true }}
         isActive={false}
         onClick={() => {}}
-      />,
+      />
     )
     expect(container.querySelector('.rounded-full.h-2.w-2')).not.toBeNull()
   })
 
   it('animates the dot away when an unread conversation is opened, then removes it', () => {
     const conv = { ...base, participants: [person('u2', 'bob')], unread: true }
-    const { container, rerender } = render(
-      <ConversationItem conversation={conv} isActive={false} onClick={() => {}} />,
-    )
+    const { container, rerender } = render(<ConversationItem conversation={conv} isActive={false} onClick={() => {}} />)
 
     // Opening it marks it read (unread false) and makes it active.
-    rerender(
-      <ConversationItem
-        conversation={{ ...conv, unread: false }}
-        isActive={true}
-        onClick={() => {}}
-      />,
-    )
+    rerender(<ConversationItem conversation={{ ...conv, unread: false }} isActive={true} onClick={() => {}} />)
     const dot = container.querySelector('.rounded-full.h-2.w-2') as HTMLElement
     expect(dot.style.animation).toContain('dot-shrink')
 
@@ -135,9 +136,7 @@ describe('ConversationItem appearance and interaction', () => {
 
   it('can be activated from the keyboard with Enter or Space, and ignores other keys', () => {
     const onClick = vi.fn()
-    const { getByRole } = render(
-      <ConversationItem conversation={base} isActive={false} onClick={onClick} />,
-    )
+    const { getByRole } = render(<ConversationItem conversation={base} isActive={false} onClick={onClick} />)
     const item = getByRole('button')
 
     fireEvent.keyDown(item, { key: 'Enter' })

@@ -17,23 +17,30 @@ export default function Header() {
   }
 
   return (
-    <header style={{
-      backgroundColor: '#00a676',
-      width: '100%',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: '0 25px',
-      boxSizing: 'border-box',
-      flexShrink: 0,
-      position: 'relative',
-    }}>
+    <header
+      style={{
+        backgroundColor: '#00a676',
+        width: '100%',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: '0 25px',
+        boxSizing: 'border-box',
+        flexShrink: 0,
+        position: 'relative',
+      }}
+    >
       <h1
         role="button"
         tabIndex={0}
         aria-label="Go to chatter home"
         onClick={() => navigate('/')}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('/') } }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            navigate('/')
+          }
+        }}
         style={{
           color: 'white',
           fontSize: '75px',
@@ -49,11 +56,7 @@ export default function Header() {
       </h1>
       {user && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-          <Link
-            to="/settings"
-            className="header-action"
-            style={{ color: onSettings ? 'white' : undefined }}
-          >
+          <Link to="/settings" className="header-action" style={{ color: onSettings ? 'white' : undefined }}>
             settings
           </Link>
           <button className="header-action" onClick={logout}>

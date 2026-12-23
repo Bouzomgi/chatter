@@ -1,6 +1,14 @@
 import jwt from 'jsonwebtoken'
 import { describe, expect, it } from 'vitest'
-import { clearTokenCookie, issueToken, issueWsTicket, verifyWsTicket, tokenCookie, verifyRequest, verifyToken } from './auth.js'
+import {
+  clearTokenCookie,
+  issueToken,
+  issueWsTicket,
+  verifyWsTicket,
+  tokenCookie,
+  verifyRequest,
+  verifyToken,
+} from './auth.js'
 import { fakeEvent } from '../test/fakeEvent.js'
 
 describe('verifyRequest (session cookie parsing)', () => {

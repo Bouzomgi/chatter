@@ -20,8 +20,14 @@ const bob: UserSummary = { id: 'u2', username: 'bob', avatarIndex: 1 }
 const carol: UserSummary = { id: 'u3', username: 'carol', avatarIndex: 2 }
 
 describe('MessageThread timestamp labels', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
-  afterEach(() => { cleanup(); vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   it('shows a timestamp for the first message', () => {
     const { getByText } = render(
@@ -31,29 +37,20 @@ describe('MessageThread timestamp labels', () => {
   })
 
   it('does not show a second timestamp when messages are within 2 hours', () => {
-    const messages = [
-      msg('1', 'u1', '2026-05-24T10:00:00.000Z'),
-      msg('2', 'u1', '2026-05-24T10:30:00.000Z'),
-    ]
+    const messages = [msg('1', 'u1', '2026-05-24T10:00:00.000Z'), msg('2', 'u1', '2026-05-24T10:30:00.000Z')]
     const { queryByText } = render(<MessageThread messages={messages} currentUserId="u1" />)
     expect(queryByText('10:30 AM')).toBeNull()
   })
 
   it('shows a new timestamp when messages are 2+ hours apart', () => {
-    const messages = [
-      msg('1', 'u1', '2026-05-24T10:00:00.000Z'),
-      msg('2', 'u1', '2026-05-24T13:00:00.000Z'),
-    ]
+    const messages = [msg('1', 'u1', '2026-05-24T10:00:00.000Z'), msg('2', 'u1', '2026-05-24T13:00:00.000Z')]
     const { getByText } = render(<MessageThread messages={messages} currentUserId="u1" />)
     expect(getByText('10:00 AM')).toBeTruthy()
     expect(getByText('1:00 PM')).toBeTruthy()
   })
 
   it('shows a new timestamp when messages are on different calendar days', () => {
-    const messages = [
-      msg('1', 'u1', '2026-05-23T22:00:00.000Z'),
-      msg('2', 'u1', '2026-05-24T01:00:00.000Z'),
-    ]
+    const messages = [msg('1', 'u1', '2026-05-23T22:00:00.000Z'), msg('2', 'u1', '2026-05-24T01:00:00.000Z')]
     const { getByText } = render(<MessageThread messages={messages} currentUserId="u1" />)
     expect(getByText('Saturday 10:00 PM')).toBeTruthy()
     expect(getByText('1:00 AM')).toBeTruthy()
@@ -61,8 +58,14 @@ describe('MessageThread timestamp labels', () => {
 })
 
 describe('MessageThread message spacing', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
-  afterEach(() => { cleanup(); vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   it('does not add spacing for a single message', () => {
     const { container } = render(
@@ -72,28 +75,19 @@ describe('MessageThread message spacing', () => {
   })
 
   it('adds spacing when the sender changes', () => {
-    const messages = [
-      msg('1', 'u1', '2026-05-24T10:00:00.000Z'),
-      msg('2', 'u2', '2026-05-24T10:00:05.000Z'),
-    ]
+    const messages = [msg('1', 'u1', '2026-05-24T10:00:00.000Z'), msg('2', 'u2', '2026-05-24T10:00:05.000Z')]
     const { container } = render(<MessageThread messages={messages} currentUserId="u1" />)
     expect(container.querySelector('.flex.mt-2')).toBeTruthy()
   })
 
   it('adds spacing when same-sender messages are 30+ seconds apart', () => {
-    const messages = [
-      msg('1', 'u1', '2026-05-24T10:00:00.000Z'),
-      msg('2', 'u1', '2026-05-24T10:00:31.000Z'),
-    ]
+    const messages = [msg('1', 'u1', '2026-05-24T10:00:00.000Z'), msg('2', 'u1', '2026-05-24T10:00:31.000Z')]
     const { container } = render(<MessageThread messages={messages} currentUserId="u1" />)
     expect(container.querySelector('.flex.mt-2')).toBeTruthy()
   })
 
   it('does not add spacing when same-sender messages are within 30 seconds', () => {
-    const messages = [
-      msg('1', 'u1', '2026-05-24T10:00:00.000Z'),
-      msg('2', 'u1', '2026-05-24T10:00:10.000Z'),
-    ]
+    const messages = [msg('1', 'u1', '2026-05-24T10:00:00.000Z'), msg('2', 'u1', '2026-05-24T10:00:10.000Z')]
     const { container } = render(<MessageThread messages={messages} currentUserId="u1" />)
     expect(container.querySelector('.flex.mt-2')).toBeNull()
   })
@@ -110,8 +104,14 @@ describe('MessageThread message spacing', () => {
 })
 
 describe('MessageThread group sender names', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
-  afterEach(() => { cleanup(); vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   const groupParticipants = [alice, bob, carol]
 
@@ -132,10 +132,7 @@ describe('MessageThread group sender names', () => {
   })
 
   it('does not show sender name on continuation messages from the same sender', () => {
-    const messages = [
-      msg('1', 'u2', '2026-05-24T10:00:00.000Z'),
-      msg('2', 'u2', '2026-05-24T10:00:05.000Z'),
-    ]
+    const messages = [msg('1', 'u2', '2026-05-24T10:00:00.000Z'), msg('2', 'u2', '2026-05-24T10:00:05.000Z')]
     const { getAllByText } = render(
       <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />
     )
@@ -165,17 +162,13 @@ describe('MessageThread group sender names', () => {
 
   it('does not show sender names in a 1-on-1 conversation', () => {
     const messages = [msg('1', 'u2', '2026-05-24T10:00:00.000Z')]
-    const { queryByText } = render(
-      <MessageThread messages={messages} currentUserId="u1" participants={[bob]} />
-    )
+    const { queryByText } = render(<MessageThread messages={messages} currentUserId="u1" participants={[bob]} />)
     expect(queryByText('bob')).toBeNull()
   })
 
   it('does not show sender names when participants prop is omitted', () => {
     const messages = [msg('1', 'u2', '2026-05-24T10:00:00.000Z')]
-    const { queryByText } = render(
-      <MessageThread messages={messages} currentUserId="u1" />
-    )
+    const { queryByText } = render(<MessageThread messages={messages} currentUserId="u1" />)
     expect(queryByText('bob')).toBeNull()
   })
 })

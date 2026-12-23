@@ -25,7 +25,7 @@ describe('getMessages handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], pathParameters: { id: 'convo-1' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
     expect(result).toMatchObject({ statusCode: 404 })
   })
@@ -39,7 +39,7 @@ describe('getMessages handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], pathParameters: { id: 'convo-1' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
     expect(result).toMatchObject({ statusCode: 403 })
   })
@@ -71,7 +71,7 @@ describe('getMessages handler', () => {
         queryStringParameters: { limit: '10' },
       }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 200 })
@@ -110,7 +110,7 @@ describe('getMessages handler', () => {
           queryStringParameters: { limit },
         }),
         {} as never,
-        () => undefined,
+        () => undefined
       )
       expect(result, `limit=${limit}`).toMatchObject({ statusCode: 400 })
     }
@@ -132,7 +132,7 @@ describe('getMessages handler', () => {
         queryStringParameters: { before: '2026-01-02T00:00:00.000Z#msg-9' },
       }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     const input = ddbMock.commandCalls(QueryCommand)[0].args[0].input

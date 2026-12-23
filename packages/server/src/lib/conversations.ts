@@ -15,7 +15,7 @@ function participantSetKey(participantIds: string[]): string {
 
 // `isNew` drives the route's 201 vs 200.
 export async function findOrCreateConversation(
-  participantIds: string[],
+  participantIds: string[]
 ): Promise<{ conversation: Conversation; isNew: boolean }> {
   const key = participantSetKey(participantIds)
   const newConversation: Conversation = { conversationId: randomUUID(), createdAt: new Date().toISOString() }
@@ -44,7 +44,7 @@ export async function findOrCreateConversation(
             },
           })),
         ],
-      }),
+      })
     )
     return { conversation: newConversation, isNew: true }
   } catch (err) {
@@ -54,7 +54,7 @@ export async function findOrCreateConversation(
   // Someone (possibly this same request racing another) already created a
   // conversation with this exact participant set — look it up instead.
   const lookup = await ddb.send(
-    new GetCommand({ TableName: TableNames.conversationsByKey, Key: { participantSetKey: key } }),
+    new GetCommand({ TableName: TableNames.conversationsByKey, Key: { participantSetKey: key } })
   )
   const conversationId = (lookup.Item as { conversationId: string } | undefined)?.conversationId
   if (!conversationId) {

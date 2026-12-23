@@ -5,7 +5,10 @@ import { formatConversationTime, formatMessageTimestamp } from './formatTimestam
 const NOW = new Date('2026-05-24T15:00:00.000Z')
 
 describe('formatConversationTime', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
   afterEach(() => vi.useRealTimers())
 
   it('shows time for a same-day message', () => {
@@ -14,7 +17,7 @@ describe('formatConversationTime', () => {
 
   it('shows weekday for messages within the past 7 days', () => {
     expect(formatConversationTime('2026-05-23T10:00:00.000Z')).toBe('Saturday') // 1 day ago
-    expect(formatConversationTime('2026-05-18T10:00:00.000Z')).toBe('Monday')   // 6 days ago
+    expect(formatConversationTime('2026-05-18T10:00:00.000Z')).toBe('Monday') // 6 days ago
   })
 
   it('shows short date for messages exactly 7 days old', () => {
@@ -27,7 +30,10 @@ describe('formatConversationTime', () => {
 })
 
 describe('formatMessageTimestamp', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
   afterEach(() => vi.useRealTimers())
 
   it('shows time only for a same-day message', () => {

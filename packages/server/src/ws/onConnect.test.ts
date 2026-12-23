@@ -34,7 +34,7 @@ describe('onConnect handler', () => {
     const result = await handler(
       fakeEvent({ token: issueToken('user-1'), connectionId: 'conn-1' }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 401 })
@@ -45,16 +45,14 @@ describe('onConnect handler', () => {
     const result = await handler(
       fakeEvent({ token: issueWsTicket('user-1', '-1s'), connectionId: 'conn-1' }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 401 })
   })
 
   it('joins every conversation the user is a participant in', async () => {
-    ddbMock
-      .on(QueryCommand)
-      .resolves({ Items: [{ conversationId: 'convo-1' }, { conversationId: 'convo-2' }] })
+    ddbMock.on(QueryCommand).resolves({ Items: [{ conversationId: 'convo-1' }, { conversationId: 'convo-2' }] })
     ddbMock.on(PutCommand).resolves({})
 
     const token = issueWsTicket('user-1')

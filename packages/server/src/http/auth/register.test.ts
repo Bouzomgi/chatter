@@ -19,7 +19,7 @@ describe('register handler', () => {
     const result = await handler(
       fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 201 })
@@ -35,13 +35,13 @@ describe('register handler', () => {
         message: 'cancelled',
         $metadata: {},
         CancellationReasons: [{ Code: 'ConditionalCheckFailed' }],
-      }),
+      })
     )
 
     const result = await handler(
       fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 409 })
@@ -53,7 +53,7 @@ describe('register handler', () => {
     const result = await handler(
       fakeEvent({ body: { username: 'alice', email: '  Alice@Example.COM ', password: 'hunter2hunter2' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 201 })
@@ -68,7 +68,7 @@ describe('register handler', () => {
     const result = await handler(
       fakeEvent({ body: { username: 'Alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(JSON.parse((result as { body: string }).body).username).toBe('Alice')
@@ -83,7 +83,7 @@ describe('register handler', () => {
     const result = await handler(
       fakeEvent({ body: { username: '  alice ', email: 'alice@example.com', password: 'hunter2hunter2' } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(JSON.parse((result as { body: string }).body).username).toBe('alice')
@@ -105,7 +105,7 @@ describe('register handler', () => {
         body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2', ...override },
       }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 400 })
@@ -118,7 +118,7 @@ describe('register handler', () => {
     const result = await handler(
       fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'a'.repeat(72) } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
     expect(result).toMatchObject({ statusCode: 201 })
   })
@@ -135,8 +135,8 @@ describe('register handler', () => {
       handler(
         fakeEvent({ body: { username: 'alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
         {} as never,
-        () => undefined,
-      ),
+        () => undefined
+      )
     ).rejects.toThrow('dynamo is down')
   })
 })

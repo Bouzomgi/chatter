@@ -11,7 +11,7 @@ const { socketHandlers, mockSocket } = vi.hoisted(() => {
       socketHandlers[event].push(handler)
     }),
     off: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
-      socketHandlers[event] = (socketHandlers[event] ?? []).filter(h => h !== handler)
+      socketHandlers[event] = (socketHandlers[event] ?? []).filter((h) => h !== handler)
     }),
     sendMessage: vi.fn(),
   }
@@ -34,7 +34,7 @@ vi.mock('../context/auth.js', () => ({
 const { mockApi } = vi.hoisted(() => ({ mockApi: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }))
 vi.mock('../lib/api.js', () => ({ api: mockApi }))
 
-const bob: UserSummary   = { id: 'user-2', username: 'bob',   avatarIndex: 1 }
+const bob: UserSummary = { id: 'user-2', username: 'bob', avatarIndex: 1 }
 const carol: UserSummary = { id: 'user-3', username: 'carol', avatarIndex: 2 }
 
 const conv1: Conversation = {
@@ -66,26 +66,22 @@ function makeMsg(override: Partial<Message> = {}): Message {
 }
 
 const noMessages = { messages: [], hasMore: false }
-const someMsgs   = { messages: [makeMsg()], hasMore: false }
+const someMsgs = { messages: [makeMsg()], hasMore: false }
 
 function emitSocket(event: string, payload: unknown) {
-  socketHandlers[event]?.forEach(h => h(payload))
+  socketHandlers[event]?.forEach((h) => h(payload))
 }
 
 beforeEach(() => {
-  Object.keys(socketHandlers).forEach(k => delete socketHandlers[k])
+  Object.keys(socketHandlers).forEach((k) => delete socketHandlers[k])
   mockSetActiveConversationId.mockReset()
   mockSocket.sendMessage.mockReset()
   mockApi.patch.mockResolvedValue({})
   mockApi.get.mockImplementation((path: string) => {
-    if (path === '/conversations')
-      return Promise.resolve({ json: () => Promise.resolve([conv1]) })
-    if (path === '/conversations/conv-1/messages')
-      return Promise.resolve({ json: () => Promise.resolve(noMessages) })
-    if (path === '/conversations/conv-2/messages')
-      return Promise.resolve({ json: () => Promise.resolve(noMessages) })
-    if (path === '/users')
-      return Promise.resolve({ json: () => Promise.resolve([bob, carol]) })
+    if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+    if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
+    if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
+    if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([bob, carol]) })
     return Promise.resolve({ json: () => Promise.resolve(null) })
   })
 })
@@ -126,7 +122,9 @@ describe('useChat — selectConversation', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
-    await act(async () => { await result.current.selectConversation('conv-2') })
+    await act(async () => {
+      await result.current.selectConversation('conv-2')
+    })
 
     expect(result.current.state.activeConversationId).toBe('conv-2')
     expect(mockApi.get).toHaveBeenCalledWith('/conversations/conv-2/messages')
@@ -143,7 +141,9 @@ describe('useChat — selectConversation', () => {
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     const getCallsBefore = mockApi.get.mock.calls.length
-    await act(async () => { await result.current.selectConversation('conv-1') })
+    await act(async () => {
+      await result.current.selectConversation('conv-1')
+    })
 
     const getCallsAfter = mockApi.get.mock.calls.length
     expect(getCallsAfter).toBe(getCallsBefore)
@@ -163,13 +163,16 @@ describe('useChat — loadMore', () => {
     mockApi.get.mockImplementation((path: string) => {
       if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(someMsgs) })
-      if (path === `/conversations/conv-1/messages?before=${makeMsg().cursor}`) return Promise.resolve({ json: () => Promise.resolve({ messages: [older], hasMore: false }) })
+      if (path === `/conversations/conv-1/messages?before=${makeMsg().cursor}`)
+        return Promise.resolve({ json: () => Promise.resolve({ messages: [older], hasMore: false }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.activeMessages).toHaveLength(1))
 
-    await act(async () => { await result.current.loadMore('conv-1') })
+    await act(async () => {
+      await result.current.loadMore('conv-1')
+    })
 
     expect(result.current.activeMessages).toHaveLength(2)
     expect(result.current.activeMessages![0].id).toBe('m-old')
@@ -181,13 +184,16 @@ describe('useChat — loadMore', () => {
     mockApi.get.mockImplementation((path: string) => {
       if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(someMsgs) })
-      if (path === `/conversations/conv-1/messages?before=${makeMsg().cursor}`) return Promise.resolve({ json: () => Promise.resolve({ messages: [older], hasMore: true }) })
+      if (path === `/conversations/conv-1/messages?before=${makeMsg().cursor}`)
+        return Promise.resolve({ json: () => Promise.resolve({ messages: [older], hasMore: true }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.activeMessages).toHaveLength(1))
 
-    await act(async () => { await result.current.loadMore('conv-1') })
+    await act(async () => {
+      await result.current.loadMore('conv-1')
+    })
     expect(result.current.activeHasMore).toBe(true)
   })
 })
@@ -198,7 +204,9 @@ describe('useChat — socket message:new', () => {
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     const incomingMsg = makeMsg({ id: 'm-incoming', senderId: 'user-2' })
-    act(() => { emitSocket('message:new', incomingMsg) })
+    act(() => {
+      emitSocket('message:new', incomingMsg)
+    })
 
     expect(result.current.activeMessages).toHaveLength(1)
     expect(result.current.activeMessages![0].id).toBe('m-incoming')
@@ -215,9 +223,11 @@ describe('useChat — socket message:new', () => {
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     const msgForConv2 = makeMsg({ id: 'm-2', conversationId: 'conv-2', senderId: 'user-3' })
-    act(() => { emitSocket('message:new', msgForConv2) })
+    act(() => {
+      emitSocket('message:new', msgForConv2)
+    })
 
-    const c2 = result.current.state.conversations.find(c => c.id === 'conv-2')
+    const c2 = result.current.state.conversations.find((c) => c.id === 'conv-2')
     expect(c2?.unread).toBe(true)
   })
 
@@ -227,7 +237,9 @@ describe('useChat — socket message:new', () => {
 
     mockApi.patch.mockReset()
     const incomingMsg = makeMsg({ id: 'm-in', senderId: 'user-2' })
-    act(() => { emitSocket('message:new', incomingMsg) })
+    act(() => {
+      emitSocket('message:new', incomingMsg)
+    })
 
     expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read')
   })
@@ -245,9 +257,11 @@ describe('useChat — socket message:new', () => {
 
     // Own message arrives on conv-2 (e.g. sent from another tab)
     const ownMsg = makeMsg({ id: 'm-own', conversationId: 'conv-2', senderId: 'user-1' })
-    act(() => { emitSocket('message:new', ownMsg) })
+    act(() => {
+      emitSocket('message:new', ownMsg)
+    })
 
-    const c2 = result.current.state.conversations.find(c => c.id === 'conv-2')
+    const c2 = result.current.state.conversations.find((c) => c.id === 'conv-2')
     expect(c2?.unread).toBe(false)
   })
 })
@@ -257,7 +271,9 @@ describe('useChat — sendMessage', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
-    await act(async () => { await result.current.sendMessage('hello') })
+    await act(async () => {
+      await result.current.sendMessage('hello')
+    })
 
     expect(mockSocket.sendMessage).toHaveBeenCalledWith('conv-1', 'hello')
     // Nothing appended yet — sendMessage is fire-and-forget; the message only
@@ -265,7 +281,9 @@ describe('useChat — sendMessage', () => {
     expect(result.current.activeMessages).toHaveLength(0)
 
     const sentMsg = makeMsg({ id: 'm-sent', body: 'hello', senderId: 'user-1' })
-    act(() => { emitSocket('message:new', sentMsg) })
+    act(() => {
+      emitSocket('message:new', sentMsg)
+    })
 
     expect(result.current.activeMessages).toHaveLength(1)
     expect(result.current.activeMessages![0].id).toBe('m-sent')
@@ -279,7 +297,9 @@ describe('useChat — sendMessage', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
-    await act(async () => { await result.current.sendMessage('hello') })
+    await act(async () => {
+      await result.current.sendMessage('hello')
+    })
 
     expect(mockSocket.sendMessage).not.toHaveBeenCalled()
   })
@@ -298,9 +318,15 @@ describe('useChat — sendMessage', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
-    await act(async () => { await result.current.handleToggleUserList() })
-    await act(async () => { await result.current.togglePendingUser(carol) })
-    await act(async () => { await result.current.sendMessage('hi carol') })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    await act(async () => {
+      await result.current.togglePendingUser(carol)
+    })
+    await act(async () => {
+      await result.current.sendMessage('hi carol')
+    })
 
     expect(mockApi.post).toHaveBeenCalledWith('/conversations', { participantIds: ['user-3'] })
     expect(mockSocket.sendMessage).toHaveBeenCalledWith('conv-new', 'hi carol')
@@ -320,9 +346,13 @@ describe('useChat — togglePendingUser', () => {
   it('adds a user to pendingUsers', async () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
-    await act(async () => { await result.current.handleToggleUserList() })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
 
-    await act(async () => { await result.current.togglePendingUser(bob) })
+    await act(async () => {
+      await result.current.togglePendingUser(bob)
+    })
     expect(result.current.pendingUsers).toHaveLength(1)
     expect(result.current.pendingUsers[0].id).toBe('user-2')
   })
@@ -330,10 +360,16 @@ describe('useChat — togglePendingUser', () => {
   it('removes a user who is already pending', async () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
-    await act(async () => { await result.current.handleToggleUserList() })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
 
-    await act(async () => { await result.current.togglePendingUser(bob) })
-    await act(async () => { await result.current.togglePendingUser(bob) })
+    await act(async () => {
+      await result.current.togglePendingUser(bob)
+    })
+    await act(async () => {
+      await result.current.togglePendingUser(bob)
+    })
     expect(result.current.pendingUsers).toHaveLength(0)
   })
 
@@ -346,9 +382,13 @@ describe('useChat — togglePendingUser', () => {
     })
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
-    await act(async () => { await result.current.handleToggleUserList() })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
 
-    await act(async () => { await result.current.togglePendingUser(bob) })
+    await act(async () => {
+      await result.current.togglePendingUser(bob)
+    })
 
     expect(result.current.state.activeConversationId).toBe('conv-1')
   })
@@ -358,9 +398,13 @@ describe('useChat — togglePendingUser', () => {
   it('sets activeConversationId to null when pending users have no existing conversation', async () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
-    await act(async () => { await result.current.handleToggleUserList() })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
 
-    await act(async () => { await result.current.togglePendingUser(carol) })
+    await act(async () => {
+      await result.current.togglePendingUser(carol)
+    })
     expect(result.current.state.activeConversationId).toBeNull()
   })
 })
@@ -370,7 +414,9 @@ describe('useChat — handleToggleUserList', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
-    await act(async () => { await result.current.handleToggleUserList() })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
 
     expect(mockApi.get).toHaveBeenCalledWith('/users')
     expect(result.current.state.users).toHaveLength(2)
@@ -380,12 +426,18 @@ describe('useChat — handleToggleUserList', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
-    await act(async () => { await result.current.handleToggleUserList() })
-    await act(async () => { await result.current.handleToggleUserList() })
-    const getCallsAfterFirst = mockApi.get.mock.calls.filter(c => c[0] === '/users').length
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    const getCallsAfterFirst = mockApi.get.mock.calls.filter((c) => c[0] === '/users').length
 
-    await act(async () => { await result.current.handleToggleUserList() })
-    const getCallsAfterSecond = mockApi.get.mock.calls.filter(c => c[0] === '/users').length
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    const getCallsAfterSecond = mockApi.get.mock.calls.filter((c) => c[0] === '/users').length
 
     expect(getCallsAfterSecond).toBe(getCallsAfterFirst)
   })
@@ -400,10 +452,14 @@ describe('useChat — handleToggleUserList', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
-    await act(async () => { await result.current.handleToggleUserList() })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
     expect(result.current.state.activeConversationId).toBeNull()
 
-    await act(async () => { await result.current.handleToggleUserList() })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
     expect(result.current.state.activeConversationId).toBe('conv-1')
   })
 
@@ -418,11 +474,17 @@ describe('useChat — handleToggleUserList', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
-    await act(async () => { await result.current.handleToggleUserList() })
-    await act(async () => { await result.current.togglePendingUser(carol) })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    await act(async () => {
+      await result.current.togglePendingUser(carol)
+    })
     expect(result.current.state.activeConversationId).toBe('conv-2')
 
-    await act(async () => { await result.current.handleToggleUserList() })
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
     expect(result.current.state.activeConversationId).toBe('conv-1')
   })
 })
@@ -464,11 +526,13 @@ describe('useChat — conversations started by someone else while connected', ()
     serveNewConversationAfterFirstLoad()
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
-    expect(result.current.state.conversations.map(c => c.id)).toEqual(['conv-1'])
+    expect(result.current.state.conversations.map((c) => c.id)).toEqual(['conv-1'])
 
-    act(() => { emitSocket('message:new', firstMessage) })
+    act(() => {
+      emitSocket('message:new', firstMessage)
+    })
 
-    await waitFor(() => expect(result.current.state.conversations.map(c => c.id)).toContain('conv-new'))
+    await waitFor(() => expect(result.current.state.conversations.map((c) => c.id)).toContain('conv-new'))
   })
 
   it('marks the new conversation unread, since the user is looking at another one', async () => {
@@ -476,45 +540,57 @@ describe('useChat — conversations started by someone else while connected', ()
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
-    act(() => { emitSocket('message:new', firstMessage) })
+    act(() => {
+      emitSocket('message:new', firstMessage)
+    })
 
-    await waitFor(() =>
-      expect(result.current.state.conversations.find(c => c.id === 'conv-new')?.unread).toBe(true),
-    )
+    await waitFor(() => expect(result.current.state.conversations.find((c) => c.id === 'conv-new')?.unread).toBe(true))
     expect(result.current.state.activeConversationId).toBe('conv-1')
   })
 
-  it('does not mark a new conversation unread when the message is the user\'s own', async () => {
+  it("does not mark a new conversation unread when the message is the user's own", async () => {
     serveNewConversationAfterFirstLoad()
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
-    act(() => { emitSocket('message:new', { ...firstMessage, senderId: 'user-1' }) }) // e.g. sent from another tab
+    act(() => {
+      emitSocket('message:new', { ...firstMessage, senderId: 'user-1' })
+    }) // e.g. sent from another tab
 
-    await waitFor(() => expect(result.current.state.conversations.map(c => c.id)).toContain('conv-new'))
-    expect(result.current.state.conversations.find(c => c.id === 'conv-new')?.unread).toBe(false)
+    await waitFor(() => expect(result.current.state.conversations.map((c) => c.id)).toContain('conv-new'))
+    expect(result.current.state.conversations.find((c) => c.id === 'conv-new')?.unread).toBe(false)
   })
 
   it('loads the full history when the new conversation is opened, and keeps the live message that arrived first', async () => {
     serveNewConversationAfterFirstLoad()
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
-    act(() => { emitSocket('message:new', firstMessage) })
-    await waitFor(() => expect(result.current.state.conversations.map(c => c.id)).toContain('conv-new'))
+    act(() => {
+      emitSocket('message:new', firstMessage)
+    })
+    await waitFor(() => expect(result.current.state.conversations.map((c) => c.id)).toContain('conv-new'))
 
     // Nothing is cached for it yet, so a message that arrives now can't make
     // the thread look loaded with only that message. It's held back instead.
     const second = makeMsg({
-      id: 'm-new-2', conversationId: 'conv-new', senderId: 'user-3', body: 'you there?',
-      createdAt: '2024-01-02T10:00:05Z', cursor: '2024-01-02T10:00:05Z#m-new-2',
+      id: 'm-new-2',
+      conversationId: 'conv-new',
+      senderId: 'user-3',
+      body: 'you there?',
+      createdAt: '2024-01-02T10:00:05Z',
+      cursor: '2024-01-02T10:00:05Z#m-new-2',
     })
-    act(() => { emitSocket('message:new', second) })
+    act(() => {
+      emitSocket('message:new', second)
+    })
     expect(result.current.state.messages['conv-new']).toBeUndefined()
 
-    await act(async () => { await result.current.selectConversation('conv-new') })
+    await act(async () => {
+      await result.current.selectConversation('conv-new')
+    })
 
     expect(mockApi.get).toHaveBeenCalledWith('/conversations/conv-new/messages')
-    expect(result.current.activeMessages!.map(m => m.id)).toEqual(['m-new', 'm-new-2'])
+    expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['m-new', 'm-new-2'])
   })
 })
 
@@ -529,11 +605,20 @@ describe('useChat — live messages in conversations that are not open', () => {
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     act(() => {
-      emitSocket('message:new', makeMsg({ id: 'm-late', conversationId: 'conv-2', senderId: 'user-3', body: 'latest', createdAt: '2024-01-03T00:00:00Z' }))
+      emitSocket(
+        'message:new',
+        makeMsg({
+          id: 'm-late',
+          conversationId: 'conv-2',
+          senderId: 'user-3',
+          body: 'latest',
+          createdAt: '2024-01-03T00:00:00Z',
+        })
+      )
     })
 
     expect(result.current.state.messages['conv-2']).toBeUndefined()
-    expect(result.current.state.conversations.find(c => c.id === 'conv-2')?.latestMessage?.body).toBe('latest')
+    expect(result.current.state.conversations.find((c) => c.id === 'conv-2')?.latestMessage?.body).toBe('latest')
   })
 })
 
@@ -544,15 +629,24 @@ describe('useChat — starting a conversation', () => {
       if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([]) })
       if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([carol]) })
       if (path === `/conversations/${postResult.conv.id}/messages`) {
-        return Promise.resolve({ json: () => Promise.resolve({ messages: [makeMsg({ id: 'old', conversationId: postResult.conv.id })], hasMore: false }) })
+        return Promise.resolve({
+          json: () =>
+            Promise.resolve({ messages: [makeMsg({ id: 'old', conversationId: postResult.conv.id })], hasMore: false }),
+        })
       }
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const hook = renderHook(() => useChat())
     await waitFor(() => expect(hook.result.current.state.loaded).toBe(true))
-    await act(async () => { await hook.result.current.handleToggleUserList() })
-    await act(async () => { await hook.result.current.togglePendingUser(carol) })
-    await act(async () => { await hook.result.current.sendMessage('hi carol') })
+    await act(async () => {
+      await hook.result.current.handleToggleUserList()
+    })
+    await act(async () => {
+      await hook.result.current.togglePendingUser(carol)
+    })
+    await act(async () => {
+      await hook.result.current.sendMessage('hi carol')
+    })
     return hook.result
   }
 
@@ -562,8 +656,13 @@ describe('useChat — starting a conversation', () => {
 
     expect(mockApi.get).not.toHaveBeenCalledWith('/conversations/conv-fresh/messages')
     expect(result.current.activeMessages).toEqual([])
-    act(() => { emitSocket('message:new', makeMsg({ id: 'first', conversationId: 'conv-fresh', senderId: 'user-1', body: 'hi carol' })) })
-    expect(result.current.activeMessages!.map(m => m.id)).toEqual(['first'])
+    act(() => {
+      emitSocket(
+        'message:new',
+        makeMsg({ id: 'first', conversationId: 'conv-fresh', senderId: 'user-1', body: 'hi carol' })
+      )
+    })
+    expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['first'])
   })
 
   it('loads the history of a conversation that already existed but was not loaded here', async () => {
@@ -571,7 +670,7 @@ describe('useChat — starting a conversation', () => {
     const result = await startWithCarol({ status: 200, conv: existing })
 
     expect(mockApi.get).toHaveBeenCalledWith('/conversations/conv-existing/messages')
-    expect(result.current.activeMessages!.map(m => m.id)).toEqual(['old'])
+    expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['old'])
   })
 })
 
@@ -579,7 +678,9 @@ describe('useChat — selecting a conversation while its history loads', () => {
   // A response the test releases by hand, to hold a fetch in flight.
   function deferred<T>() {
     let resolve!: (v: T) => void
-    const promise = new Promise<T>(r => { resolve = r })
+    const promise = new Promise<T>((r) => {
+      resolve = r
+    })
     return { promise, resolve }
   }
   const body = (messages: Message[]) => ({ json: () => Promise.resolve({ messages, hasMore: false }) })
@@ -603,9 +704,11 @@ describe('useChat — selecting a conversation while its history loads', () => {
     expect(result.current.activeMessages).toBeNull()
     expect(mockSetActiveConversationId).toHaveBeenCalledWith('conv-1')
 
-    await act(async () => { pending.resolve(body([makeMsg({ id: 'h1' })])) })
+    await act(async () => {
+      pending.resolve(body([makeMsg({ id: 'h1' })]))
+    })
 
-    await waitFor(() => expect(result.current.activeMessages!.map(m => m.id)).toEqual(['h1']))
+    await waitFor(() => expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['h1']))
   })
 
   it('does not fetch again for a conversation whose history is already loaded', async () => {
@@ -614,7 +717,9 @@ describe('useChat — selecting a conversation while its history loads', () => {
     await waitFor(() => expect(result.current.activeMessages).toEqual([]))
     mockApi.get.mockClear()
 
-    await act(async () => { await result.current.selectConversation('conv-1') })
+    await act(async () => {
+      await result.current.selectConversation('conv-1')
+    })
 
     expect(mockApi.get).not.toHaveBeenCalledWith('/conversations/conv-1/messages')
     expect(result.current.activeMessages).toEqual([])
@@ -630,14 +735,22 @@ describe('useChat — selecting a conversation while its history loads', () => {
     const late = makeMsg({ id: 'late', createdAt: '2024-01-01T10:00:09Z', cursor: '2024-01-01T10:00:09Z#late' })
     // Both arrive live while the request is in flight, and `early` is also in
     // the response (it was saved before the query ran); `late` is not.
-    act(() => { emitSocket('message:new', early) })
-    act(() => { emitSocket('message:new', late) })
-    act(() => { emitSocket('message:new', late) }) // a repeat of the same frame
+    act(() => {
+      emitSocket('message:new', early)
+    })
+    act(() => {
+      emitSocket('message:new', late)
+    })
+    act(() => {
+      emitSocket('message:new', late)
+    }) // a repeat of the same frame
     expect(result.current.activeMessages).toBeNull()
 
-    await act(async () => { pending.resolve(body([makeMsg({ id: 'h0', cursor: '2024-01-01T10:00:00Z#h0' }), early])) })
+    await act(async () => {
+      pending.resolve(body([makeMsg({ id: 'h0', cursor: '2024-01-01T10:00:00Z#h0' }), early]))
+    })
 
-    await waitFor(() => expect(result.current.activeMessages!.map(m => m.id)).toEqual(['h0', 'early', 'late']))
+    await waitFor(() => expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['h0', 'early', 'late']))
     expect(result.current.state.buffered['conv-1']).toBeUndefined()
   })
 
@@ -647,9 +760,11 @@ describe('useChat — selecting a conversation while its history loads', () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
-    act(() => { emitSocket('message:new', makeMsg({ id: 'x', body: 'preview me', createdAt: '2024-01-01T11:00:00Z' })) })
+    act(() => {
+      emitSocket('message:new', makeMsg({ id: 'x', body: 'preview me', createdAt: '2024-01-01T11:00:00Z' }))
+    })
 
-    expect(result.current.state.conversations.find(c => c.id === 'conv-1')?.latestMessage?.body).toBe('preview me')
+    expect(result.current.state.conversations.find((c) => c.id === 'conv-1')?.latestMessage?.body).toBe('preview me')
   })
 
   it('does not switch back to a conversation whose slow response arrives after you left it', async () => {
@@ -659,14 +774,18 @@ describe('useChat — selecting a conversation while its history loads', () => {
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     // Move on to conv-2 (fast) while conv-1 is still loading.
-    await act(async () => { await result.current.selectConversation('conv-2') })
+    await act(async () => {
+      await result.current.selectConversation('conv-2')
+    })
     expect(result.current.state.activeConversationId).toBe('conv-2')
 
-    await act(async () => { slow.resolve(body([makeMsg({ id: 'slow-1' })])) })
+    await act(async () => {
+      slow.resolve(body([makeMsg({ id: 'slow-1' })]))
+    })
 
     expect(result.current.state.activeConversationId).toBe('conv-2')
     expect(mockSetActiveConversationId).toHaveBeenLastCalledWith('conv-2')
-    expect(result.current.state.messages['conv-1']?.map(m => m.id)).toEqual(['slow-1'])
+    expect(result.current.state.messages['conv-1']?.map((m) => m.id)).toEqual(['slow-1'])
   })
 
   it('marks the conversation read as soon as it is selected, not after its history arrives', async () => {
@@ -705,10 +824,12 @@ describe('useChat — selecting a conversation while its history loads', () => {
       const { result } = renderHook(() => useChat())
       await waitFor(() => expect(result.current.activeHistoryFailed).toBe(true))
 
-      await act(async () => { await result.current.retryHistory() })
+      await act(async () => {
+        await result.current.retryHistory()
+      })
 
       expect(result.current.activeHistoryFailed).toBe(false)
-      expect(result.current.activeMessages?.map(m => m.id)).toEqual(['m1'])
+      expect(result.current.activeMessages?.map((m) => m.id)).toEqual(['m1'])
     })
 
     it('stays flagged if the retry fails too', async () => {
@@ -719,7 +840,9 @@ describe('useChat — selecting a conversation while its history loads', () => {
       const { result } = renderHook(() => useChat())
       await waitFor(() => expect(result.current.activeHistoryFailed).toBe(true))
 
-      await act(async () => { await result.current.retryHistory() })
+      await act(async () => {
+        await result.current.retryHistory()
+      })
 
       expect(result.current.activeHistoryFailed).toBe(true)
     })

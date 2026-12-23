@@ -17,15 +17,11 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
 }
 
 export const api = {
-  get: (path: string) =>
-    apiFetch(path),
+  get: (path: string) => apiFetch(path),
 
-  post: <T>(path: string, body: T) =>
-    apiFetch(path, { method: 'POST', body: JSON.stringify(body) }),
+  post: <T>(path: string, body: T) => apiFetch(path, { method: 'POST', body: JSON.stringify(body) }),
 
-  put: <T>(path: string, body: T) =>
-    apiFetch(path, { method: 'PUT', body: JSON.stringify(body) }),
+  put: <T>(path: string, body: T) => apiFetch(path, { method: 'PUT', body: JSON.stringify(body) }),
 
-  patch: (path: string) =>
-    apiFetch(path, { method: 'PATCH' }),
+  patch: (path: string) => apiFetch(path, { method: 'PATCH' }),
 }

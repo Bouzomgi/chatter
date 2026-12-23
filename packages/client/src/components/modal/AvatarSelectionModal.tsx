@@ -8,7 +8,6 @@ type AvatarSelectionModalProps = {
 const AVATAR_COUNT = 9
 
 export default function AvatarSelectionModal({ onSelect, onClose }: AvatarSelectionModalProps) {
-
   return (
     <div
       className="fixed inset-0 flex items-center justify-center z-50"
@@ -17,7 +16,7 @@ export default function AvatarSelectionModal({ onSelect, onClose }: AvatarSelect
     >
       <div
         className="bg-[#e0d0c1] rounded-3xl p-8 flex flex-col gap-6 w-[420px]"
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         data-testid="avatar-selection-modal"
       >
         <div className="flex justify-between items-center">
@@ -33,7 +32,10 @@ export default function AvatarSelectionModal({ onSelect, onClose }: AvatarSelect
         <div className="grid grid-cols-3 gap-4">
           {Array.from({ length: AVATAR_COUNT }, (_, i) => (
             // Filter on the wrapper, with padding for the outline: see Settings.tsx.
-            <div key={i} className="-m-3 p-3 cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]">
+            <div
+              key={i}
+              className="-m-3 p-3 cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]"
+            >
               <img
                 src={getAvatarSrc(i)}
                 alt={`avatar ${i + 1}`}

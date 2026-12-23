@@ -15,7 +15,7 @@ export async function joinConversation(conversationId: string, connectionId: str
     new PutCommand({
       TableName: TableNames.connections,
       Item: { conversationId, connectionId, expiresAt: expiresAt() },
-    }),
+    })
   )
 }
 
@@ -24,7 +24,7 @@ export async function leaveConversation(conversationId: string, connectionId: st
     new DeleteCommand({
       TableName: TableNames.connections,
       Key: { conversationId, connectionId },
-    }),
+    })
   )
 }
 
@@ -36,7 +36,7 @@ export async function getConnectionIdsForConversation(conversationId: string): P
       KeyConditionExpression: 'conversationId = :conversationId',
       ExpressionAttributeValues: { ':conversationId': conversationId },
       ProjectionExpression: 'connectionId',
-    }),
+    })
   )
   return (result.Items ?? []).map((item) => item.connectionId as string)
 }
@@ -49,16 +49,16 @@ export async function rememberConnectionUser(connectionId: string, userId: strin
       new PutCommand({
         TableName: TableNames.connectionUsers,
         Item: { connectionId, userId, connectedAt: new Date().toISOString(), expiresAt: expiresAt() },
-      }),
+      })
     ),
-    ddb.send(new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId, expiresAt: expiresAt() } })),
+    ddb.send(
+      new PutCommand({ TableName: TableNames.userConnections, Item: { userId, connectionId, expiresAt: expiresAt() } })
+    ),
   ])
 }
 
 export async function getConnectionUser(connectionId: string): Promise<string | null> {
-  const result = await ddb.send(
-    new GetCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } }),
-  )
+  const result = await ddb.send(new GetCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } }))
   return (result.Item?.userId as string | undefined) ?? null
 }
 
@@ -80,7 +80,7 @@ export async function getConnectionIdsForUser(userId: string): Promise<string[]>
       KeyConditionExpression: 'userId = :userId',
       ExpressionAttributeValues: { ':userId': userId },
       ProjectionExpression: 'connectionId',
-    }),
+    })
   )
   return (result.Items ?? []).map((item) => item.connectionId as string)
 }

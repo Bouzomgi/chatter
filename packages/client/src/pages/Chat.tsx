@@ -27,8 +27,8 @@ export default function Chat() {
   } = useChat()
 
   const participants = activeConversation?.participants ?? pendingUsers
-  const displayName = formatParticipantNames(participants.map(p => p.username))
-  const anyOnline = activeConversation?.participants.some(p => onlineUserIds.has(p.id)) ?? false
+  const displayName = formatParticipantNames(participants.map((p) => p.username))
+  const anyOnline = activeConversation?.participants.some((p) => onlineUserIds.has(p.id)) ?? false
 
   return (
     <div className="flex h-full w-full" data-socket-connected={socketConnected ? 'true' : 'false'}>
@@ -37,7 +37,7 @@ export default function Chat() {
         users={state.users}
         activeConversationId={state.activeConversationId}
         showUserList={state.showUserList}
-        pendingUserIds={new Set(pendingUsers.map(u => u.id))}
+        pendingUserIds={new Set(pendingUsers.map((u) => u.id))}
         onSelectConversation={selectConversation}
         onTogglePendingUser={togglePendingUser}
         onToggleUserList={handleToggleUserList}
@@ -58,7 +58,11 @@ export default function Chat() {
             </div>
             {activeConversation ? (
               activeMessages === null && activeHistoryFailed ? (
-                <div data-testid="messages-error" role="alert" className="flex-1 flex flex-col items-center justify-center gap-3 text-[18px]">
+                <div
+                  data-testid="messages-error"
+                  role="alert"
+                  className="flex-1 flex flex-col items-center justify-center gap-3 text-[18px]"
+                >
                   <span>Could not load messages</span>
                   <button
                     type="button"
@@ -87,9 +91,7 @@ export default function Chat() {
             <MessageInput onSend={sendMessage} />
           </>
         ) : state.loaded ? (
-          <div className="flex-1 flex items-center justify-center text-gray-400 text-[18px]">
-            select a conversation
-          </div>
+          <div className="flex-1 flex items-center justify-center text-gray-400 text-[18px]">select a conversation</div>
         ) : null}
       </div>
     </div>

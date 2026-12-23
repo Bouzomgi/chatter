@@ -8,8 +8,11 @@ let mockPathname = '/'
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
   useLocation: () => ({ pathname: mockPathname }),
-  Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) =>
-    <a href={to} {...props}>{children}</a>,
+  Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
 }))
 
 const mockSetUser = vi.fn()

@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
-import { BatchWriteCommand, DeleteCommand, DynamoDBDocumentClient, QueryCommand, ScanCommand } from '@aws-sdk/lib-dynamodb'
+import {
+  BatchWriteCommand,
+  DeleteCommand,
+  DynamoDBDocumentClient,
+  QueryCommand,
+  ScanCommand,
+} from '@aws-sdk/lib-dynamodb'
 import { cleanupE2eUsers, isE2eUser, type Tables } from './cleanupE2eUsers.js'
 
 const client = DynamoDBDocumentClient.from(new DynamoDBClient({}))
@@ -26,12 +32,16 @@ const real = { userId: 'ur', username: 'demo', email: 'demo@example.com' }
 function setup(
   members: Record<string, string[]>,
   userConversations: Record<string, string[]>,
-  accounts: object[] = [a, b, real],
+  accounts: object[] = [a, b, real]
 ) {
   ddbMock.on(ScanCommand).resolves({ Items: accounts })
   ddbMock.on(QueryCommand).callsFake((input) => {
     if (input.IndexName === 'ByUserIndex') {
-      return { Items: (userConversations[input.ExpressionAttributeValues[':u']] ?? []).map((conversationId) => ({ conversationId })) }
+      return {
+        Items: (userConversations[input.ExpressionAttributeValues[':u']] ?? []).map((conversationId) => ({
+          conversationId,
+        })),
+      }
     }
     if (input.TableName === 'participants') {
       return { Items: members[input.ExpressionAttributeValues[':c']].map((userId) => ({ userId })) }
@@ -43,7 +53,10 @@ function setup(
 }
 
 const deletes = (table: string) =>
-  ddbMock.commandCalls(DeleteCommand).filter((c) => c.args[0].input.TableName === table).map((c) => c.args[0].input.Key)
+  ddbMock
+    .commandCalls(DeleteCommand)
+    .filter((c) => c.args[0].input.TableName === table)
+    .map((c) => c.args[0].input.Key)
 
 beforeEach(() => ddbMock.reset())
 
@@ -84,7 +97,11 @@ describe('cleanupE2eUsers', () => {
   it('leaves alone e2e users tied to a real account, including through other e2e users', async () => {
     // ua talks to a real account (c1) and to ub (c2), so both stay. uc and ud
     // only talk to each other (c3), so they go.
-    setup({ c1: ['ua', 'ur'], c2: ['ua', 'ub'], c3: ['uc', 'ud'] }, { ua: ['c1', 'c2'], ub: ['c2'], uc: ['c3'], ud: ['c3'] }, [a, b, c, d, real])
+    setup(
+      { c1: ['ua', 'ur'], c2: ['ua', 'ub'], c3: ['uc', 'ud'] },
+      { ua: ['c1', 'c2'], ub: ['c2'], uc: ['c3'], ud: ['c3'] },
+      [a, b, c, d, real]
+    )
 
     const result = await cleanupE2eUsers(client, T, { dryRun: false })
 

@@ -73,7 +73,7 @@ export async function createUser(input: {
             },
           },
         ],
-      }),
+      })
     )
   } catch (err) {
     if (err instanceof TransactionCanceledException) {
@@ -93,7 +93,7 @@ export async function getUserById(userId: string): Promise<User | null> {
 // Usernames are unique case-insensitively, so the lookup table is keyed lowercase.
 export async function getUserByUsername(username: string): Promise<User | null> {
   const lookup = await ddb.send(
-    new GetCommand({ TableName: TableNames.usersByUsername, Key: { username: username.toLowerCase() } }),
+    new GetCommand({ TableName: TableNames.usersByUsername, Key: { username: username.toLowerCase() } })
   )
   const userId = (lookup.Item as { userId: string } | undefined)?.userId
   return userId ? getUserById(userId) : null
@@ -104,7 +104,7 @@ export async function getUsersByIds(userIds: string[]): Promise<User[]> {
   const result = await ddb.send(
     new BatchGetCommand({
       RequestItems: { [TableNames.users]: { Keys: userIds.map((userId) => ({ userId })) } },
-    }),
+    })
   )
   return (result.Responses?.[TableNames.users] as User[] | undefined) ?? []
 }
@@ -135,7 +135,7 @@ export async function updateAvatarIndex(userId: string, avatarIndex: number): Pr
       UpdateExpression: 'SET avatarIndex = :avatarIndex',
       ExpressionAttributeValues: { ':avatarIndex': avatarIndex },
       ReturnValues: 'ALL_NEW',
-    }),
+    })
   )
   return result.Attributes as User
 }

@@ -10,7 +10,7 @@ async function readParameter(name: string): Promise<string | undefined> {
 // cold start. JWT_SECRET is for local runs and tests; the param wins.
 export async function loadJwtSecret(
   env: NodeJS.ProcessEnv,
-  fetchParameter: (name: string) => Promise<string | undefined> = readParameter,
+  fetchParameter: (name: string) => Promise<string | undefined> = readParameter
 ): Promise<string> {
   if (env.JWT_SECRET_PARAM) return validateJwtSecret(await fetchParameter(env.JWT_SECRET_PARAM))
   return validateJwtSecret(env.JWT_SECRET)

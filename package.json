@@ -12,7 +12,8 @@
     "test": "pnpm -r run test",
     "coverage": "pnpm -r run coverage",
     "lint": "pnpm -r run lint",
-    "format": "prettier --write ."
+    "format": "prettier --write \"packages/**/*.{ts,tsx,js,css,json,html}\"",
+    "format:check": "prettier --check \"packages/**/*.{ts,tsx,js,css,json,html}\""
   },
   "devDependencies": {
     "eslint": "^10.17.0",

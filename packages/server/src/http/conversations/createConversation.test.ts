@@ -24,7 +24,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-1'] } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
     expect(result).toMatchObject({ statusCode: 400 })
   })
@@ -35,7 +35,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['ghost'] } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
     expect(result).toMatchObject({ statusCode: 404 })
   })
@@ -50,7 +50,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 201 })
@@ -75,7 +75,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     const { id } = JSON.parse((result as { body: string }).body)
@@ -88,7 +88,7 @@ describe('createConversation handler', () => {
         expect.objectContaining({ conversationId: id, connectionId: 'conn-a' }),
         expect.objectContaining({ conversationId: id, connectionId: 'conn-b1' }),
         expect.objectContaining({ conversationId: id, connectionId: 'conn-b2' }),
-      ]),
+      ])
     )
     expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toMatchObject({ TableName: 'UserConnectionsTableTest' })
   })
@@ -106,7 +106,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 201 })
@@ -124,9 +124,11 @@ describe('createConversation handler', () => {
         message: 'cancelled',
         $metadata: {},
         CancellationReasons: [{ Code: 'ConditionalCheckFailed' }],
-      }),
+      })
     )
-    ddbMock.on(GetCommand, { TableName: 'ConversationsByKeyTableTest' }).resolves({ Item: { conversationId: 'convo-1' } })
+    ddbMock
+      .on(GetCommand, { TableName: 'ConversationsByKeyTableTest' })
+      .resolves({ Item: { conversationId: 'convo-1' } })
     ddbMock
       .on(GetCommand, { TableName: 'ConversationsTableTest' })
       .resolves({ Item: { conversationId: 'convo-1', createdAt: '2026-01-01T00:00:00.000Z' } })
@@ -134,7 +136,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 200 })
@@ -151,7 +153,7 @@ describe('createConversation handler', () => {
         message: 'cancelled',
         $metadata: {},
         CancellationReasons: [{ Code: 'ConditionalCheckFailed' }],
-      }),
+      })
     )
     ddbMock
       .on(GetCommand, { TableName: 'ConversationsByKeyTableTest' })
@@ -163,7 +165,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 200 })
@@ -173,11 +175,7 @@ describe('createConversation handler', () => {
 
   it('rejects a missing or empty participant list with 400', async () => {
     for (const body of [{}, { participantIds: [] }, { participantIds: [''] }]) {
-      const result = await handler(
-        fakeEvent({ cookies: [`token=${token}`], body }),
-        {} as never,
-        () => undefined,
-      )
+      const result = await handler(fakeEvent({ cookies: [`token=${token}`], body }), {} as never, () => undefined)
       expect(result).toMatchObject({ statusCode: 400 })
     }
   })
@@ -188,7 +186,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 400 })
@@ -207,7 +205,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 201 })
@@ -223,7 +221,7 @@ describe('createConversation handler', () => {
     const result = await handler(
       fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2', 'user-2'] } }),
       {} as never,
-      () => undefined,
+      () => undefined
     )
 
     expect(result).toMatchObject({ statusCode: 201 })
@@ -233,10 +231,12 @@ describe('createConversation handler', () => {
   })
 
   it('surfaces a transaction failure that is not "already exists"', async () => {
-    ddbMock.on(BatchGetCommand).resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
-    ddbMock.on(TransactWriteCommand).rejects(
-      new TransactionCanceledException({ message: 'cancelled', $metadata: {}, CancellationReasons: [] }),
-    )
+    ddbMock
+      .on(BatchGetCommand)
+      .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+    ddbMock
+      .on(TransactWriteCommand)
+      .rejects(new TransactionCanceledException({ message: 'cancelled', $metadata: {}, CancellationReasons: [] }))
     // The lookup that would find the existing conversation finds nothing.
     ddbMock.on(GetCommand).resolves({})
 
@@ -244,8 +244,8 @@ describe('createConversation handler', () => {
       handler(
         fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
         {} as never,
-        () => undefined,
-      ),
+        () => undefined
+      )
     ).rejects.toThrow('failed to create or locate conversation')
   })
 })

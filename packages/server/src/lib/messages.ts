@@ -24,7 +24,11 @@ function fromItem({ sortKey, ...message }: MessageItem): MessageWithCursor {
 
 // sortKey is `${createdAt}#${id}`: ISO-8601 sorts correctly as a string, so no
 // separate index is needed. Live and fetched messages both carry it as `cursor`.
-export async function createMessage(conversationId: string, senderId: string, body: string): Promise<MessageWithCursor> {
+export async function createMessage(
+  conversationId: string,
+  senderId: string,
+  body: string
+): Promise<MessageWithCursor> {
   const message: Message = {
     conversationId,
     id: randomUUID(),
@@ -38,7 +42,7 @@ export async function createMessage(conversationId: string, senderId: string, bo
     new PutCommand({
       TableName: TableNames.messages,
       Item: { ...message, sortKey },
-    }),
+    })
   )
 
   return { ...message, cursor: sortKey }
@@ -52,7 +56,7 @@ export async function getLatestMessage(conversationId: string): Promise<MessageW
       ExpressionAttributeValues: { ':conversationId': conversationId },
       ScanIndexForward: false,
       Limit: 1,
-    }),
+    })
   )
   const item = result.Items?.[0] as MessageItem | undefined
   return item ? fromItem(item) : null
@@ -63,7 +67,7 @@ export async function getLatestMessage(conversationId: string): Promise<MessageW
 export async function listMessages(
   conversationId: string,
   limit: number,
-  beforeCursor?: string,
+  beforeCursor?: string
 ): Promise<{ messages: MessageWithCursor[]; hasMore: boolean }> {
   const result = await ddb.send(
     new QueryCommand({
@@ -77,7 +81,7 @@ export async function listMessages(
       },
       ScanIndexForward: false,
       Limit: limit + 1,
-    }),
+    })
   )
 
   const items = (result.Items ?? []) as MessageItem[]

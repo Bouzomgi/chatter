@@ -10,13 +10,21 @@ function Bomb(): never {
 
 describe('ErrorBoundary', () => {
   it('renders children when there is no error', () => {
-    render(<ErrorBoundary><span>ok</span></ErrorBoundary>)
+    render(
+      <ErrorBoundary>
+        <span>ok</span>
+      </ErrorBoundary>
+    )
     expect(screen.getByText('ok')).toBeDefined()
   })
 
   it('renders fallback UI when a child throws', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    render(<ErrorBoundary><Bomb /></ErrorBoundary>)
+    render(
+      <ErrorBoundary>
+        <Bomb />
+      </ErrorBoundary>
+    )
     expect(screen.getByText('something went wrong')).toBeDefined()
     expect(screen.getByRole('button', { name: 'go home' })).toBeDefined()
     spy.mockRestore()
@@ -32,7 +40,11 @@ describe('ErrorBoundary', () => {
     })
     Object.defineProperty(window.location, 'href', { set: assignSpy, get: () => '', configurable: true })
 
-    render(<ErrorBoundary><Bomb /></ErrorBoundary>)
+    render(
+      <ErrorBoundary>
+        <Bomb />
+      </ErrorBoundary>
+    )
     fireEvent.click(screen.getByRole('button', { name: 'go home' }))
     expect(assignSpy).toHaveBeenCalledWith('/')
     spy.mockRestore()

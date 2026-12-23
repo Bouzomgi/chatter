@@ -30,7 +30,11 @@ export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] =
 }
 
 export function issueWsTicket(userId: string, expiresIn: SignOptions['expiresIn'] = '60s'): string {
-  return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, audience: WS_AUDIENCE, algorithm: ALGORITHM })
+  return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), {
+    expiresIn,
+    audience: WS_AUDIENCE,
+    algorithm: ALGORITHM,
+  })
 }
 
 // Always Secure: the session must never travel over plain HTTP. SameSite=Strict

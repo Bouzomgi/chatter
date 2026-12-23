@@ -93,7 +93,7 @@ export async function createSessions(browser: Browser, ...labels: string[]): Pro
       const user = newUser(label)
       await register(page, user)
       return { user, context, page }
-    }),
+    })
   )
 }
 

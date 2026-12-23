@@ -5,7 +5,12 @@ import {
   PostToConnectionCommand,
 } from '@aws-sdk/client-apigatewaymanagementapi'
 import type { APIGatewayProxyWebsocketEventV2, APIGatewayProxyWebsocketHandlerV2 } from 'aws-lambda'
-import { forgetConnectionUser, getConnectionIdsForConversation, getConnectionUser, leaveConversation } from '../lib/connections.js'
+import {
+  forgetConnectionUser,
+  getConnectionIdsForConversation,
+  getConnectionUser,
+  leaveConversation,
+} from '../lib/connections.js'
 import { parseJsonBody } from '../lib/http.js'
 import { createMessage } from '../lib/messages.js'
 import { isParticipant, markUnreadForOthers } from '../lib/participants.js'
@@ -64,7 +69,7 @@ async function broadcast(
   client: ApiGatewayManagementApiClient,
   conversationId: string,
   senderConnectionId: string,
-  payload: unknown,
+  payload: unknown
 ): Promise<void> {
   const listenerIds = await getConnectionIdsForConversation(conversationId)
   const connectionIds = [...new Set([...listenerIds, senderConnectionId])]
@@ -81,6 +86,6 @@ async function broadcast(
         }
         console.error('could not deliver message to connection', connectionId, err)
       }
-    }),
+    })
   )
 }
