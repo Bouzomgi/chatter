@@ -4,6 +4,7 @@ import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/li
 import { ddb } from './dynamo.js'
 import {
   forgetConnectionUser,
+  joinConversation,
   getConnectionIdsForUser,
   joinUsersConnectionsToConversation,
   rememberConnectionUser,
@@ -51,9 +52,9 @@ describe('joinUsersConnectionsToConversation', () => {
     expect(items).toHaveLength(3)
     expect(items).toEqual(
       expect.arrayContaining([
-        { conversationId: 'convo-1', connectionId: 'a' },
-        { conversationId: 'convo-1', connectionId: 'b' },
-        { conversationId: 'convo-1', connectionId: 'c' },
+        expect.objectContaining({ conversationId: 'convo-1', connectionId: 'a' }),
+        expect.objectContaining({ conversationId: 'convo-1', connectionId: 'b' }),
+        expect.objectContaining({ conversationId: 'convo-1', connectionId: 'c' }),
       ]),
     )
   })
@@ -79,7 +80,7 @@ describe('remembering and forgetting a connection', () => {
       connectionId: 'conn-1',
       userId: 'user-1',
     })
-    expect(puts.find((p) => p.TableName === 'UserConnectionsTableTest')?.Item).toEqual({
+    expect(puts.find((p) => p.TableName === 'UserConnectionsTableTest')?.Item).toMatchObject({
       userId: 'user-1',
       connectionId: 'conn-1',
     })
@@ -122,3 +123,34 @@ describe('remembering and forgetting a connection', () => {
   })
 })
 
+
+describe('connection row expiry', () => {
+  const THREE_HOURS = 3 * 60 * 60
+
+  function expectExpiresInAbout3Hours(item: Record<string, unknown>) {
+    const now = Math.floor(Date.now() / 1000)
+    expect(item.expiresAt).toBeGreaterThan(now + THREE_HOURS - 60)
+    expect(item.expiresAt).toBeLessThanOrEqual(now + THREE_HOURS)
+  }
+
+  it('stamps a conversation membership row with an expiry', async () => {
+    ddbMock.on(PutCommand).resolves({})
+
+    await joinConversation('convo-1', 'c1')
+
+    expectExpiresInAbout3Hours(ddbMock.commandCalls(PutCommand)[0].args[0].input.Item!)
+  })
+
+  it('stamps both user/connection rows with an expiry', async () => {
+    ddbMock.on(PutCommand).resolves({})
+
+    await rememberConnectionUser('c1', 'user-1')
+
+    const puts = ddbMock.commandCalls(PutCommand)
+    expect(puts.map((c) => c.args[0].input.TableName).sort()).toEqual([
+      'ConnectionUsersTableTest',
+      'UserConnectionsTableTest',
+    ])
+    for (const call of puts) expectExpiresInAbout3Hours(call.args[0].input.Item!)
+  })
+})

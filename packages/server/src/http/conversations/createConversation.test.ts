@@ -85,9 +85,9 @@ describe('createConversation handler', () => {
     expect(joined).toHaveLength(3)
     expect(joined).toEqual(
       expect.arrayContaining([
-        { conversationId: id, connectionId: 'conn-a' },
-        { conversationId: id, connectionId: 'conn-b1' },
-        { conversationId: id, connectionId: 'conn-b2' },
+        expect.objectContaining({ conversationId: id, connectionId: 'conn-a' }),
+        expect.objectContaining({ conversationId: id, connectionId: 'conn-b1' }),
+        expect.objectContaining({ conversationId: id, connectionId: 'conn-b2' }),
       ]),
     )
     // It looked the sockets up by user.
