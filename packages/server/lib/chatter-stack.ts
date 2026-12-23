@@ -214,7 +214,6 @@ export class ChatterStack extends Stack {
     usersByUsernameTable.grantReadWriteData(registerFn)
 
     usersTable.grantReadData(loginFn)
-    usersByEmailTable.grantReadData(loginFn)
     usersByUsernameTable.grantReadData(loginFn)
 
     usersTable.grantReadData(meFn)

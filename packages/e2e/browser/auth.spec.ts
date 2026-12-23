@@ -79,22 +79,12 @@ test('a username differing only in case is taken', async ({ browser }) => {
   await expect(second.getByText('username or email taken')).toBeVisible()
 })
 
-test('the email matches whatever its casing or spacing', async ({ page }) => {
-  const user = newUser('case')
-  await register(page, { ...user, email: user.email.toUpperCase() })
-  await logout(page)
-
-  await login(page, { ...user, email: `  ${user.email}  ` })
-
-  await expect(page).toHaveURL(/\/$/)
-})
-
-test('login accepts the username, whatever its casing', async ({ page }) => {
+test('logging in matches the username whatever its casing', async ({ page }) => {
   const user = newUser('byname')
   await register(page, user)
   await logout(page)
 
-  await login(page, { ...user, email: user.username.toUpperCase() })
+  await login(page, { ...user, username: user.username.toUpperCase() })
 
   await expect(page).toHaveURL(/\/$/)
 })

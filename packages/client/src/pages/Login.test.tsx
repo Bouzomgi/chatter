@@ -36,8 +36,8 @@ function renderLogin() {
   return render(<Login />)
 }
 
-function fillForm(email: string, password: string) {
-  fireEvent.change(screen.getByPlaceholderText('email or username'), { target: { id: 'identifier', value: email } })
+function fillForm(username: string, password: string) {
+  fireEvent.change(screen.getByPlaceholderText('username'), { target: { id: 'username', value: username } })
   fireEvent.change(screen.getByPlaceholderText('password'), { target: { id: 'password', value: password } })
 }
 
@@ -48,9 +48,9 @@ function clickSubmit() {
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('Login', () => {
-  it('renders email-or-username and password fields', () => {
+  it('renders username and password fields', () => {
     renderLogin()
-    expect(screen.getByPlaceholderText('email or username')).toBeDefined()
+    expect(screen.getByPlaceholderText('username')).toBeDefined()
     expect(screen.getByPlaceholderText('password')).toBeDefined()
   })
 
@@ -61,9 +61,9 @@ describe('Login', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('shows error when only email is filled', async () => {
+  it('shows error when only username is filled', async () => {
     renderLogin()
-    fillForm('user@example.com', '')
+    fillForm('user', '')
     await act(async () => { clickSubmit() })
     expect(screen.getByText('all fields required')).toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
@@ -76,7 +76,7 @@ describe('Login', () => {
       json: async () => fakeUser,
     })
     renderLogin()
-    fillForm('alice@example.com', 'password')
+    fillForm('alice', 'password')
     await act(async () => { clickSubmit() })
     await waitFor(() => expect(mockSetUser).toHaveBeenCalledWith(fakeUser))
     expect(mockNavigate).toHaveBeenCalledWith('/')
@@ -88,7 +88,7 @@ describe('Login', () => {
       json: async () => ({ error: 'Invalid credentials' }),
     })
     renderLogin()
-    fillForm('alice@example.com', 'wrongpass')
+    fillForm('alice', 'wrongpass')
     await act(async () => { clickSubmit() })
     await waitFor(() => expect(screen.getByText('Invalid credentials')).toBeDefined())
     expect(mockSetUser).not.toHaveBeenCalled()
@@ -100,7 +100,7 @@ describe('Login', () => {
       json: async () => ({}),
     })
     renderLogin()
-    fillForm('alice@example.com', 'wrongpass')
+    fillForm('alice', 'wrongpass')
     await act(async () => { clickSubmit() })
     await waitFor(() => expect(screen.getByText('Invalid credentials')).toBeDefined())
   })
@@ -108,7 +108,7 @@ describe('Login', () => {
   it('shows connection error when fetch throws', async () => {
     fetchMock.mockRejectedValueOnce(new Error('network failure'))
     renderLogin()
-    fillForm('alice@example.com', 'password')
+    fillForm('alice', 'password')
     await act(async () => { clickSubmit() })
     await waitFor(() => expect(screen.getByText('Could not connect to server')).toBeDefined())
   })

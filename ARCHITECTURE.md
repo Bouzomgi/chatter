@@ -112,8 +112,8 @@ Nine tables (plus one GSI), all on-demand. DynamoDB has no unique constraints be
 | Table | Key | Purpose |
 |---|---|---|
 | `Users` | `userId` | User records |
-| `UsersByEmail` | `email` | Uniqueness guard and email login lookup. Written in the same transaction as `Users`. |
-| `UsersByUsername` | `username` | Uniqueness guard and username login lookup. |
+| `UsersByEmail` | `email` | Uniqueness guard. Written in the same transaction as `Users`. |
+| `UsersByUsername` | `username` | Uniqueness guard and login lookup (login is by username). |
 | `Conversations` | `conversationId` | Conversation metadata |
 | `ConversationsByKey` | `participantSetKey` | Uniqueness guard: "does a conversation with exactly this set of people already exist?" |
 | `Participants` | `conversationId` + `userId` | Membership and unread state. GSI `ByUserIndex` (`userId` + `conversationId`, keys only) answers "which conversations is this user in?" |
