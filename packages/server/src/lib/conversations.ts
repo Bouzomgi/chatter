@@ -10,16 +10,14 @@ export interface Conversation {
 
 // Sorting the full participant set into a stable string gives DynamoDB
 // something to key a uniqueness check against — the same "reverse lookup
-// table" trick used for email/username uniqueness in src/lib/users.ts. The
-// original project found an existing conversation with a relational query
-// over the exact participant set; this is the DynamoDB equivalent of that.
+// table" trick used for email/username uniqueness in src/lib/users.ts.
 function participantSetKey(participantIds: string[]): string {
   return [...participantIds].sort().join('#')
 }
 
 // Finds a conversation with this exact participant set, or creates one.
-// Returns the conversation and whether it was newly created (the original
-// route returned 201 for new, 200 for existing).
+// Returns the conversation and whether it was newly created (the route answers
+// 201 for new, 200 for existing).
 export async function findOrCreateConversation(
   participantIds: string[],
 ): Promise<{ conversation: Conversation; isNew: boolean }> {

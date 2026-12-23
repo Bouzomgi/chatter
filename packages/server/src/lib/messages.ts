@@ -62,13 +62,10 @@ export async function getLatestMessage(conversationId: string): Promise<MessageW
   return item ? fromItem(item) : null
 }
 
-// The original project's cursor was a bare message id, looked up via a
-// direct primary-key read (Prisma's `id` was its own top-level key). This
-// table's key is (conversationId, sortKey), so a bare id isn't queryable on
-// its own — the cursor here is the message's own sortKey instead, which the
-// client gets back on every message and echoes as `before` for the next
-// page. One fewer round trip than the original design, at the cost of a
-// slightly different (still opaque) cursor value.
+// The cursor is the message's own sortKey, which the client gets back on every
+// message and echoes as `before` for the next page. A bare message id wouldn't
+// do: the table's key is (conversationId, sortKey), so an id isn't queryable
+// on its own.
 export async function listMessages(
   conversationId: string,
   limit: number,

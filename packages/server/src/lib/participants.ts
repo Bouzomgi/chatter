@@ -18,8 +18,7 @@ export async function isParticipant(conversationId: string, userId: string): Pro
 
 // Which conversations is this user in — the reverse of the table's own key
 // (conversationId, userId), so it queries the ByUserIndex GSI instead of
-// the base table. This is the DynamoDB equivalent of the original project's
-// `prisma.participant.findMany({ where: { userId } })`.
+// the base table.
 export async function getConversationIdsForUser(userId: string): Promise<string[]> {
   const result = await ddb.send(
     new QueryCommand({
@@ -44,10 +43,9 @@ export async function getParticipantsForConversation(conversationId: string): Pr
   return (result.Items ?? []) as Participant[]
 }
 
-// Mirrors the original project's `participant.updateMany({ seen: false })` —
-// called after a message is sent so everyone but the sender sees an unread
-// indicator. No batch-update primitive for this in DynamoDB, so it's one
-// UpdateItem per other participant.
+// Called after a message is sent so everyone but the sender sees an unread
+// indicator. DynamoDB has no batch update for this, so it's one UpdateItem per
+// other participant.
 export async function markUnreadForOthers(conversationId: string, exceptUserId: string): Promise<void> {
   const participants = await getParticipantsForConversation(conversationId)
   await Promise.all(

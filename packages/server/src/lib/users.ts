@@ -121,12 +121,11 @@ export interface UserSummary {
   avatarIndex: number
 }
 
-// No index makes "every user but me" cheap in DynamoDB the way it was with a
-// single indexed SQL query — this is a full table scan. Fine at this app's
-// scale (a personal contact list); would need a different design well before
-// it wasn't. Deliberately narrower than PublicUser — this list is visible to
-// any authenticated user, so it excludes email the way the original route's
-// `select` clause did.
+// No index makes "every user but me" cheap in DynamoDB, so this is a full
+// table scan. Fine at this app's scale (a personal contact list); it needs a
+// different design long before the user base is large (see #69). Deliberately
+// narrower than PublicUser: this list is visible to any authenticated user, so
+// it leaves out the email.
 export async function listUsersExcept(userId: string): Promise<UserSummary[]> {
   const result = await ddb.send(new ScanCommand({ TableName: TableNames.users }))
   const users = ((result.Items as User[] | undefined) ?? [])

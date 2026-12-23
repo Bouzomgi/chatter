@@ -2,7 +2,7 @@
 // vars. Pure (takes the env as an argument) so bin/app.ts stays logic-free
 // and this can be unit tested.
 //
-//   STAGE unset / "prod"  -> the production stack, exactly as it always was
+//   STAGE unset / "prod"  -> the production stack
 //   STAGE=<anything else> -> an isolated sibling stack, e.g. ChatterStack-staging
 
 export interface StageConfig {

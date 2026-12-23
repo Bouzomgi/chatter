@@ -22,18 +22,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export interface ChatterStackProps extends StackProps {
   /**
-   * Signs and verifies auth JWTs. Defaults to an obviously-fake value so
-   * `cdk synth` works in CI with no secrets configured — a real deploy must
-   * override this (see the deploy pipeline step in CLAUDE.md's roadmap).
-   */
-  /**
    * Custom domain (e.g. `chitchatter.link` or `staging.chitchatter.link`) to
    * serve the client from. Must be the apex of a Route 53 hosted zone in this
    * account, or a name inside the zone given by `zoneName`. When set, the
    * stack issues a DNS-validated certificate, attaches it to the
-   * distribution, and adds alias records. Requires the
-   * stack to be deployed to us-east-1 (CloudFront only accepts certs there)
-   * with a concrete `env`, since the zone is looked up at synth time.
+   * distribution, and adds alias records. Requires the stack to be deployed
+   * to us-east-1 (CloudFront only accepts certs there) with a concrete `env`,
+   * since the zone is looked up at synth time.
    */
   domainName?: string
   /**
@@ -51,14 +46,12 @@ export interface ChatterStackProps extends StackProps {
   stage?: string
 }
 
-// Table shapes mirror the data model in the Lambda design doc. Fields land
-// as each feature is built — this stack starts with just the keys.
 export class ChatterStack extends Stack {
   constructor(scope: Construct, id: string, props: ChatterStackProps) {
     super(scope, id, props)
 
     const stage = props.stage ?? 'prod'
-    // Prod stays untagged so its template is unchanged by this feature.
+    // Prod stays untagged.
     if (stage !== 'prod') Tags.of(this).add('stage', stage)
 
     // --- Data layer ---
@@ -89,7 +82,7 @@ export class ChatterStack extends Stack {
     // DynamoDB has no unique-constraint concept outside of primary keys, so
     // email/username uniqueness is enforced by conditionally writing to
     // these reverse-lookup tables inside the same transaction as the user
-    // record (see src/lib/users.ts). They also make login-by-email a single
+    // record (see src/lib/users.ts). UsersByUsername also makes login a single
     // lookup instead of a table scan.
     const usersByEmailTable = new dynamodb.Table(this, 'UsersByEmailTable', {
       ...tableDefaults,
@@ -143,9 +136,8 @@ export class ChatterStack extends Stack {
       timeToLiveAttribute: 'expiresAt',
     })
 
-    // No Socket.io equivalent — exists because $disconnect only gets a bare
-    // connectionId and needs a way back to the user (and from there, the
-    // conversations) it belonged to.
+    // Exists because $disconnect only gets a bare connectionId and needs a way
+    // back to the user (and from there, the conversations) it belonged to.
     const connectionUsersTable = new dynamodb.Table(this, 'ConnectionUsersTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
@@ -427,10 +419,8 @@ export class ChatterStack extends Stack {
     // --- Static client hosting ---
     // CDK only provisions the bucket and distribution — the actual build
     // artifacts are synced in by the deploy workflow (aws s3 sync + a
-    // CloudFront invalidation), not by CDK itself. That decouples "infra
-    // changed" deploys from "client code changed" deploys, and avoids the
-    // ordering problem of needing the client already built (with this
-    // stack's own API URLs baked in) before this stack finishes deploying.
+    // CloudFront invalidation), not by CDK itself, so "infra changed" and
+    // "client code changed" are separate steps.
     const clientBucket = new s3.Bucket(this, 'ClientBucket', {
       removalPolicy: RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
@@ -566,8 +556,8 @@ export class ChatterStack extends Stack {
     }
 
     // --- Outputs ---
-    // Consumed by the deploy workflow: build the client against the API
-    // URLs, then sync it to the bucket and invalidate the distribution.
+    // The deploy workflow reads the bucket and distribution to sync the client
+    // and invalidate the cache, and the smoke tests read the URLs.
     new CfnOutput(this, 'HttpApiUrl', { value: httpApi.apiEndpoint })
     new CfnOutput(this, 'WebSocketUrl', { value: webSocketStage.url })
     new CfnOutput(this, 'ClientBucketName', { value: clientBucket.bucketName })

@@ -55,9 +55,8 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   return { statusCode: 200, body: 'sent' }
 }
 
-// The serverless stand-in for `io.to(conversationId).emit()` — Socket.io's
-// room broadcast is one call; here it's a query for who's listening plus a
-// postToConnection loop. A connection that's gone stale (closed without a
+// Delivers a message to everyone listening to the conversation: a query for
+// who's listening, then a postToConnection loop. A connection that's gone stale (closed without a
 // clean $disconnect) gets cleaned out of both tables when it 410s. Any other
 // delivery failure is logged and skipped: the message is already saved, so
 // failing the whole send would make the sender retry and store it twice, and

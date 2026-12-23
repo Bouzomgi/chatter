@@ -9,8 +9,7 @@ export interface AuthPayload {
 // The WebSocket ticket is signed with the same secret and carries the same
 // userId as a session token, so it gets a distinct audience: a ticket is only
 // good for opening a socket, and a session token is never accepted as one.
-// Session tokens carry no audience, which keeps every cookie issued before
-// this existed valid.
+// Session tokens carry no audience.
 const WS_AUDIENCE = 'ws'
 
 // Tokens are signed and verified with HMAC-SHA256 only. Verification names the
@@ -40,14 +39,12 @@ export function issueWsTicket(userId: string, expiresIn: SignOptions['expiresIn'
   return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, audience: WS_AUDIENCE, algorithm: ALGORITHM })
 }
 
-// Mirrors the original project's COOKIE_OPTS, expressed as a Set-Cookie
-// string — HTTP API's `cookies` response field takes one string per cookie.
+// The session cookie as a Set-Cookie string — HTTP API's `cookies` response
+// field takes one string per cookie.
 //
 // Always Secure: this only ever runs behind HTTPS (CloudFront redirects HTTP,
 // API Gateway serves HTTPS only), and the browser must never send the session
-// over plain HTTP. (The original Express project made this conditional on
-// NODE_ENV to allow http://localhost; Lambda doesn't set NODE_ENV, so that
-// condition was always false in every deployed environment.)
+// over plain HTTP.
 //
 // SameSite=Strict works because the API is served from the client's own
 // origin (CloudFront routes /api/* to API Gateway) — it would be rejected on
@@ -93,9 +90,9 @@ export function verifyWsTicket(token: string | undefined | null): AuthPayload | 
   }
 }
 
-// Stands in for the original project's requireAuth middleware. There's no
-// middleware chain in a Lambda handler, so each authenticated handler calls
-// this directly and returns 401 itself if it comes back null.
+// Reads the session from a request's cookies, or null if there isn't a valid
+// one. Handlers use `withAuth` (withAuth.ts), which calls this and returns the
+// 401 itself.
 export function verifyRequest(event: APIGatewayProxyEventV2): AuthPayload | null {
   return verifyToken(extractToken(event.cookies))
 }

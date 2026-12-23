@@ -2,10 +2,9 @@ import type { APIGatewayProxyEventV2, APIGatewayProxyHandlerV2, APIGatewayProxyS
 import { verifyRequest, type AuthPayload } from './auth.js'
 import { json } from './http.js'
 
-// The REST equivalent of the original project's requireAuth middleware —
-// plain function composition instead of a middleware chain, since Lambda
-// handlers don't have one. Wrap a handler in this once instead of repeating
-// the "verify or 401" check in every protected route.
+// Wraps a handler so it only runs for a valid session: it verifies the cookie,
+// answers 401 otherwise, and passes the user on. Saves repeating that check in
+// every protected route.
 export function withAuth(
   handler: (event: APIGatewayProxyEventV2, auth: AuthPayload) => Promise<APIGatewayProxyStructuredResultV2>,
 ): APIGatewayProxyHandlerV2 {

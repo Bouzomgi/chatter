@@ -13,10 +13,9 @@ function expiresAt(): number {
   return Math.floor(Date.now() / 1000) + CONNECTION_TTL_SECONDS
 }
 
-// ConnectionsTable (conversationId, connectionId) is Socket.io's room
-// membership made durable — "who's currently listening to this
-// conversation." $connect populates it, $disconnect clears it, and the
-// sendMessage Lambda (step 4) queries it to fan out.
+// ConnectionsTable (conversationId, connectionId) answers "who's currently
+// listening to this conversation." $connect populates it, $disconnect clears
+// it, and the sendMessage Lambda queries it to fan out.
 export async function joinConversation(conversationId: string, connectionId: string): Promise<void> {
   await ddb.send(
     new PutCommand({
@@ -35,8 +34,7 @@ export async function leaveConversation(conversationId: string, connectionId: st
   )
 }
 
-// Who's listening to this conversation right now — this is the manual
-// fan-out list that stands in for Socket.io's `io.to(room).emit()`.
+// Who's listening to this conversation right now: the fan-out list.
 export async function getConnectionIdsForConversation(conversationId: string): Promise<string[]> {
   const result = await ddb.send(
     new QueryCommand({
@@ -49,9 +47,9 @@ export async function getConnectionIdsForConversation(conversationId: string): P
   return (result.Items ?? []).map((item) => item.connectionId as string)
 }
 
-// ConnectionUsersTable (connectionId -> userId) has no Socket.io equivalent —
-// it exists because $disconnect only gets a connectionId, and there's
-// nothing else that maps a bare connectionId back to the user it belongs to.
+// ConnectionUsersTable (connectionId -> userId) exists because $disconnect
+// only gets a connectionId, and nothing else maps a bare connectionId back to
+// the user it belongs to.
 //
 // UserConnectionsTable (userId, connectionId) is its mirror image: "which
 // sockets does this user have open right now." Creating a conversation needs
