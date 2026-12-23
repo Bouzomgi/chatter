@@ -1,20 +1,17 @@
 import { API_BASE_URL } from './config.js'
 
 // `any`, not `unknown` — callers each know their own event's payload shape
-// (message:new gets a Message, presence events get their own shape, etc.),
-// the same way socket.io-client's own listener types work. A shared union of
-// every event's payload would be more precise but isn't worth it for the
-// handful of events this app has.
+// (message:new gets a Message, presence events get their own shape, etc.). A
+// shared union of every event's payload would be more precise but isn't worth
+// it for the handful of events this app has.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Listener = (payload: any) => void
 
 const MAX_RECONNECT_DELAY_MS = 15000
 
-// Stands in for socket.io-client against a plain API Gateway WebSocket API.
-// Exposes the same on/off/connect/disconnect surface the rest of the app
-// already uses, so socket.tsx and useChat.ts barely change — everything
-// socket.io did automatically (auth handshake, reconnect with backoff) is
-// implemented by hand here instead.
+// A small client for a plain API Gateway WebSocket API: on/off/connect/
+// disconnect, plus the auth handshake and reconnect with backoff, which the
+// browser's WebSocket doesn't do on its own.
 class ManagedSocket {
   private ws: WebSocket | null = null
   private listeners: Record<string, Listener[]> = {}

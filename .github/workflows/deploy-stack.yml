@@ -1,9 +1,9 @@
 name: Deploy stack
 
 # Deploys one environment end to end — infra, client build, S3 sync, cache
-# invalidation, smoke tests. Called by pr.yml (staging, on every PR) and
-# deploy.yml (staging, then prod on merge to main), so both environments go
-# through exactly the same steps.
+# invalidation, smoke tests (plus, on non-prod, the browser tests and their
+# cleanup). Called by pr.yml (staging, on every PR) and deploy.yml (prod, on
+# merge to main), so both environments go through the same steps.
 on:
   workflow_call:
     inputs:

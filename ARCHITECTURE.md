@@ -127,7 +127,7 @@ The three connection tables set an `expiresAt` (3 hours) as a TTL, so rows from 
 
 ## Realtime message flow
 
-This replaces Socket.io's `io.to(room).emit()`, which is one call in the original server but a query plus a loop here.
+Delivery to a conversation is a query for who's listening plus a `postToConnection` loop, since API Gateway has no room-broadcast call.
 
 ```mermaid
 sequenceDiagram

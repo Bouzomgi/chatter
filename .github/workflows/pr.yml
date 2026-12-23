@@ -56,7 +56,7 @@ jobs:
           echo "results: $RESULTS"
           for r in $RESULTS; do [ "$r" = "success" ] || exit 1; done
 
-  # Deploys the PR to the shared staging stack and smoke-tests it, so infra and
+  # Deploys the PR to the shared staging stack and runs the smoke and browser tests, so infra and
   # client changes are proven against real AWS before they can merge. Not run
   # for fork PRs, which don't get repo secrets (and shouldn't get AWS access);
   # for Dependabot PRs the deploy job is skipped (see `skip` below).

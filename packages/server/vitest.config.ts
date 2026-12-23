@@ -11,15 +11,13 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],
       // With `include` set, files no test imports show up as 0% instead of
-      // vanishing (this replaced the old `all: true` option in Vitest 4).
+      // vanishing.
       // Only src/ is measured: the CDK stack in lib/ is checked by template
       // assertions (src/infra), which line coverage doesn't describe well.
       include: ['src/**'],
       exclude: ['src/**/*.test.ts', 'src/**/*.d.ts'],
       // A floor just under where we are, so coverage can't quietly slide; not
-      // a target to chase. Global, not per file. Branches re-baselined for
-      // Vitest 4, whose V8 coverage maps back to source more strictly and reads
-      // lower for the same tests (was 90, measured ~92.5 under Vitest 2).
+      // a target to chase. Global, not per file.
       thresholds: { statements: 90, lines: 90, branches: 85, functions: 90 },
     },
     env: {

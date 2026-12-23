@@ -70,9 +70,6 @@ export async function reloadAndReconnect(page: Page) {
   await waitForSocket(page)
 }
 
-// ---------------------------------------------------------------------------
-// Auth
-
 export async function login(page: Page, user: TestUser) {
   await page.goto('/login')
   await page.getByPlaceholder('username').fill(user.username)
@@ -84,9 +81,6 @@ export async function logout(page: Page) {
   await page.getByRole('button', { name: 'log out' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }
-
-// ---------------------------------------------------------------------------
-// Several users at once
 
 export interface Session {
   user: TestUser
@@ -108,9 +102,6 @@ export async function createSessions(browser: Browser, ...labels: string[]): Pro
     }),
   )
 }
-
-// ---------------------------------------------------------------------------
-// Conversations
 
 // Starts one conversation with several users at once and sends the first
 // message. Selecting more than one user in the list makes it a group.

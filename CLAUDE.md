@@ -4,7 +4,7 @@ A rebuild of [chatter-server](https://github.com/Bouzomgi/chatter-server)'s back
 
 ## Development workflow
 
-Same discipline as the original project: `main` is protected — every feature lands on its own branch, opens a PR, and **must pass CI before merging**. Nothing gets merged on faith; by the time a feature reaches `main`, CI has already proven it typechecks, lints, has passing tests, and (for infra changes) synthesizes cleanly.
+`main` is protected — every feature lands on its own branch, opens a PR, and **must pass CI before merging**. Nothing gets merged on faith; by the time a feature reaches `main`, CI has already proven it typechecks, lints, has passing tests, and (for infra changes) synthesizes cleanly.
 
 1. Branch per feature/step (see roadmap below).
 2. Push, open a PR.
