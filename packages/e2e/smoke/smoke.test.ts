@@ -7,10 +7,8 @@ import { API_URL, CLIENT_URL, WS_URL } from './env.js'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// Right after a deploy, CloudFront may still be serving the previous (or, on
-// a fresh bucket, no) build until its cache invalidation lands. The deploy
-// role can create invalidations but not read them, so instead of waiting on
-// one, retry briefly.
+// Right after a deploy CloudFront may still serve the previous (or no) build
+// until its invalidation lands. The deploy role can't read invalidations, so retry.
 async function fetchEventually(url: string, accept: (res: Response) => boolean, timeoutMs = 150_000): Promise<Response> {
   const deadline = Date.now() + timeoutMs
   for (;;) {
@@ -34,9 +32,8 @@ describe('security headers', () => {
   })
 })
 
-// Set by the deploy for non-prod stages. Proves the live site is the build
-// just deployed (not a stale CloudFront copy). Skipped when unset (prod,
-// which deliberately carries no commit).
+// Set by the deploy for non-prod stages, to prove the site isn't a stale
+// CloudFront copy. Skipped when unset (prod carries no commit).
 const EXPECTED_COMMIT = process.env.EXPECTED_COMMIT
 
 describe.skipIf(!EXPECTED_COMMIT)('deployed commit', () => {
@@ -81,9 +78,7 @@ describe('API', () => {
     expect(res.status).toBe(401)
   })
 
-  // The REST API is reached through the client's own origin (CloudFront
-  // routes /api/* to API Gateway), so a login cookie is first-party. This
-  // guards the routing, which is easy to get subtly wrong.
+  // /api/* routing must stay same-origin so the login cookie is first-party.
   it('is served from the same origin as the client', () => {
     expect(new URL(API_URL).origin).toBe(new URL(CLIENT_URL).origin)
   })
@@ -123,9 +118,8 @@ describe('WebSocket', () => {
         ws.close()
         resolve('opened')
       })
-      // The $connect route returns 401, which API Gateway turns into a
-      // refused HTTP handshake. Require that specific answer: a bare
-      // connection error (wrong host, DNS failure, timeout) must not pass.
+      // $connect's 401 becomes a refused handshake. Require that: a bare
+      // connection error (wrong host, DNS, timeout) must not pass.
       ws.on('unexpected-response', (_req, res) => resolve(`http ${res.statusCode}`))
       ws.on('error', (err) => resolve(`error: ${err.message}`))
     })

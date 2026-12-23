@@ -2,12 +2,9 @@ import { test, expect, type Page } from '@playwright/test'
 import { login, openOnlyConversation, threadMessage, waitForSocket } from './helpers.js'
 import { messageBody, seedConversation } from './seed.js'
 
-// Scroll behavior only matters once the thread overflows the screen, and only
-// a real browser lays the page out, so this is checked end to end. The
-// conversation is seeded through the API (see seed.ts) because typing that
-// many messages through the UI would be slow. Each test asserts that the
-// thread really overflows, so OVERFLOW only has to be comfortably more than
-// fits on screen.
+// Scroll behavior needs a real browser layout. The conversation is seeded
+// through the API (seed.ts). Each test asserts the thread really overflows, so
+// OVERFLOW only has to be comfortably more than fits on screen.
 const OVERFLOW = 25
 
 const thread = (page: Page) => page.getByTestId('message-thread')

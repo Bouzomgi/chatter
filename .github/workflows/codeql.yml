@@ -1,9 +1,7 @@
 name: CodeQL
 
-# Static analysis (GitHub code scanning). The `main` ruleset requires CodeQL
-# results on PRs, so this must run on pull requests; it also runs on pushes to
-# main (which gives PR results a baseline to compare against) and weekly (to
-# catch newly added queries against unchanged code).
+# The `main` ruleset requires CodeQL results on PRs. Pushes to main give PRs a
+# baseline; the weekly run catches new queries against unchanged code.
 on:
   pull_request:
     branches: [main]

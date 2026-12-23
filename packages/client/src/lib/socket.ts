@@ -1,20 +1,13 @@
 import { API_BASE_URL } from './config.js'
 
-// `any`, not `unknown` — callers each know their own event's payload shape
-// (message:new gets a Message, presence events get their own shape, etc.),
-// the same way socket.io-client's own listener types work. A shared union of
-// every event's payload would be more precise but isn't worth it for the
-// handful of events this app has.
+// `any`: each caller knows its own event's payload shape, and a union isn't
+// worth it for this few events.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Listener = (payload: any) => void
 
 const MAX_RECONNECT_DELAY_MS = 15000
 
-// Stands in for socket.io-client against a plain API Gateway WebSocket API.
-// Exposes the same on/off/connect/disconnect surface the rest of the app
-// already uses, so socket.tsx and useChat.ts barely change — everything
-// socket.io did automatically (auth handshake, reconnect with backoff) is
-// implemented by hand here instead.
+// Adds the auth handshake and reconnect with backoff that the browser's WebSocket lacks.
 class ManagedSocket {
   private ws: WebSocket | null = null
   private listeners: Record<string, Listener[]> = {}
@@ -51,12 +44,9 @@ class ManagedSocket {
     this.ws?.send(JSON.stringify({ action: 'sendMessage', conversationId, body }))
   }
 
-  // The WebSocket handshake can't carry the httpOnly session cookie the way
-  // a normal fetch does — this exchanges it for a short-lived ticket first
-  // (see GET /auth/ws-ticket), then opens the socket with that as a query
-  // param, since browsers also can't set custom headers on a WS handshake.
-  // The same response says where to connect: the WebSocket API is reached
-  // directly, not through the client's origin.
+  // Exchanges the session cookie for a ticket (GET /auth/ws-ticket), sent as a
+  // query param since a WS handshake can't carry the cookie or custom headers.
+  // The response also gives the URL: the WebSocket API isn't on our origin.
   private async open(): Promise<void> {
     let token: string
     let url: string

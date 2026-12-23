@@ -1,21 +1,15 @@
 version: 2
 
-# Cooldown: most hijacked-package attacks are found and pulled within days, so
-# a brand-new release isn't proposed until it has been out a few days
-# (5 for everything, 14 for npm majors, which need a human read anyway). It
-# applies to version updates only; GitHub's docs say security updates are not
-# delayed.
+# Cooldown: hijacked packages are usually pulled within days, so a release
+# isn't proposed until it's a few days old (5; 14 for npm majors). Version
+# updates only; security updates are not delayed.
 #
-# Weekly, grouped so a week's minor and patch bumps land as one PR per
-# ecosystem rather than a dozen. Major versions stay separate: they're the
-# ones that need a human to read the release notes.
+# Weekly, with minor and patch bumps grouped into one PR per ecosystem. Majors
+# stay separate since they need a human to read the release notes.
 updates:
-  # The pnpm workspace, from the root only. All packages share the one
-  # pnpm-lock.yaml at the root, and Dependabot reads the workspace from there,
-  # so a root entry updates every package's dependencies and the lockfile
-  # together. (Listing each package directory as well opened per-package PRs
-  # that changed one package.json but not the shared lockfile, so they failed
-  # `pnpm install --frozen-lockfile` and duplicated the root PRs.)
+  # The pnpm workspace, from the root only: a root entry updates every
+  # package and the shared lockfile together. (Per-package entries opened PRs
+  # that left the lockfile stale and failed `pnpm install --frozen-lockfile`.)
   - package-ecosystem: npm
     directory: "/"
     schedule:
@@ -38,17 +32,15 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
-      # Vite, Vitest and its plugins have to move together: Vitest bundles its
-      # own Vite types, so a newer Vite alone breaks typecheck. Includes major
-      # versions on purpose.
+      # Vitest bundles its own Vite types, so these must move together (majors
+      # included) or typecheck breaks.
       vite-and-vitest:
         patterns: ["vite", "vite-*", "vitest", "@vitest/*", "@vitejs/*"]
       minor-and-patch:
         update-types: [minor, patch]
 
-  # Every action is pinned to a commit SHA, and a pin never updates on its
-  # own. This bumps the SHA and the trailing version comment together. It
-  # covers the workflows and our composite action.
+  # Actions are pinned to commit SHAs; this bumps the SHA and its trailing
+  # version comment together, for the workflows and our composite action.
   - package-ecosystem: github-actions
     directories:
       - "/"

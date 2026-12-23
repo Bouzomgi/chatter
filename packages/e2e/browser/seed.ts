@@ -1,11 +1,9 @@
 import WebSocket from 'ws'
 import { newUser, type TestUser } from './helpers.js'
 
-// Test setup that talks to the deployed API and WebSocket directly, with no
-// browser. Used where a test needs a lot of existing data (say, a hundred
-// messages) that would take far too long to type through the UI. It goes
-// through the same public /api and WebSocket endpoints the client uses, so
-// nothing here is mocked; the browser is then used only for what's under test.
+// Test setup that bypasses the browser, for tests needing lots of existing data
+// (say, a hundred messages) too slow to type through the UI. It uses the same
+// public /api and WebSocket endpoints as the client; nothing is mocked.
 
 function clientUrl(): string {
   const url = process.env.CLIENT_URL
@@ -51,14 +49,12 @@ export async function apiCreateConversation(from: ApiUser, others: ApiUser[]): P
 }
 
 export interface LiveClient {
-  // Sends one message and resolves once the server has stored and echoed it.
+  // Resolves once the server has stored and echoed the message.
   send(conversationId: string, body: string): Promise<void>
   close(): void
 }
 
-// Opens a WebSocket the way the client does: exchange the session cookie for
-// a one-time ticket, then connect with it. Open it AFTER the conversation
-// exists, because $connect only joins conversations that already exist.
+// Open AFTER the conversation exists: $connect only joins existing conversations.
 export async function openLiveClient(user: ApiUser): Promise<LiveClient> {
   const res = await api('/auth/ws-ticket', { cookie: user.cookie })
   const { token, url } = (await res.json()) as { token: string; url: string }
@@ -76,7 +72,7 @@ export async function openLiveClient(user: ApiUser): Promise<LiveClient> {
       const body = parsed.type === 'message:new' ? parsed.message?.body : undefined
       if (body !== undefined) waiting.get(body)?.()
     } catch {
-      // not JSON: ignore
+      // not JSON
     }
   })
 
@@ -104,15 +100,13 @@ export function messageBody(n: number): string {
   return `msg ${String(n).padStart(3, '0')}`
 }
 
-// A reader (B) and a sender (A) with `count` existing messages from A in one
-// conversation. Returns A's live socket, still open, for sending more.
+// A reader (B) and a sender (A) with `count` messages from A. Returns A's open socket.
 export async function seedConversation(count: number) {
   const [a, b] = [await apiRegister('a'), await apiRegister('b')]
   const conversationId = await apiCreateConversation(a, [b])
   const live = await openLiveClient(a)
-  // Batches of 10 go out concurrently, which is much faster than one by one.
-  // Within a batch the stored order can shuffle, so the last message is sent
-  // alone, after everything else: `messageBody(count)` is reliably the latest.
+  // Batches go out concurrently (faster) but can store out of order within a
+  // batch, so the last message is sent alone: messageBody(count) is reliably the latest.
   const BATCH = 10
   for (let start = 1; start < count; start += BATCH) {
     const end = Math.min(start + BATCH, count)

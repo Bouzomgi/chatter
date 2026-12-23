@@ -8,13 +8,10 @@ import { socket } from '../lib/socket.js'
 interface State {
   conversations: Conversation[]
   messages: Record<string, Message[]>
-  // Live messages that arrived for a conversation whose history hasn't loaded
-  // yet. They're merged in (by id) when it does, so neither the live message
-  // nor the fetched history can overwrite the other.
+  // Live messages for a conversation whose history hasn't loaded; merged in by id when it does.
   buffered: Record<string, Message[]>
   hasMore: Record<string, boolean>
-  // Conversations whose history fetch failed, so the page can offer a retry
-  // instead of spinning forever.
+  // Conversations whose history fetch failed, so the page can offer a retry.
   historyFailed: Record<string, boolean>
   users: UserSummary[]
   activeConversationId: string | null
@@ -55,8 +52,6 @@ function reducer(state: State, action: Action): State {
     case 'SET_CONVERSATIONS':
       return { ...state, conversations: [...action.conversations].sort(byLatestMessage), loaded: true }
     case 'SET_MESSAGES': {
-      // Fold in anything that arrived live while the history was loading,
-      // without duplicating what the history already contains.
       const buffered = state.buffered[action.conversationId] ?? []
       const known = new Set(action.messages.map(m => m.id))
       const merged = [...action.messages, ...buffered.filter(m => !known.has(m.id))].sort(byCursor)
@@ -80,11 +75,9 @@ function reducer(state: State, action: Action): State {
         hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
       }
     case 'APPEND_MESSAGE': {
-      // Only extend a history that has been loaded. For a conversation whose
-      // messages haven't been fetched, a live message must not create a
-      // one-message list: opening it later would skip the fetch (it looks
-      // loaded) and show only that message. It's buffered instead, and merged
-      // in when the history arrives. Its preview still updates below.
+      // A live message must not create a one-message list for an unfetched
+      // conversation: opening it later would look loaded, skip the fetch, and
+      // show only that message. Buffer it instead; the preview still updates.
       const loaded = state.messages[action.message.conversationId]
       const pending = state.buffered[action.message.conversationId] ?? []
       if ((loaded ?? pending).some(m => m.id === action.message.id)) return state
@@ -117,10 +110,8 @@ function reducer(state: State, action: Action): State {
     }
     case 'TOGGLE_USER_LIST':
       if (!state.showUserList) {
-        // entering user list: save current selection and clear it
         return { ...state, showUserList: true, pendingUsers: [], savedConversationId: state.activeConversationId, activeConversationId: null }
       } else {
-        // leaving user list: always restore the saved selection
         return { ...state, showUserList: false, pendingUsers: [], activeConversationId: state.savedConversationId, savedConversationId: null }
       }
     case 'TOGGLE_PENDING_USER': {
@@ -176,8 +167,7 @@ export function useChat() {
   const activeConvRef = useRef<string | null>(null)
   const hasAutoSelectedRef = useRef(false)
   const userRef = useRef(user)
-  // Ids of the conversations in state, readable from the socket handler below
-  // (which is set up once and would otherwise see a stale list).
+  // Readable from the socket handler below, which is set up once and would see a stale list.
   const knownConversationIdsRef = useRef(new Set<string>())
 
   useEffect(() => {
@@ -188,16 +178,12 @@ export function useChat() {
     userRef.current = user
   }, [user])
 
-  // Auto-select the first conversation once on initial load. The ref prevents
-  // re-selection after the user manually navigates away. The effect re-runs on
-  // every conversations update but the ref guards make the body a no-op after
-  // the first selection fires.
+  // Auto-select the first conversation once; the ref stops it re-selecting after the user navigates away.
   useEffect(() => {
     if (!hasAutoSelectedRef.current && state.conversations.length > 0 && state.activeConversationId === null) {
       hasAutoSelectedRef.current = true
       selectConversation(state.conversations[0].id)
     }
-  // selectConversation is stable across renders given the same dispatch/refs
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.conversations])
 
@@ -212,14 +198,12 @@ export function useChat() {
         .then((conversations: Conversation[]) => dispatch({ type: 'SET_CONVERSATIONS', conversations }))
     }
 
-    // Re-fetch on reconnect so conversations created while disconnected become visible.
+    // Conversations created while disconnected only show up on a refetch.
     socket.on('reconnect', refetchConversations)
 
     function onMessageNew(message: Message) {
-      // A conversation someone started after we loaded: the server joined this
-      // socket to it when it was created, so its messages reach us live, but
-      // the conversation itself isn't in our list yet. Fetch the list (which
-      // includes it and its latest message). Its history loads when opened.
+      // A conversation started after we loaded: the server joined this socket to
+      // it, so its messages arrive live, but it isn't in our list yet.
       if (!knownConversationIdsRef.current.has(message.conversationId)) {
         api.get('/conversations')
           .then(r => r.json())
@@ -246,7 +230,7 @@ export function useChat() {
       socket.off('reconnect', refetchConversations)
       setActiveConversationId(null)
     }
-  // Intentionally runs once on mount; setActiveConversationId is stable
+  // Runs once on mount
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -258,11 +242,9 @@ export function useChat() {
   }
 
   async function selectConversation(id: string) {
-    // Select first, then fetch: the page shows its loading spinner until the
-    // history arrives, instead of leaving the previous view up as if the click
-    // did nothing. Live messages that land meanwhile are buffered and merged
-    // (see SET_MESSAGES), which is what makes this safe. It also means a slow
-    // response for a conversation you've since left can't switch you back.
+    // Select first, then fetch, so the spinner shows instead of a stale view.
+    // Live messages landing meanwhile are buffered (see SET_MESSAGES), and a slow
+    // response for a conversation you've left can't switch you back.
     dispatch({ type: 'SET_ACTIVE', conversationId: id })
     dispatch({ type: 'MARK_READ', conversationId: id })
     activeConvRef.current = id
@@ -273,8 +255,6 @@ export function useChat() {
     }
   }
 
-  // A failed fetch is shown as an error with a retry (see retryHistory), not
-  // left as a spinner that never ends.
   async function loadHistory(id: string) {
     dispatch({ type: 'HISTORY_FAILED', conversationId: id, failed: false })
     try {
@@ -342,8 +322,7 @@ export function useChat() {
       knownConversationIdsRef.current.add(conversation.id)
       if (!state.messages[conversation.id]) {
         if (res.status === 201) {
-          // Brand new: nothing to fetch, and the thread must start loaded (and
-          // empty) so the first message can be added to it.
+          // Brand new: start loaded and empty so the first message can be added.
           dispatch({ type: 'SET_MESSAGES', conversationId: conversation.id, messages: [], hasMore: false })
         } else {
           // Already existed, but this client hadn't loaded its history.
@@ -353,10 +332,7 @@ export function useChat() {
       dispatch({ type: 'UPSERT_CONVERSATION', conversation })
       activeConvRef.current = conversation.id
       setActiveConversationId(conversation.id)
-      // The socket hasn't joined this brand-new conversation's room (it only
-      // joins rooms that existed when it connected) — the server always
-      // echoes the sender's own message back regardless, so it still arrives
-      // through the normal message:new handler above like any other send.
+      // The server echoes the sender's own message back, so it arrives via message:new.
       socket.sendMessage(conversation.id, body)
       return
     }

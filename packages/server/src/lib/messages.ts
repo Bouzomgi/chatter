@@ -22,12 +22,8 @@ function fromItem({ sortKey, ...message }: MessageItem): MessageWithCursor {
   return { ...message, cursor: sortKey }
 }
 
-// sortKey is `${createdAt}#${id}` — ISO-8601 timestamps sort correctly as
-// plain strings, so this keeps a conversation's messages in order without
-// needing a separate index. Every message the client sees — whether pushed
-// live over the socket or fetched via listMessages — carries the same
-// `cursor` field, so the client never has to special-case where a message
-// came from before paginating from it.
+// sortKey is `${createdAt}#${id}`: ISO-8601 sorts correctly as a string, so no
+// separate index is needed. Live and fetched messages both carry it as `cursor`.
 export async function createMessage(conversationId: string, senderId: string, body: string): Promise<MessageWithCursor> {
   const message: Message = {
     conversationId,
@@ -62,13 +58,8 @@ export async function getLatestMessage(conversationId: string): Promise<MessageW
   return item ? fromItem(item) : null
 }
 
-// The original project's cursor was a bare message id, looked up via a
-// direct primary-key read (Prisma's `id` was its own top-level key). This
-// table's key is (conversationId, sortKey), so a bare id isn't queryable on
-// its own — the cursor here is the message's own sortKey instead, which the
-// client gets back on every message and echoes as `before` for the next
-// page. One fewer round trip than the original design, at the cost of a
-// slightly different (still opaque) cursor value.
+// The cursor is a message's sortKey, echoed as `before`. A bare id wouldn't do:
+// the table key is (conversationId, sortKey).
 export async function listMessages(
   conversationId: string,
   limit: number,

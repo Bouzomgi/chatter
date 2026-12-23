@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { usePresence } from './usePresence.js'
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
-
 const { socketHandlers, mockSocket } = vi.hoisted(() => {
   const socketHandlers: Record<string, ((...args: unknown[]) => void)[]> = {}
   const mockSocket = {
@@ -23,8 +21,6 @@ vi.mock('../lib/socket.js', () => ({ socket: mockSocket }))
 function emit(event: string, payload: unknown) {
   socketHandlers[event]?.forEach(h => h(payload))
 }
-
-// ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('usePresence', () => {
   beforeEach(() => {

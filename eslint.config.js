@@ -1,16 +1,12 @@
 import tseslint from 'typescript-eslint'
 
-// Shared by server, shared and e2e. The client has its own config (React
-// hooks rules), and each package runs its own lint script, so this is picked
-// up from inside those packages.
+// Shared by server, shared and e2e; the client has its own config (React hooks rules).
 export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
       '**/node_modules/**',
-      // Generated output, never hand-written: CDK's synthesized templates and
-      // bundled Lambda code (thousands of "errors" if linted), and Playwright's
-      // reports and traces.
+      // Generated output: CDK templates and bundled Lambda code, Playwright reports.
       '**/cdk.out/**',
       '**/coverage/**',
       '**/test-results/**',
@@ -20,8 +16,8 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     rules: {
-      // A leading underscore means "intentionally unused", e.g. dropping a
-      // field with `const { passwordHash: _passwordHash, ...rest } = user`.
+      // A leading underscore means "intentionally unused", e.g.
+      // `const { passwordHash: _passwordHash, ...rest } = user`.
       '@typescript-eslint/no-unused-vars': [
         'error',
         {

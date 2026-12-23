@@ -1,9 +1,7 @@
 name: Deploy stack
 
-# Deploys one environment end to end — infra, client build, S3 sync, cache
-# invalidation, smoke tests. Called by pr.yml (staging, on every PR) and
-# deploy.yml (staging, then prod on merge to main), so both environments go
-# through exactly the same steps.
+# Deploys one environment end to end. Called by pr.yml (staging) and deploy.yml
+# (prod), so both go through the same steps.
 on:
   workflow_call:
     inputs:
@@ -16,37 +14,31 @@ on:
         required: false
         default: false
         type: boolean
-    # Optional only so a skipped run (Dependabot gets none of our secrets) can
-    # still call this workflow. A real run without it fails at the first step
-    # that uses it (AWS credentials).
+    # Optional so a skipped run (Dependabot gets no secrets) can still call this
+    # workflow; a real run without it fails at the AWS credentials step.
     secrets:
       AWS_DEPLOY_ROLE_ARN:
         required: false
-      # Password for the standing staging login (see the step that uses it).
-      # Optional: without it, nothing is seeded.
+      # Optional: without it, the staging login isn't seeded.
       STAGING_LOGIN_PASSWORD:
         required: false
 
 jobs:
   deploy:
-    # When skipped, GitHub still reports this job (as "skipped", which counts
-    # as passing), so the required `staging / deploy` check is satisfied
-    # without ever running with credentials. See `skip` above.
+    # A skipped job counts as passing, so the required `staging / deploy` check
+    # is satisfied without running with credentials.
     if: ${{ !inputs.skip }}
     runs-on: ubuntu-latest
-    # A stuck CloudFormation wait (e.g. an ACM cert that can't validate) would
-    # otherwise hang until the OIDC session expires after an hour.
+    # A stuck CloudFormation wait (e.g. an unvalidatable ACM cert) would otherwise
+    # hang until the OIDC session expires after an hour.
     timeout-minutes: 30
-    # One deploy per environment at a time, queued rather than cancelled, so
-    # two runs never update the same stack concurrently. GitHub keeps only one
-    # waiting run per group: if a third arrives, the older waiting one is
-    # cancelled in favor of the newest.
+    # One deploy per environment at a time, queued not cancelled. GitHub keeps
+    # only one waiting run per group, so a third arrival cancels the older waiter.
     concurrency:
       group: deploy-${{ inputs.stage }}
       cancel-in-progress: false
     env:
       STAGE: ${{ inputs.stage }}
-      # prod keeps the original stack id; every other stage is ChatterStack-<stage>.
       STACK_NAME: ${{ inputs.stage == 'prod' && 'ChatterStack' || format('ChatterStack-{0}', inputs.stage) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,20 +48,15 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
 
-      # See DEPLOY.md for the role/secrets this depends on.
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # Provisions/updates the backend first — the client build below needs
-      # this deploy's own API URLs, so backend and frontend can't deploy in
-      # parallel.
       - name: Deploy backend (CDK)
         working-directory: packages/server
         env:
-          # Apex of the Route 53 zone. prod is served from it; other stages
-          # from <stage>.<DOMAIN_NAME> (see packages/server/lib/stage.ts).
+          # Apex of the Route 53 zone (see packages/server/lib/stage.ts).
           DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
         run: pnpm exec cdk deploy --require-approval never --outputs-file cdk-outputs.json
 
@@ -83,20 +70,13 @@ jobs:
           echo "distribution_domain=$(out ClientDistributionDomain)" >> "$GITHUB_OUTPUT"
           client_url="$(out ClientUrl)"
           echo "client_url=${client_url}" >> "$GITHUB_OUTPUT"
-          # The REST API is served from the client's own origin (CloudFront
-          # routes /api/* to API Gateway). The WebSocket API is reached
-          # directly; the client learns its URL from /auth/ws-ticket.
           echo "api_url=${client_url}/api" >> "$GITHUB_OUTPUT"
           echo "ws_url=$(out WebSocketUrl)" >> "$GITHUB_OUTPUT"
 
-      # No backend URLs baked in: the client calls /api on its own origin and
-      # gets the WebSocket URL from /auth/ws-ticket, so the build doesn't depend
-      # on the deploy's outputs.
+      # No backend URLs baked in (the client uses /api and /auth/ws-ticket).
       #
-      # Non-prod builds also embed the commit they were built from, shown in
-      # the header (BuildLabel). On a PR that's the branch's head commit, not
-      # GITHUB_SHA, which on PRs is GitHub's temporary merge-preview commit
-      # that exists nowhere in the branch's history.
+      # Non-prod builds embed their commit (shown by BuildLabel). On a PR that's
+      # the head commit, not GITHUB_SHA, which is a temporary merge-preview commit.
       - name: Build client
         working-directory: packages/client
         env:
@@ -109,11 +89,9 @@ jobs:
       - name: Invalidate CloudFront cache
         run: aws cloudfront create-invalidation --distribution-id "${{ steps.outputs.outputs.distribution_id }}" --paths "/*"
 
-      # A standing account on non-prod stages, so there's always a login to use
-      # by hand without registering. Email `demo@example.com`, username `demo`,
-      # password from the STAGING_LOGIN_PASSWORD secret. Registers it if it's
-      # missing; if it already exists (409) nothing changes, including its
-      # password: change that in the app, or delete the user and redeploy.
+      # A standing `demo` login (demo@example.com, password from
+      # STAGING_LOGIN_PASSWORD) on non-prod. If it already exists (409) nothing
+      # changes, including its password.
       - name: Seed the staging login
         if: env.STAGE != 'prod'
         env:
@@ -133,9 +111,7 @@ jobs:
             *) echo "::error::Seeding the staging login failed (HTTP $status). The password may not meet the register rules (8-72 bytes)."; exit 1 ;;
           esac
 
-      # Read-only checks against what was just deployed (see
-      # packages/e2e/README.md). The client check retries for a couple of
-      # minutes, since the invalidation above is asynchronous.
+      # The client check retries for a couple of minutes: invalidation is asynchronous.
       - name: Smoke test
         env:
           API_URL: ${{ steps.outputs.outputs.api_url }}
@@ -145,15 +121,9 @@ jobs:
           EXPECTED_COMMIT: ${{ inputs.stage != 'prod' && (github.event.pull_request.head.sha || github.sha) || '' }}
         run: pnpm --filter @chatter/e2e run smoke
 
-      # Browser E2E (Playwright): two real browsers registering throwaway users
-      # and messaging each other through the deployed client, API and
-      # WebSocket. These WRITE data, so they never run against prod: only
-      # stages other than prod, which have their own tables. See
-      # packages/e2e/README.md.
-      # Runners start empty, so without a cache every run re-downloads
-      # Chromium (~150 MB). Keyed by Playwright's version, so it refreshes
-      # only when that changes. `install` below is then a no-op for the
-      # download but still installs the OS libraries (apt) each run.
+      # Browser E2E (packages/e2e/README.md). These WRITE data, so never on prod.
+      # The Chromium download (~150 MB) is cached by Playwright version; `install`
+      # still installs the OS libraries each run.
       - name: Get Playwright version
         if: env.STAGE != 'prod'
         id: playwright-version
@@ -177,14 +147,10 @@ jobs:
           E2E_ALLOW_WRITES: 'true'
         run: pnpm --filter @chatter/e2e run browser
 
-      # The E2E tests leave their throwaway `e2e-*` users, conversations and
-      # messages behind; this removes them (see
-      # packages/server/bin/cleanup-e2e.ts for the safety rules: non-prod
-      # stacks only, e2e- username AND @example.com email, and any e2e user a
-      # real account has chatted with is kept). Runs even when the tests fail,
-      # so a failed run doesn't leave data behind; a cleanup failure only
-      # warns, it never fails the deploy. Deploys to a stage are serialized
-      # (see `concurrency` above), so this never races another run's tests.
+      # Removes the `e2e-*` data the tests leave (safety rules in
+      # packages/server/bin/cleanup-e2e.ts). Runs even when tests fail; a cleanup
+      # failure only warns. Deploys are serialized (`concurrency` above), so it
+      # never races another run's tests.
       - name: Clean up E2E users
         if: ${{ always() && env.STAGE != 'prod' && steps.outputs.outcome == 'success' }}
         continue-on-error: true

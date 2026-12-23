@@ -2,7 +2,7 @@
 
 Chatter is a serverless chat app: a static React client, a REST API, and a WebSocket API, all backed by DynamoDB. There are no servers, VPCs, or containers; everything is pay-per-use. Infrastructure is a single CDK stack (`packages/server/lib/chatter-stack.ts`).
 
-For workflow and roadmap see `CLAUDE.md`; for one-time AWS setup see `DEPLOY.md`.
+For workflow and roadmap see `CLAUDE.md`.
 
 ## System overview
 
@@ -17,7 +17,7 @@ flowchart LR
 
     subgraph API["API Gateway"]
         HTTP["HTTP API<br/>REST routes"]
-        WS["WebSocket API<br/>stage: prod"]
+        WS["WebSocket API"]
     end
 
     subgraph Compute["Lambda (Node 24)"]
@@ -25,7 +25,7 @@ flowchart LR
         WsFns["WS handlers<br/>onConnect, onDisconnect, sendMessage"]
     end
 
-    DDB[("DynamoDB<br/>9 on-demand tables")]
+    DDB[("DynamoDB<br/>10 on-demand tables")]
 
     Browser -->|HTML/JS/CSS| CF --> S3
     Browser -->|fetch + cookie| HTTP --> RestFns --> DDB
@@ -38,17 +38,18 @@ flowchart LR
 | Client hosting | S3 + CloudFront | Bucket is private (origin access control). A CloudFront Function rewrites extensionless paths to `/index.html` so React Router deep links work. |
 | Edge routing | CloudFront behavior | `/api/*` -> HTTP API (a function strips the prefix). The client and REST API are one origin, so the session cookie is first-party and there is no CORS. |
 | REST | API Gateway HTTP API | One Lambda per route. Reached through the client's own origin at `/api`. |
-| Realtime | API Gateway WebSocket API | Routes: `$connect`, `$disconnect`, `sendMessage`. Single stage `prod`, auto-deploy. |
-| Compute | Lambda, Node 24, 128 MB default | 10 s timeout on everything except `/health`. Not in a VPC. |
-| Storage | DynamoDB, on-demand | Removal policy `DESTROY` for now (see Known gaps). |
+| Realtime | API Gateway WebSocket API | Routes: `$connect`, `$disconnect`, `sendMessage`. One stage per environment (named after it), auto-deploy. |
+| Compute | Lambda, Node 24, 128 MB default | 10 s timeout on everything except `/health`. `register` and `login` get 1769 MB (one full vCPU) because bcrypt is CPU-bound. Bundled as ES modules. Not in a VPC. |
+| Storage | DynamoDB, on-demand | Prod's data tables are retained on stack deletion and have point-in-time recovery. Staging's tables, and the connection tables everywhere, are disposable. |
 
 ## Packages
 
 | Package | Role |
 |---|---|
 | `packages/client` | React + Vite SPA. Calls `/api` (REST) on its own origin and opens a native `WebSocket` to the URL that `/api/auth/ws-ticket` returns. |
+| `packages/e2e` | Smoke tests and Playwright browser tests that run against a deployed environment. |
 | `packages/shared` | TypeScript types only, consumed via workspace protocol. |
-| `packages/server` | CDK app (`lib/chatter-stack.ts`) and Lambda source: `src/http/*` (REST), `src/ws/*` (WebSocket), `src/lib/*` (DynamoDB access and auth helpers). |
+| `packages/server` | CDK app (`lib/chatter-stack.ts`) and Lambda source: `src/http/*` (REST), `src/ws/*` (WebSocket), `src/lib/*` (DynamoDB access and auth helpers), plus `bin/cleanup-e2e.ts` (removes the E2E test users from staging). |
 
 ## Routes
 
@@ -89,25 +90,25 @@ sequenceDiagram
     participant D as DynamoDB
 
     C->>H: POST /auth/login
-    H->>D: look up user by email, verify password
+    H->>D: look up user by username, verify password
     H-->>C: Set-Cookie: token=JWT (httpOnly, 7d)
 
     Note over C,W: Opening a socket
     C->>H: GET /auth/ws-ticket (cookie)
-    H-->>C: { token: JWT, 60s expiry }
+    H-->>C: { token: JWT (60s), url }
     C->>W: wss://...?token=<ticket>
     W->>W: onConnect verifies ticket
     W->>D: store connectionId → userId, join conversations
 ```
 
-- **Session:** a 7-day JWT in an httpOnly cookie, verified by `withAuth` on every protected REST route.
-- **WebSocket ticket:** a 60-second JWT fetched immediately before connecting and passed as a query param. It's short-lived because URLs end up in logs and history.
+- **Session:** a 7-day HS256 JWT in an httpOnly cookie, verified by `withAuth` on every protected REST route. Logout only clears the cookie in that browser; the server keeps no session list, so a copied token stays valid until it expires (a deliberate tradeoff for now).
+- **WebSocket ticket:** a 60-second JWT fetched immediately before connecting and passed as a query param. It's short-lived because URLs end up in logs and history. It carries `aud: 'ws'`, so it can't be used as a session token, and a session token can't open a socket. It isn't single-use: it can be replayed until it expires.
 - **Per-message auth:** after `$connect`, the socket has no token. `sendMessage` identifies the sender by looking up `connectionId` in `ConnectionUsers`.
 - Both JWTs are signed with the same secret, kept in an SSM SecureString per stage (`/chatter/<stage>/jwt-secret`). Lambdas get only the parameter's name and read the value once at cold start (top-level await, so the functions are bundled as ES modules); it never appears in the CloudFormation template or function config.
 
 ## Data model
 
-Nine tables (plus one GSI), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
+Ten tables (plus one GSI), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
 
 | Table | Key | Purpose |
 |---|---|---|
@@ -120,10 +121,13 @@ Nine tables (plus one GSI), all on-demand. DynamoDB has no unique constraints be
 | `Messages` | `conversationId` + `sortKey` (`createdAt#messageId`) | Message history, naturally time-ordered per conversation |
 | `Connections` | `conversationId` + `connectionId` | Who is listening to a conversation right now. This is the room-membership table for fan-out. |
 | `ConnectionUsers` | `connectionId` | Reverse lookup. `$disconnect` and `sendMessage` only receive a `connectionId` and need to get back to a user. |
+| `UserConnections` | `userId` + `connectionId` | Which sockets a user has open, so a new conversation can join the participants' existing sockets to it. |
+
+The three connection tables set an `expiresAt` (3 hours) as a TTL, so rows from sockets that never sent `$disconnect` are swept up eventually.
 
 ## Realtime message flow
 
-This replaces Socket.io's `io.to(room).emit()`, which is one call in the original server but a query plus a loop here.
+Delivery to a conversation is a query for who's listening plus a `postToConnection` loop, since API Gateway has no room-broadcast call.
 
 ```mermaid
 sequenceDiagram
@@ -153,41 +157,37 @@ Details worth knowing:
 
 - Input is validated with zod: `body` is 1–4000 characters after trimming.
 - The sender's own connection is always included in the fan-out. `$connect` only joins conversations that existed when the socket opened, so a brand-new conversation has no `Connections` rows yet.
-- Connections that closed without a clean `$disconnect` are discovered lazily, when `postToConnection` returns `GoneException`, and cleaned up then.
+- Connections that closed without a clean `$disconnect` are discovered lazily, when `postToConnection` returns `GoneException`, and cleaned up then. Any other delivery error for one recipient is logged and skipped, so one bad connection never blocks the rest.
 - The management API client is built per invocation because the domain and stage are only known from the event.
 
 ## Deployment
 
 ```mermaid
 flowchart LR
-    PR["Pull request"] --> CI["CI: typecheck, lint,<br/>test, cdk synth"]
-    CI -->|green + merge| Main["main"]
-    Main --> Deploy["Deploy workflow"]
-    Deploy --> CDK["cdk deploy<br/>(OIDC role, no stored keys)"]
-    CDK --> Out["Read stack outputs"]
-    Out --> Build["Build client"]
-    Build --> Sync["s3 sync --delete"]
-    Sync --> Inv["CloudFront invalidation"]
+    PR["Pull request"] --> CI["CI: typecheck, lint, unit tests,<br/>cdk synth, CodeQL"]
+    CI --> Stg["Deploy the PR to staging<br/>(smoke + browser tests,<br/>then E2E data cleanup)"]
+    Stg -->|green + merge| Main["main"]
+    Main --> Prod["Deploy to prod<br/>(smoke tests)"]
 ```
 
+- **Two stacks:** `ChatterStack` (prod) and `ChatterStack-staging`, from the same code and the same workflow (`deploy-stack.yml`). Every PR from this repo deploys to the shared staging stack; merging to `main` deploys prod only.
 - **No URL coupling:** the client calls `/api` on its own origin and gets the WebSocket URL from `/api/auth/ws-ticket`, so the build doesn't depend on the backend's URLs.
 - **Infra and client are decoupled:** CDK only provisions the bucket and distribution. The built client is synced by the workflow, not by CDK.
-- **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`).
-- **Same-origin REST API:** the session is an httpOnly `SameSite=Strict; Secure` cookie. Browsers reject such a cookie from a different site's response, so the REST API can't live on `*.execute-api.amazonaws.com` while the client is on another domain; CloudFront routes both under one origin instead.
-- **WebSocket stays direct:** API Gateway answers 403 to an upgrade arriving via CloudFront, and it doesn't need to be proxied: the handshake authenticates with the one-time ticket in its query string, and browsers apply neither cookies nor CORS to it. The ticket response carries the URL, so the client build needs no backend URL.
+- **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`). The JWT secret isn't in GitHub at all: it's an SSM SecureString per stage (`/chatter/<stage>/jwt-secret`), created by hand once before that stage's first deploy, or the functions fail on startup: `aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/<stage>/jwt-secret --value "$(openssl rand -base64 48)"` (a different value per stage, at least 32 characters; rotate with `--overwrite` and a redeploy, which logs everyone out).
+- **Same-origin REST API:** the session is an httpOnly `SameSite=Strict; Secure` cookie, which browsers reject from a different site's response, so the REST API can't live on `*.execute-api.amazonaws.com` while the client is on another domain; CloudFront routes both under one origin instead.
+- **WebSocket stays direct:** API Gateway answers 403 to an upgrade arriving via CloudFront, and it doesn't need to be proxied: the handshake authenticates with the ticket in its query string, and browsers apply neither cookies nor CORS to it. The ticket response carries the URL, so the client build needs no backend URL.
+- **Security headers:** CloudFront adds HSTS, nosniff, frame options and a referrer policy to both the client and `/api/*`, plus a Content-Security-Policy on the client.
 
 ## Cost profile
 
-No fixed costs: no NAT gateway, VPC, WAF, Route 53, or Secrets Manager. At about 100 messages a day the bill is effectively $0; around 1,000 daily active users it's roughly $10–15/month, dominated by API Gateway and DynamoDB writes. These are estimates, not measurements.
+No real fixed costs: no NAT gateway, VPC, WAF, or Secrets Manager. The one standing charge is the Route 53 hosted zone for the custom domain (about $0.50 a month). At about 100 messages a day the bill is effectively $0; around 1,000 daily active users it's roughly $10–15/month, dominated by API Gateway and DynamoDB writes. These are estimates, not measurements.
 
 ## Known gaps
 
-Things that are deliberately unfinished or worth verifying before real users:
+Things that are deliberately unfinished or worth knowing before real users:
 
-- **Cross-site cookie (verify first).** The session cookie is `SameSite=Strict`, but the client (`*.cloudfront.net`) and the API (`*.execute-api.amazonaws.com`) are different sites. Browsers don't send Strict cookies on cross-site requests, so authenticated REST calls may fail on the deployed stack even though they work locally. Likely fixes: serve the API under the same site (CloudFront behavior or a shared custom domain), or relax to `SameSite=None; Secure`.
-- **`Secure` flag.** The cookie only adds `Secure` when `NODE_ENV === 'production'`, and the Lambdas don't set it.
-- **No throttling.** Neither API has rate limits or WAF, and every request is billed.
-- **Data protection.** Tables use `RemovalPolicy.DESTROY` with no point-in-time recovery. Switch to `RETAIN` and enable PITR before storing anything real.
+- **Logout doesn't revoke.** Tokens are valid for their 7 days wherever they were copied. Adding a per-user token version would fix it; we decided it isn't worth it yet (see the closed ticket #68).
+- **Scaling limits.** The user list is a full-table scan, and `getConversations` makes several DynamoDB calls per conversation with no pagination. Fine at personal scale; see #69.
 - **Log retention.** Lambda log groups keep logs indefinitely.
-- **JWT secret** is a plain Lambda environment variable, not Secrets Manager or SSM.
+- **No monitoring or alerting.** Nothing watches errors, latency or cost (exploration is ticket #75).
 - **No video signaling yet.** Roadmap step 8 (`call:*` WebSocket routes) is not built.

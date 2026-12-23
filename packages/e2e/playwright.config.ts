@@ -1,9 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// These tests register users and send messages, so they only run against an
-// environment that has explicitly opted in. The deploy workflow sets
-// E2E_ALLOW_WRITES for staging and never for prod. (They also make unique
-// users per run, so they never touch an existing account's data.)
+// These tests write data: only run where E2E_ALLOW_WRITES is set (staging, never prod).
 if (process.env.E2E_ALLOW_WRITES !== 'true') {
   throw new Error(
     'Browser E2E tests create data. Set E2E_ALLOW_WRITES=true to run them, and only against a non-prod environment.',
@@ -20,14 +17,11 @@ export default defineConfig({
   outputDir: './test-results',
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  // Tests don't share state: each makes its own uniquely named users, so they
-  // can run side by side against the one backend. 3 workers fits a 4-vCPU CI
-  // runner (each test drives two browsers); E2E_WORKERS overrides it, e.g.
-  // E2E_WORKERS=1 to read a single run cleanly in the logs.
+  // Tests make their own users, so they can run in parallel. 3 workers fits a
+  // 4-vCPU CI runner (each test drives two browsers); E2E_WORKERS overrides.
   fullyParallel: true,
   workers: Number(process.env.E2E_WORKERS ?? 3),
-  // No retries: a flaky pass would hide exactly the realtime races these
-  // tests exist to catch.
+  // No retries: a flaky pass would hide the realtime races these tests catch.
   retries: 0,
   reporter: [['list']],
   use: {

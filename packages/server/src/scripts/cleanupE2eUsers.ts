@@ -6,10 +6,9 @@ import {
   type DynamoDBDocumentClient,
 } from '@aws-sdk/lib-dynamodb'
 
-// Removes the throwaway accounts the browser E2E tests leave on staging (see
-// packages/e2e/browser/helpers.ts: `e2e-<label>-<id>` / `...@example.com`),
-// along with their conversations and messages. Never run against prod: the
-// CLI (bin/cleanup-e2e.ts) refuses anything but a non-prod stack.
+// Removes the `e2e-*` accounts the browser tests leave on staging (see
+// packages/e2e/browser/helpers.ts), with their conversations and messages. The
+// CLI (bin/cleanup-e2e.ts) refuses prod.
 
 export interface Tables {
   users: string
@@ -31,8 +30,7 @@ export interface CleanupResult {
   users: number
   conversations: number
   messages: number
-  // E2E users left alone because a real (non-e2e) account shares a
-  // conversation with them.
+  // E2E users kept because a real account shares a conversation with them.
   skippedUsers: string[]
 }
 
@@ -76,7 +74,7 @@ async function findE2eUsers(ddb: DynamoDBDocumentClient, table: string): Promise
 async function batchDelete(ddb: DynamoDBDocumentClient, table: string, keys: Record<string, unknown>[]) {
   for (let i = 0; i < keys.length; i += 25) {
     let pending = keys.slice(i, i + 25).map((Key) => ({ DeleteRequest: { Key } }))
-    // BatchWrite can return unprocessed items under load; retry those.
+    // Retry items BatchWrite left unprocessed.
     for (let attempt = 0; pending.length > 0 && attempt < 5; attempt++) {
       const res = await ddb.send(new BatchWriteCommand({ RequestItems: { [table]: pending } }))
       pending = (res.UnprocessedItems?.[table] as typeof pending | undefined) ?? []
@@ -93,7 +91,7 @@ export async function cleanupE2eUsers(
   const candidates = await findE2eUsers(ddb, tables.users)
   const candidateIds = new Set(candidates.map((u) => u.userId))
 
-  // conversationId -> every participant's userId
+  // conversationId -> participant userIds
   const conversations = new Map<string, string[]>()
   for (const user of candidates) {
     const mine = await queryAll(ddb, {
@@ -114,11 +112,9 @@ export async function cleanupE2eUsers(
     }
   }
 
-  // A real account that chatted with an e2e user keeps that conversation, and
-  // so keeps every e2e user in it: deleting either half would leave the real
-  // account's conversation list pointing at something missing. That spreads
-  // (an e2e user kept this way may be in other conversations too), so repeat
-  // until nothing new is kept.
+  // A real account's conversation, and every e2e user in it, is kept: deleting
+  // either half would leave a dangling conversation list. This spreads (a kept
+  // user may be in other conversations), so repeat until nothing new is kept.
   const keep = new Set<string>()
   for (let changed = true; changed; ) {
     changed = false

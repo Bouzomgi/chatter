@@ -22,8 +22,8 @@ export const handler = withAuth(async (_event, auth) => {
 })
 
 // A conversation stays hidden from the list until its first message is
-// sent (see the original project's #64/#61) — the client creates a
-// conversation record lazily, before anyone's actually said anything.
+// sent: the client creates a conversation record lazily, before anyone has
+// said anything.
 async function buildSummary(conversationId: string, currentUserId: string) {
   const [conversation, participants, latestMessage] = await Promise.all([
     getConversationById(conversationId),
