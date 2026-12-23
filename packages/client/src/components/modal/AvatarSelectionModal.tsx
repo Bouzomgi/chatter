@@ -32,14 +32,16 @@ export default function AvatarSelectionModal({ onSelect, onClose }: AvatarSelect
         </div>
         <div className="grid grid-cols-3 gap-4">
           {Array.from({ length: AVATAR_COUNT }, (_, i) => (
-            <img
-              key={i}
-              src={getAvatarSrc(i)}
-              alt={`avatar ${i + 1}`}
-              className="w-full cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]"
-              onClick={() => onSelect(i)}
-              data-testid={`avatar-option-${i}`}
-            />
+            // Filter on the wrapper, with padding for the outline: see Settings.tsx.
+            <div key={i} className="-m-3 p-3 cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]">
+              <img
+                src={getAvatarSrc(i)}
+                alt={`avatar ${i + 1}`}
+                className="w-full block"
+                onClick={() => onSelect(i)}
+                data-testid={`avatar-option-${i}`}
+              />
+            </div>
           ))}
         </div>
       </div>

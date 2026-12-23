@@ -48,13 +48,19 @@ export default function Settings() {
 
         <div className="flex flex-col items-center gap-3">
           <span className="text-[22px]">current avatar</span>
-          <img
-            src={getAvatarSrc(selectedAvatarIndex)}
-            alt="current avatar"
-            className="w-[120px] cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]"
-            onClick={() => setShowModal(true)}
-            data-testid="current-avatar"
-          />
+          {/* The outline is a filter on this wrapper, not the <img>: Safari
+              clips an image's filter to the image's own box, which cut the
+              outline off. The padding gives it room; the negative margin keeps
+              the layout where it was. */}
+          <div className="-m-3 p-3 cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]">
+            <img
+              src={getAvatarSrc(selectedAvatarIndex)}
+              alt="current avatar"
+              className="w-[120px] block"
+              onClick={() => setShowModal(true)}
+              data-testid="current-avatar"
+            />
+          </div>
           <span className="text-[16px] text-gray-500">click to change</span>
         </div>
 
