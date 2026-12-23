@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken'
 import { describe, expect, it } from 'vitest'
 import { clearTokenCookie, issueToken, issueWsTicket, verifyWsTicket, tokenCookie, verifyRequest, verifyToken } from './auth.js'
 import { fakeEvent } from '../test/fakeEvent.js'
@@ -24,6 +25,35 @@ describe('verifyRequest (session cookie parsing)', () => {
     const token = issueToken('user-1')
     expect(verifyRequest(fakeEvent({ cookies: [`token=${token}x`] }))).toBeNull()
     expect(verifyToken(issueToken('user-1', '-1s'))).toBeNull()
+  })
+})
+
+describe('token algorithm', () => {
+  const secret = process.env.JWT_SECRET!
+
+  it('signs with HS256', () => {
+    const header = JSON.parse(Buffer.from(issueToken('user-1').split('.')[0], 'base64url').toString())
+    expect(header.alg).toBe('HS256')
+  })
+
+  it.each(['HS384', 'HS512'] as const)('rejects a token signed with %s, even with the right secret', (algorithm) => {
+    const token = jwt.sign({ userId: 'user-1' }, secret, { algorithm })
+
+    expect(verifyToken(token)).toBeNull()
+  })
+
+  it('rejects an unsigned (alg: none) token', () => {
+    const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url')
+    const token = `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ userId: 'user-1' })}.`
+
+    expect(verifyToken(token)).toBeNull()
+    expect(verifyWsTicket(token)).toBeNull()
+  })
+
+  it('rejects a ticket signed with another algorithm', () => {
+    const token = jwt.sign({ userId: 'user-1' }, secret, { algorithm: 'HS512', audience: 'ws' })
+
+    expect(verifyWsTicket(token)).toBeNull()
   })
 })
 
