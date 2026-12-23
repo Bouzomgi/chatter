@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb'
-import { BatchGetCommand, GetCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
-import { ddb, TableNames } from './dynamo.js'
+import { GetCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import { batchGetAll, ddb, scanAll, TableNames } from './dynamo.js'
 
 export interface User {
   userId: string
@@ -101,12 +101,11 @@ export async function getUserByUsername(username: string): Promise<User | null> 
 
 export async function getUsersByIds(userIds: string[]): Promise<User[]> {
   if (userIds.length === 0) return []
-  const result = await ddb.send(
-    new BatchGetCommand({
-      RequestItems: { [TableNames.users]: { Keys: userIds.map((userId) => ({ userId })) } },
-    })
+  const items = await batchGetAll(
+    TableNames.users,
+    userIds.map((userId) => ({ userId }))
   )
-  return (result.Responses?.[TableNames.users] as User[] | undefined) ?? []
+  return items as unknown as User[]
 }
 
 export interface UserSummary {
@@ -119,8 +118,8 @@ export interface UserSummary {
 // for a large user base (see #69). Narrower than PublicUser on purpose: any
 // authenticated user can see this list, so it leaves out the email.
 export async function listUsersExcept(userId: string): Promise<UserSummary[]> {
-  const result = await ddb.send(new ScanCommand({ TableName: TableNames.users }))
-  const users = ((result.Items as User[] | undefined) ?? [])
+  const items = await scanAll({ TableName: TableNames.users })
+  const users = (items as unknown as User[])
     .filter((user) => user.userId !== userId)
     .map((user) => ({ id: user.userId, username: user.username, avatarIndex: user.avatarIndex }))
   users.sort((a, b) => a.username.localeCompare(b.username))

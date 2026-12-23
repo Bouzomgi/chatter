@@ -11,6 +11,7 @@ import {
   getConnectionUser,
   leaveConversation,
 } from '../lib/connections.js'
+import { forEachLimited } from '../lib/dynamo.js'
 import { parseJsonBody } from '../lib/http.js'
 import { createMessage } from '../lib/messages.js'
 import { isParticipant, markUnreadForOthers } from '../lib/participants.js'
@@ -58,6 +59,9 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   return { statusCode: 200, body: 'sent' }
 }
 
+// Posts to at most this many connections at once (see forEachLimited).
+const BROADCAST_CONCURRENCY = 25
+
 // A stale connection (closed without a clean $disconnect) is cleaned out when
 // it 410s. Any other delivery failure is logged and skipped: the message is
 // already saved, so failing the send would make the sender retry and store it
@@ -75,17 +79,15 @@ async function broadcast(
   const connectionIds = [...new Set([...listenerIds, senderConnectionId])]
   const data = Buffer.from(JSON.stringify({ type: 'message:new', message: payload }))
 
-  await Promise.all(
-    connectionIds.map(async (connectionId) => {
-      try {
-        await client.send(new PostToConnectionCommand({ ConnectionId: connectionId, Data: data }))
-      } catch (err) {
-        if (err instanceof GoneException) {
-          await Promise.all([leaveConversation(conversationId, connectionId), forgetConnectionUser(connectionId)])
-          return
-        }
-        console.error('could not deliver message to connection', connectionId, err)
+  await forEachLimited(connectionIds, BROADCAST_CONCURRENCY, async (connectionId) => {
+    try {
+      await client.send(new PostToConnectionCommand({ ConnectionId: connectionId, Data: data }))
+    } catch (err) {
+      if (err instanceof GoneException) {
+        await Promise.all([leaveConversation(conversationId, connectionId), forgetConnectionUser(connectionId)])
+        return
       }
-    })
-  )
+      console.error('could not deliver message to connection', connectionId, err)
+    }
+  })
 }

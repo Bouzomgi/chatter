@@ -1,5 +1,5 @@
-import { DeleteCommand, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
-import { ddb, TableNames } from './dynamo.js'
+import { DeleteCommand, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb'
+import { ddb, queryAll, TableNames } from './dynamo.js'
 
 // `expiresAt` lets DynamoDB's TTL sweep rows whose $disconnect never ran. A
 // connection lasts at most 2 hours; 3 leaves margin. Expiry can be ~48h late,
@@ -30,15 +30,13 @@ export async function leaveConversation(conversationId: string, connectionId: st
 
 // The fan-out list.
 export async function getConnectionIdsForConversation(conversationId: string): Promise<string[]> {
-  const result = await ddb.send(
-    new QueryCommand({
-      TableName: TableNames.connections,
-      KeyConditionExpression: 'conversationId = :conversationId',
-      ExpressionAttributeValues: { ':conversationId': conversationId },
-      ProjectionExpression: 'connectionId',
-    })
-  )
-  return (result.Items ?? []).map((item) => item.connectionId as string)
+  const items = await queryAll({
+    TableName: TableNames.connections,
+    KeyConditionExpression: 'conversationId = :conversationId',
+    ExpressionAttributeValues: { ':conversationId': conversationId },
+    ProjectionExpression: 'connectionId',
+  })
+  return items.map((item) => item.connectionId as string)
 }
 
 // ConnectionUsersTable maps connectionId -> userId (all $disconnect has);
@@ -74,15 +72,13 @@ export async function forgetConnectionUser(connectionId: string, userId?: string
 }
 
 export async function getConnectionIdsForUser(userId: string): Promise<string[]> {
-  const result = await ddb.send(
-    new QueryCommand({
-      TableName: TableNames.userConnections,
-      KeyConditionExpression: 'userId = :userId',
-      ExpressionAttributeValues: { ':userId': userId },
-      ProjectionExpression: 'connectionId',
-    })
-  )
-  return (result.Items ?? []).map((item) => item.connectionId as string)
+  const items = await queryAll({
+    TableName: TableNames.userConnections,
+    KeyConditionExpression: 'userId = :userId',
+    ExpressionAttributeValues: { ':userId': userId },
+    ProjectionExpression: 'connectionId',
+  })
+  return items.map((item) => item.connectionId as string)
 }
 
 // $connect only joins conversations that exist when the socket opens, so a new
