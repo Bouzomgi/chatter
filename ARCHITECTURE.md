@@ -63,12 +63,14 @@ flowchart LR
 | POST | `/auth/logout` | `logout` | cookie |
 | GET | `/auth/me` | `me` | cookie |
 | GET | `/auth/ws-ticket` | `wsTicket` | cookie |
-| GET | `/users` | `getUsers` | cookie |
+| GET | `/users?limit&cursor` | `getUsers` | cookie |
 | PUT | `/users/me` | `updateMe` | cookie |
-| GET | `/conversations` | `getConversations` | cookie |
+| GET | `/conversations?limit&cursor` | `getConversations` | cookie |
 | POST | `/conversations` | `createConversation` | cookie |
 | GET | `/conversations/{id}/messages` | `getMessages` | cookie |
 | PATCH | `/conversations/{id}/read` | `markRead` | cookie |
+
+`GET /users` (alphabetical, default 30 a page, max 100) and `GET /conversations` (newest activity first, default 20, max 50) return `{ users | conversations, nextCursor }`. `nextCursor` is DynamoDB's `LastEvaluatedKey` as an opaque string, sent back as `?cursor=`, and `null` on the last page; the server rejects any cursor that isn't exactly the expected keys for that caller. The client loads the next page when the end of the sidebar list scrolls into view. `GET /conversations/{id}/messages` has its own `before` cursor.
 
 **WebSocket API**
 
@@ -187,7 +189,7 @@ No real fixed costs: no NAT gateway, VPC, WAF, or Secrets Manager. The one stand
 Things that are deliberately unfinished or worth knowing before real users:
 
 - **Logout doesn't revoke.** Tokens are valid for their 7 days wherever they were copied. Adding a per-user token version would fix it; we decided it isn't worth it yet (see the closed ticket #68).
-- **Scaling limits.** The user list is a full-table scan (read in full, across pages), and `getConversations` makes several DynamoDB calls per conversation with no pagination. Fine at personal scale; see #69.
+- **Scaling limits.** The user list is a single partition of one index (every user shares one key), and each page of conversations makes one participants query per conversation. Both are fine at personal scale; see #69.
 - **Log retention.** Lambda log groups keep logs indefinitely.
 - **No monitoring or alerting.** Nothing watches errors, latency or cost (exploration is ticket #75).
 - **No video signaling yet.** Roadmap step 8 (`call:*` WebSocket routes) is not built.

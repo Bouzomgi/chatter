@@ -1,5 +1,6 @@
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb'
-import { GetCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import { GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import { encodeCursor } from './cursor.js'
 import { ddb, IndexNames, queryAll, TableNames } from './dynamo.js'
 import type { MessageWithCursor } from './messages.js'
 
@@ -24,6 +25,37 @@ export async function getConversationIdsForUser(userId: string): Promise<string[
     ProjectionExpression: 'conversationId',
   })
   return items.map((item) => item.conversationId as string)
+}
+
+// One page of a user's conversations, newest activity first, from the
+// ByActivityIndex. The rows carry the latest message and creation time, so the
+// list needs nothing else per conversation. A conversation with no messages has
+// no row in the index, which is what keeps it out of the list.
+export interface ActivityRow {
+  conversationId: string
+  seen: boolean
+  conversationCreatedAt?: string
+  lastActivityAt: string
+  latestMessage: MessageWithCursor
+}
+
+export async function listActivityPage(
+  userId: string,
+  limit: number,
+  startKey?: Record<string, string>
+): Promise<{ rows: ActivityRow[]; nextCursor: string | null }> {
+  const result = await ddb.send(
+    new QueryCommand({
+      TableName: TableNames.participants,
+      IndexName: IndexNames.participantsByActivity,
+      KeyConditionExpression: 'userId = :userId',
+      ExpressionAttributeValues: { ':userId': userId },
+      ScanIndexForward: false,
+      Limit: limit,
+      ExclusiveStartKey: startKey,
+    })
+  )
+  return { rows: (result.Items ?? []) as ActivityRow[], nextCursor: encodeCursor(result.LastEvaluatedKey) }
 }
 
 export async function getParticipantsForConversation(conversationId: string): Promise<Participant[]> {

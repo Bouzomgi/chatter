@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto'
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb'
-import { GetCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
-import { batchGetAll, ddb, scanAll, TableNames } from './dynamo.js'
+import { GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import { encodeCursor } from './cursor.js'
+import { batchGetAll, ddb, IndexNames, TableNames } from './dynamo.js'
 
 export interface User {
   userId: string
@@ -121,13 +122,36 @@ export interface UserSummary {
 // A full table scan: fine at this app's scale, but needs a different design
 // for a large user base (see #69). Narrower than PublicUser on purpose: any
 // authenticated user can see this list, so it leaves out the email.
-export async function listUsersExcept(userId: string): Promise<UserSummary[]> {
-  const items = await scanAll({ TableName: TableNames.users })
-  const users = (items as unknown as User[])
-    .filter((user) => user.userId !== userId)
-    .map((user) => ({ id: user.userId, username: user.username, avatarIndex: user.avatarIndex }))
-  users.sort((a, b) => a.username.localeCompare(b.username))
-  return users
+export interface UserPage {
+  users: UserSummary[]
+  nextCursor: string | null
+}
+
+// Everyone but `userId`, alphabetically (case-insensitive), a page at a time.
+// The caller is dropped by a filter, which DynamoDB applies after reading the
+// page, so a page can come back one short; `nextCursor` is what says there's more.
+export async function listUsersPage(
+  userId: string,
+  limit: number,
+  startKey?: Record<string, string>
+): Promise<UserPage> {
+  const result = await ddb.send(
+    new QueryCommand({
+      TableName: TableNames.users,
+      IndexName: IndexNames.usersByUsername,
+      KeyConditionExpression: 'listKey = :listKey',
+      FilterExpression: 'userId <> :userId',
+      ExpressionAttributeValues: { ':listKey': USER_LIST_KEY, ':userId': userId },
+      Limit: limit,
+      ExclusiveStartKey: startKey,
+    })
+  )
+  const users = (result.Items ?? []).map((item) => ({
+    id: item.userId as string,
+    username: item.username as string,
+    avatarIndex: item.avatarIndex as number,
+  }))
+  return { users, nextCursor: encodeCursor(result.LastEvaluatedKey) }
 }
 
 export async function updateAvatarIndex(userId: string, avatarIndex: number): Promise<User> {

@@ -48,22 +48,6 @@ export async function createMessage(
   return { ...message, cursor: sortKey }
 }
 
-export async function getLatestMessage(conversationId: string): Promise<MessageWithCursor | null> {
-  const result = await ddb.send(
-    new QueryCommand({
-      TableName: TableNames.messages,
-      KeyConditionExpression: 'conversationId = :conversationId',
-      ExpressionAttributeValues: { ':conversationId': conversationId },
-      ScanIndexForward: false,
-      Limit: 1,
-    })
-  )
-  const item = result.Items?.[0] as MessageItem | undefined
-  return item ? fromItem(item) : null
-}
-
-// The cursor is a message's sortKey, echoed as `before`. A bare id wouldn't do:
-// the table key is (conversationId, sortKey).
 export async function listMessages(
   conversationId: string,
   limit: number,

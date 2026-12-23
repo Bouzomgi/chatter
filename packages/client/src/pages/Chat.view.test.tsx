@@ -55,8 +55,8 @@ vi.mock('../components/chat/MessageInput.js', () => ({ default: () => <div data-
 function respondWith(conversations: unknown[], messages: unknown = { messages: [], hasMore: false }) {
   mockApi.get.mockImplementation((path: string) => {
     if (path.includes('/messages')) return Promise.resolve({ json: () => Promise.resolve(messages) })
-    if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([carol]) })
-    return Promise.resolve({ json: () => Promise.resolve(conversations) })
+    if (path === '/users') return Promise.resolve({ json: () => Promise.resolve({ users: [carol], nextCursor: null }) })
+    return Promise.resolve({ json: () => Promise.resolve({ conversations, nextCursor: null }) })
   })
   mockApi.patch.mockResolvedValue({})
 }
@@ -106,7 +106,7 @@ describe('Chat page', () => {
     })
     mockApi.get.mockImplementation((path: string) => {
       if (path.includes('/messages')) return held
-      return Promise.resolve({ json: () => Promise.resolve([conversation]) })
+      return Promise.resolve({ json: () => Promise.resolve({ conversations: [conversation], nextCursor: null }) })
     })
     mockApi.patch.mockResolvedValue({})
     render(<Chat />)
@@ -132,7 +132,7 @@ describe('Chat page', () => {
           ? Promise.reject(new Error('HTTP 500'))
           : Promise.resolve({ json: () => Promise.resolve({ messages: [], hasMore: false }) })
       }
-      return Promise.resolve({ json: () => Promise.resolve([conversation]) })
+      return Promise.resolve({ json: () => Promise.resolve({ conversations: [conversation], nextCursor: null }) })
     })
     mockApi.patch.mockResolvedValue({})
     render(<Chat />)
