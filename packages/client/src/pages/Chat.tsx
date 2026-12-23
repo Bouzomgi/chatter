@@ -38,7 +38,6 @@ export default function Chat() {
         activeConversationId={state.activeConversationId}
         showUserList={state.showUserList}
         pendingUserIds={new Set(pendingUsers.map(u => u.id))}
-        onlineUserIds={onlineUserIds}
         onSelectConversation={selectConversation}
         onTogglePendingUser={togglePendingUser}
         onToggleUserList={handleToggleUserList}

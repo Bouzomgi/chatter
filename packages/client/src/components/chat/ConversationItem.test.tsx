@@ -26,28 +26,28 @@ describe('ConversationItem timestamp', () => {
 
   it('shows no timestamp when there is no latest message', () => {
     const { queryByText } = render(
-      <ConversationItem conversation={base} isActive={false} isOnline={false} onClick={() => {}} />
+      <ConversationItem conversation={base} isActive={false} onClick={() => {}} />
     )
     expect(queryByText(/AM|PM|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|\d+\/\d+/)).toBeNull()
   })
 
   it('shows time for a same-day message', () => {
     const { getByText } = render(
-      <ConversationItem conversation={makeConv('2026-05-24T10:00:00.000Z')} isActive={false} isOnline={false} onClick={() => {}} />
+      <ConversationItem conversation={makeConv('2026-05-24T10:00:00.000Z')} isActive={false} onClick={() => {}} />
     )
     expect(getByText('10:00 AM')).toBeTruthy()
   })
 
   it('shows weekday for a message earlier this week', () => {
     const { getByText } = render(
-      <ConversationItem conversation={makeConv('2026-05-23T10:00:00.000Z')} isActive={false} isOnline={false} onClick={() => {}} />
+      <ConversationItem conversation={makeConv('2026-05-23T10:00:00.000Z')} isActive={false} onClick={() => {}} />
     )
     expect(getByText('Saturday')).toBeTruthy()
   })
 
   it('shows short date for a message 7+ days old', () => {
     const { getByText } = render(
-      <ConversationItem conversation={makeConv('2026-05-17T10:00:00.000Z')} isActive={false} isOnline={false} onClick={() => {}} />
+      <ConversationItem conversation={makeConv('2026-05-17T10:00:00.000Z')} isActive={false} onClick={() => {}} />
     )
     expect(getByText('5/17/26')).toBeTruthy()
   })
@@ -62,7 +62,6 @@ describe('ConversationItem appearance and interaction', () => {
       <ConversationItem
         conversation={{ ...base, participants, ...overrides }}
         isActive={false}
-        isOnline={false}
         onClick={() => {}}
       />,
     )
@@ -90,7 +89,6 @@ describe('ConversationItem appearance and interaction', () => {
       <ConversationItem
         conversation={{ ...base, participants: [person('u2', 'bob')], unread: true }}
         isActive={false}
-        isOnline={false}
         onClick={() => {}}
       />,
     )
@@ -105,7 +103,6 @@ describe('ConversationItem appearance and interaction', () => {
       <ConversationItem
         conversation={{ ...base, participants: [person('u2', 'bob')], unread: true }}
         isActive={false}
-        isOnline={false}
         onClick={() => {}}
       />,
     )
@@ -115,7 +112,7 @@ describe('ConversationItem appearance and interaction', () => {
   it('animates the dot away when an unread conversation is opened, then removes it', () => {
     const conv = { ...base, participants: [person('u2', 'bob')], unread: true }
     const { container, rerender } = render(
-      <ConversationItem conversation={conv} isActive={false} isOnline={false} onClick={() => {}} />,
+      <ConversationItem conversation={conv} isActive={false} onClick={() => {}} />,
     )
 
     // Opening it marks it read (unread false) and makes it active.
@@ -123,7 +120,6 @@ describe('ConversationItem appearance and interaction', () => {
       <ConversationItem
         conversation={{ ...conv, unread: false }}
         isActive={true}
-        isOnline={false}
         onClick={() => {}}
       />,
     )
@@ -140,7 +136,7 @@ describe('ConversationItem appearance and interaction', () => {
   it('can be activated from the keyboard with Enter or Space, and ignores other keys', () => {
     const onClick = vi.fn()
     const { getByRole } = render(
-      <ConversationItem conversation={base} isActive={false} isOnline={false} onClick={onClick} />,
+      <ConversationItem conversation={base} isActive={false} onClick={onClick} />,
     )
     const item = getByRole('button')
 
@@ -154,7 +150,7 @@ describe('ConversationItem appearance and interaction', () => {
     const { container, rerender } = render3([person('u2', 'bob')])
     expect(container.querySelector('.w-1.bg-\\[\\#00a676\\]')).toBeNull()
 
-    rerender(<ConversationItem conversation={base} isActive={true} isOnline={false} onClick={() => {}} />)
+    rerender(<ConversationItem conversation={base} isActive={true} onClick={() => {}} />)
     expect(container.querySelector('.w-1.bg-\\[\\#00a676\\]')).not.toBeNull()
   })
 })

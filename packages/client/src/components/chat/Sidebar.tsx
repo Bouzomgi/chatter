@@ -9,7 +9,6 @@ interface Props {
   activeConversationId: string | null
   showUserList: boolean
   pendingUserIds: Set<string>
-  onlineUserIds: Set<string>
   onSelectConversation: (id: string) => void
   onTogglePendingUser: (user: UserSummary) => void
   onToggleUserList: () => void
@@ -21,7 +20,6 @@ export default function Sidebar({
   activeConversationId,
   showUserList,
   pendingUserIds,
-  onlineUserIds,
   onSelectConversation,
   onTogglePendingUser,
   onToggleUserList,
@@ -57,7 +55,6 @@ export default function Sidebar({
                 key={c.id}
                 conversation={c}
                 isActive={c.id === activeConversationId}
-                isOnline={c.participants.some(p => onlineUserIds.has(p.id))}
                 onClick={() => onSelectConversation(c.id)}
               />
             ))}

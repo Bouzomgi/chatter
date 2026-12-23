@@ -7,11 +7,10 @@ import { formatParticipantNames } from '../../lib/formatParticipantNames.js'
 interface Props {
   conversation: Conversation
   isActive: boolean
-  isOnline: boolean
   onClick: () => void
 }
 
-export default function ConversationItem({ conversation, isActive, isOnline, onClick }: Props) {
+export default function ConversationItem({ conversation, isActive, onClick }: Props) {
   const { participants, latestMessage, unread } = conversation
   const displayName = formatParticipantNames(participants.map(p => p.username))
   const firstParticipant = participants[0]
