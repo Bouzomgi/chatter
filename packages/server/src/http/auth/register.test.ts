@@ -77,6 +77,41 @@ describe('register handler', () => {
     expect(items[2].Put!.Item).toMatchObject({ username: 'Alice' })
   })
 
+  it('stores the keys that list users alphabetically, without returning them', async () => {
+    ddbMock.on(TransactWriteCommand).resolves({})
+
+    const result = await handler(
+      fakeEvent({ body: { username: 'Alice', email: 'alice@example.com', password: 'hunter2hunter2' } }),
+      {} as never,
+      () => undefined
+    )
+
+    const items = ddbMock.commandCalls(TransactWriteCommand)[0].args[0].input.TransactItems!
+    expect(items[2].Put!.Item).toMatchObject({ listKey: 'USERS', usernameLower: 'alice' })
+    const body = JSON.parse((result as { body: string }).body)
+    expect(body.listKey).toBeUndefined()
+    expect(body.usernameLower).toBeUndefined()
+  })
+
+  it('gives every new user one of the nine avatars', async () => {
+    ddbMock.on(TransactWriteCommand).resolves({})
+
+    for (let i = 0; i < 20; i++) {
+      await handler(
+        fakeEvent({ body: { username: `user${i}`, email: `user${i}@example.com`, password: 'hunter2hunter2' } }),
+        {} as never,
+        () => undefined
+      )
+    }
+
+    for (const call of ddbMock.commandCalls(TransactWriteCommand)) {
+      const { avatarIndex } = call.args[0].input.TransactItems![2].Put!.Item as { avatarIndex: number }
+      expect(Number.isInteger(avatarIndex)).toBe(true)
+      expect(avatarIndex).toBeGreaterThanOrEqual(0)
+      expect(avatarIndex).toBeLessThanOrEqual(8)
+    }
+  })
+
   it('trims the username', async () => {
     ddbMock.on(TransactWriteCommand).resolves({})
 

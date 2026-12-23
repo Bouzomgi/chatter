@@ -108,16 +108,16 @@ sequenceDiagram
 
 ## Data model
 
-Ten tables (plus one GSI), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
+Ten tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
 
 | Table | Key | Purpose |
 |---|---|---|
-| `Users` | `userId` | User records |
+| `Users` | `userId` | User records. GSI `ByUsernameIndex` (`listKey` + `usernameLower`) lists every user alphabetically: all rows share one `listKey`, which is fine for a list this small written only at registration |
 | `UsersByEmail` | `email` | Uniqueness guard. Written in the same transaction as `Users`. |
 | `UsersByUsername` | `username` | Uniqueness guard and login lookup (login is by username). |
 | `Conversations` | `conversationId` | Conversation metadata |
 | `ConversationsByKey` | `participantSetKey` | Uniqueness guard: "does a conversation with exactly this set of people already exist?" |
-| `Participants` | `conversationId` + `userId` | Membership and unread state. GSI `ByUserIndex` (`userId` + `conversationId`, keys only) answers "which conversations is this user in?" |
+| `Participants` | `conversationId` + `userId` | Membership and unread state, plus a copy of the conversation's latest message (`latestMessage`, `lastActivityAt`) and its creation time. GSI `ByUserIndex` (`userId` + `conversationId`, keys only) answers "which conversations is this user in?"; GSI `ByActivityIndex` (`userId` + `lastActivityAt`) lists a user's conversations newest first, and leaves out conversations with no messages |
 | `Messages` | `conversationId` + `sortKey` (`createdAt#messageId`) | Message history, naturally time-ordered per conversation |
 | `Connections` | `conversationId` + `connectionId` | Who is listening to a conversation right now. This is the room-membership table for fan-out. |
 | `ConnectionUsers` | `connectionId` | Reverse lookup. `$disconnect` and `sendMessage` only receive a `connectionId` and need to get back to a user. |

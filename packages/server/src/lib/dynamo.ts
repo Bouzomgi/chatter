@@ -31,6 +31,11 @@ export const TableNames = {
 export const IndexNames = {
   // GSI on ParticipantsTable (userId, conversationId): the reverse of the table key.
   participantsByUser: 'ByUserIndex',
+  // GSI on ParticipantsTable (userId, lastActivityAt): a user's conversations,
+  // newest activity first. Only rows with a message are in it.
+  participantsByActivity: 'ByActivityIndex',
+  // GSI on UsersTable (listKey, usernameLower): every user, alphabetically.
+  usersByUsername: 'ByUsernameIndex',
 }
 
 // A single Query or Scan returns at most 1 MB, then hands back a key to

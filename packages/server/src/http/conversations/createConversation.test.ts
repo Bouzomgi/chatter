@@ -58,6 +58,27 @@ describe('createConversation handler', () => {
     expect(body.participants).toEqual([{ id: 'user-2', username: 'bob', avatarIndex: 1 }])
   })
 
+  it("records the conversation's creation time on each participant row", async () => {
+    ddbMock
+      .on(BatchGetCommand)
+      .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+    ddbMock.on(TransactWriteCommand).resolves({})
+    ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
+
+    const result = await handler(
+      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      {} as never,
+      () => undefined
+    )
+
+    const { createdAt } = JSON.parse((result as { body: string }).body)
+    const puts = ddbMock
+      .commandCalls(TransactWriteCommand)[0]
+      .args[0].input.TransactItems!.filter((i) => i.Put?.TableName === 'ParticipantsTableTest')
+    expect(puts).toHaveLength(2)
+    for (const p of puts) expect(p.Put!.Item).toMatchObject({ seen: true, conversationCreatedAt: createdAt })
+  })
+
   it("joins everyone's open sockets to a new conversation", async () => {
     ddbMock
       .on(BatchGetCommand)

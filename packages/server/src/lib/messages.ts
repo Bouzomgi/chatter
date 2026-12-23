@@ -10,7 +10,7 @@ export interface Message {
   createdAt: string
 }
 
-type MessageWithCursor = Message & { cursor: string }
+export type MessageWithCursor = Message & { cursor: string }
 
 type MessageItem = Message & { sortKey: string }
 

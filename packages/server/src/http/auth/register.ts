@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
@@ -23,7 +24,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   const { username, email, password } = parsed.data
 
   const passwordHash = await bcrypt.hash(password, 12)
-  const avatarIndex = Math.floor(Math.random() * 9)
+  const avatarIndex = randomInt(9)
 
   try {
     const user = await createUser({ username, email, passwordHash, avatarIndex })

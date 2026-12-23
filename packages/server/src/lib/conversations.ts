@@ -40,7 +40,12 @@ export async function findOrCreateConversation(
           ...participantIds.map((userId) => ({
             Put: {
               TableName: TableNames.participants,
-              Item: { conversationId: newConversation.conversationId, userId, seen: true },
+              Item: {
+                conversationId: newConversation.conversationId,
+                userId,
+                seen: true,
+                conversationCreatedAt: newConversation.createdAt,
+              },
             },
           })),
         ],
