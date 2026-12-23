@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { getAvatarSrc } from '../../lib/avatars.js'
 
 type AvatarSelectionModalProps = {
@@ -9,7 +8,6 @@ type AvatarSelectionModalProps = {
 const AVATAR_COUNT = 9
 
 export default function AvatarSelectionModal({ onSelect, onClose }: AvatarSelectionModalProps) {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
   return (
     <div
@@ -17,20 +15,6 @@ export default function AvatarSelectionModal({ onSelect, onClose }: AvatarSelect
       style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
       onClick={onClose}
     >
-      <svg width="0" height="0" className="absolute">
-        <defs>
-          <filter id="avatar-outline-modal" x="-10%" y="-10%" width="130%" height="130%">
-            <feMorphology in="SourceAlpha" operator="dilate" radius="1" result="expanded" />
-            <feOffset in="expanded" dx="3" dy="3" result="offsetShape" />
-            <feFlood floodColor="#00a676" floodOpacity="0.65" result="color" />
-            <feComposite in="color" in2="offsetShape" operator="in" result="outline" />
-            <feMerge>
-              <feMergeNode in="outline" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-      </svg>
       <div
         className="bg-[#e0d0c1] rounded-3xl p-8 flex flex-col gap-6 w-[420px]"
         onClick={e => e.stopPropagation()}
@@ -52,10 +36,7 @@ export default function AvatarSelectionModal({ onSelect, onClose }: AvatarSelect
               key={i}
               src={getAvatarSrc(i)}
               alt={`avatar ${i + 1}`}
-              className="w-full cursor-pointer transition-transform hover:scale-105"
-              style={hoveredIndex === i ? { filter: 'url(#avatar-outline-modal)' } : {}}
-              onMouseEnter={() => setHoveredIndex(i)}
-              onMouseLeave={() => setHoveredIndex(null)}
+              className="w-full cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]"
               onClick={() => onSelect(i)}
               data-testid={`avatar-option-${i}`}
             />
