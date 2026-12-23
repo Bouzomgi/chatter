@@ -188,11 +188,8 @@ jobs:
       - name: Clean up E2E users
         if: ${{ always() && env.STAGE != 'prod' && steps.outputs.outcome == 'success' }}
         continue-on-error: true
-        run: |
-          aws cloudformation list-stack-resources --stack-name "$STACK_NAME" \
-            --query "StackResourceSummaries[?ResourceType=='AWS::DynamoDB::Table'].[LogicalResourceId,PhysicalResourceId]" \
-            --output json > "$RUNNER_TEMP/tables.json"
-          pnpm --filter @chatter/server exec tsx bin/cleanup-e2e.ts "$STACK_NAME" "$RUNNER_TEMP/tables.json"
+        working-directory: packages/server
+        run: pnpm exec tsx bin/cleanup-e2e.ts "$STACK_NAME" cdk-outputs.json
 
       - name: Upload Playwright report
         if: failure() && env.STAGE != 'prod'

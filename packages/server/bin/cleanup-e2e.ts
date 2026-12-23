@@ -1,17 +1,16 @@
 // Deletes the E2E test accounts (and their conversations/messages) from a
 // NON-PROD stack. Usage:
-//   tsx bin/cleanup-e2e.ts <stack-name> <tables.json> [--dry-run]
-// where tables.json is `aws cloudformation list-stack-resources` output reduced
-// to [[logicalId, physicalName], ...] for the stack's DynamoDB tables (the
-// deploy workflow produces it).
+//   tsx bin/cleanup-e2e.ts <stack-name> <cdk-outputs.json> [--dry-run]
+// where cdk-outputs.json is the file `cdk deploy --outputs-file` writes (the
+// deploy workflow already produces it): { "<stack>": { "<Output>": "<value>" } }.
 import { readFileSync } from 'node:fs'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb'
 import { cleanupE2eUsers, type Tables } from '../src/scripts/cleanupE2eUsers.js'
 
-const [stack, tablesFile, flag] = process.argv.slice(2)
-if (!stack || !tablesFile) {
-  console.error('usage: cleanup-e2e <stack-name> <tables.json> [--dry-run]')
+const [stack, outputsFile, flag] = process.argv.slice(2)
+if (!stack || !outputsFile) {
+  console.error('usage: cleanup-e2e <stack-name> <cdk-outputs.json> [--dry-run]')
   process.exit(2)
 }
 // prod's stack is exactly "ChatterStack"; every other stage is "ChatterStack-<stage>".
@@ -20,21 +19,21 @@ if (!/^ChatterStack-.+/.test(stack)) {
   process.exit(2)
 }
 
-const resources = JSON.parse(readFileSync(tablesFile, 'utf8')) as [string, string][]
-// Logical IDs are the construct name plus a hash, e.g. UsersTable0A1B2C3D.
-const table = (name: string): string => {
-  const matches = resources.filter(([logical]) => new RegExp(`^${name}[0-9A-F]{8}$`).test(logical))
-  if (matches.length !== 1) throw new Error(`expected exactly one ${name} table in ${stack}, found ${matches.length}`)
-  return matches[0][1]
+const outputs = (JSON.parse(readFileSync(outputsFile, 'utf8')) as Record<string, Record<string, string>>)[stack]
+if (!outputs) throw new Error(`${outputsFile} has no outputs for ${stack}`)
+const table = (output: string): string => {
+  const name = outputs[output]
+  if (!name) throw new Error(`${stack} has no ${output} output (deploy the stack first)`)
+  return name
 }
 const tables: Tables = {
-  users: table('UsersTable'),
-  usersByEmail: table('UsersByEmailTable'),
-  usersByUsername: table('UsersByUsernameTable'),
-  participants: table('ParticipantsTable'),
-  conversations: table('ConversationsTable'),
-  conversationsByKey: table('ConversationsByKeyTable'),
-  messages: table('MessagesTable'),
+  users: table('UsersTableName'),
+  usersByEmail: table('UsersByEmailTableName'),
+  usersByUsername: table('UsersByUsernameTableName'),
+  participants: table('ParticipantsTableName'),
+  conversations: table('ConversationsTableName'),
+  conversationsByKey: table('ConversationsByKeyTableName'),
+  messages: table('MessagesTableName'),
 }
 
 const dryRun = flag === '--dry-run'

@@ -574,6 +574,15 @@ export class ChatterStack extends Stack {
     new CfnOutput(this, 'ClientDistributionId', { value: distribution.distributionId })
     new CfnOutput(this, 'ClientDistributionDomain', { value: distribution.distributionDomainName })
     new CfnOutput(this, 'ApiUrl', { value: `https://${props.domainName ?? distribution.distributionDomainName}/api` })
+    // Table names, for the staging E2E cleanup script (bin/cleanup-e2e.ts),
+    // which reads them from the deploy's outputs file.
+    new CfnOutput(this, 'UsersTableName', { value: usersTable.tableName })
+    new CfnOutput(this, 'UsersByEmailTableName', { value: usersByEmailTable.tableName })
+    new CfnOutput(this, 'UsersByUsernameTableName', { value: usersByUsernameTable.tableName })
+    new CfnOutput(this, 'ParticipantsTableName', { value: participantsTable.tableName })
+    new CfnOutput(this, 'ConversationsTableName', { value: conversationsTable.tableName })
+    new CfnOutput(this, 'ConversationsByKeyTableName', { value: conversationsByKeyTable.tableName })
+    new CfnOutput(this, 'MessagesTableName', { value: messagesTable.tableName })
     new CfnOutput(this, 'ClientUrl', { value: `https://${props.domainName ?? distribution.distributionDomainName}` })
   }
 }
