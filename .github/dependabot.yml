@@ -1,5 +1,11 @@
 version: 2
 
+# Cooldown: most hijacked-package attacks are found and pulled within days, so
+# a brand-new release isn't proposed until it has been out a few days
+# (5 for everything, 14 for npm majors, which need a human read anyway). It
+# applies to version updates only; GitHub's docs say security updates are not
+# delayed.
+#
 # Weekly, grouped so a week's minor and patch bumps land as one PR per
 # ecosystem rather than a dozen. Major versions stay separate: they're the
 # ones that need a human to read the release notes.
@@ -16,6 +22,9 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
     commit-message:
       prefix: "chore(deps)"
     groups:
@@ -38,6 +47,9 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Actions only support default-days (no per-semver-level cooldown).
+    cooldown:
+      default-days: 5
     commit-message:
       prefix: "ci(deps)"
     groups:
