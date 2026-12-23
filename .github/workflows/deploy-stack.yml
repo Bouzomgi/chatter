@@ -106,8 +106,15 @@ jobs:
       # No backend URLs baked in: the client calls /api on its own origin and
       # gets the WebSocket URL from /auth/ws-ticket, so the build doesn't depend
       # on the deploy's outputs.
+      #
+      # Non-prod builds also embed the commit they were built from, shown in
+      # the header (BuildLabel). On a PR that's the branch's head commit, not
+      # GITHUB_SHA, which on PRs is GitHub's temporary merge-preview commit
+      # that exists nowhere in the branch's history.
       - name: Build client
         working-directory: packages/client
+        env:
+          VITE_COMMIT_SHA: ${{ inputs.stage != 'prod' && (github.event.pull_request.head.sha || github.sha) || '' }}
         run: pnpm run build
 
       - name: Sync client to S3
@@ -148,6 +155,8 @@ jobs:
           API_URL: ${{ steps.outputs.outputs.api_url }}
           WS_URL: ${{ steps.outputs.outputs.ws_url }}
           CLIENT_URL: ${{ steps.outputs.outputs.client_url }}
+          # Staging only: the smoke test checks the live bundle carries it.
+          EXPECTED_COMMIT: ${{ inputs.stage != 'prod' && (github.event.pull_request.head.sha || github.sha) || '' }}
         run: pnpm --filter @chatter/e2e run smoke
 
       # Browser E2E (Playwright): two real browsers registering throwaway users

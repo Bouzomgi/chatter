@@ -1,6 +1,7 @@
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../../context/auth.js'
 import { API_BASE_URL } from '../../lib/config.js'
+import BuildLabel from './BuildLabel.js'
 
 export default function Header() {
   const { user, setUser } = useAuth()
@@ -25,6 +26,7 @@ export default function Header() {
       padding: '0 25px',
       boxSizing: 'border-box',
       flexShrink: 0,
+      position: 'relative',
     }}>
       <h1
         role="button"
@@ -59,6 +61,7 @@ export default function Header() {
           </button>
         </div>
       )}
+      <BuildLabel />
     </header>
   )
 }
