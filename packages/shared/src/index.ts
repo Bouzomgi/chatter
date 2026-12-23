@@ -34,3 +34,15 @@ export interface Conversation {
   latestMessage: { body: string; senderId: UserId; createdAt: string } | null
   unread: boolean
 }
+
+// `GET /users` and `GET /conversations` return a page at a time. Pass
+// `nextCursor` back as `?cursor=` for the next one; null means that was the last.
+export interface UserPage {
+  users: UserSummary[]
+  nextCursor: string | null
+}
+
+export interface ConversationPage {
+  conversations: Conversation[]
+  nextCursor: string | null
+}

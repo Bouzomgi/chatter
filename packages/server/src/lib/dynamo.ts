@@ -1,12 +1,5 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
-import {
-  BatchGetCommand,
-  DynamoDBDocumentClient,
-  QueryCommand,
-  QueryCommandInput,
-  ScanCommand,
-  ScanCommandInput,
-} from '@aws-sdk/lib-dynamodb'
+import { BatchGetCommand, DynamoDBDocumentClient, QueryCommand, QueryCommandInput } from '@aws-sdk/lib-dynamodb'
 
 const client = new DynamoDBClient({})
 
@@ -38,24 +31,13 @@ export const IndexNames = {
   usersByUsername: 'ByUsernameIndex',
 }
 
-// A single Query or Scan returns at most 1 MB, then hands back a key to
-// continue from. These follow it, so a large result isn't silently cut short.
+// A single Query returns at most 1 MB, then hands back a key to
+// continue from. This follows it, so a large result isn't silently cut short.
 export async function queryAll(input: QueryCommandInput): Promise<Record<string, unknown>[]> {
   const items: Record<string, unknown>[] = []
   let startKey: Record<string, unknown> | undefined
   do {
     const page = await ddb.send(new QueryCommand({ ...input, ExclusiveStartKey: startKey }))
-    items.push(...(page.Items ?? []))
-    startKey = page.LastEvaluatedKey
-  } while (startKey)
-  return items
-}
-
-export async function scanAll(input: ScanCommandInput): Promise<Record<string, unknown>[]> {
-  const items: Record<string, unknown>[] = []
-  let startKey: Record<string, unknown> | undefined
-  do {
-    const page = await ddb.send(new ScanCommand({ ...input, ExclusiveStartKey: startKey }))
     items.push(...(page.Items ?? []))
     startKey = page.LastEvaluatedKey
   } while (startKey)

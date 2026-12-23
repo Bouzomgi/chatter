@@ -32,9 +32,26 @@ export async function register(page: Page, user: TestUser) {
   await waitForSocket(page)
 }
 
+// The new-chat list loads a page at a time as you scroll, and staging holds more
+// accounts than one page, so scroll until the person is loaded.
+async function findUserInList(page: Page, other: TestUser) {
+  const person = page.getByRole('button', { name: `Start chat with ${other.username}` })
+  await page
+    .getByRole('button', { name: /^Start chat with / })
+    .first()
+    .waitFor()
+  for (let i = 0; i < 50 && !(await person.isVisible()); i++) {
+    const more = page.getByTestId('load-more')
+    if ((await more.count()) === 0) break
+    await more.scrollIntoViewIfNeeded()
+    await person.waitFor({ state: 'visible', timeout: 1000 }).catch(() => {})
+  }
+  return person
+}
+
 export async function startConversation(page: Page, other: TestUser, firstMessage: string) {
   await page.getByTestId('sidebar-toggle').click()
-  await page.getByRole('button', { name: `Start chat with ${other.username}` }).click()
+  await (await findUserInList(page, other)).click()
   await send(page, firstMessage)
   await expectSent(page, firstMessage)
 }
@@ -100,7 +117,7 @@ export async function createSessions(browser: Browser, ...labels: string[]): Pro
 export async function startGroupConversation(page: Page, others: TestUser[], firstMessage: string) {
   await page.getByTestId('sidebar-toggle').click()
   for (const other of others) {
-    await page.getByRole('button', { name: `Start chat with ${other.username}` }).click()
+    await (await findUserInList(page, other)).click()
   }
   await send(page, firstMessage)
   await expectSent(page, firstMessage)

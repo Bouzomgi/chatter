@@ -78,10 +78,12 @@ beforeEach(() => {
   mockSocket.sendMessage.mockReset()
   mockApi.patch.mockResolvedValue({})
   mockApi.get.mockImplementation((path: string) => {
-    if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+    if (path === '/conversations')
+      return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
     if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
     if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
-    if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([bob, carol]) })
+    if (path === '/users')
+      return Promise.resolve({ json: () => Promise.resolve({ users: [bob, carol], nextCursor: null }) })
     return Promise.resolve({ json: () => Promise.resolve(null) })
   })
 })
@@ -102,7 +104,8 @@ describe('useChat — initial load', () => {
 
   it('does not auto-select if there are no conversations', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
@@ -114,7 +117,8 @@ describe('useChat — initial load', () => {
 describe('useChat — selectConversation', () => {
   it('fetches messages and activates the conversation', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(someMsgs) })
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
@@ -132,7 +136,8 @@ describe('useChat — selectConversation', () => {
 
   it('does not re-fetch messages if already cached', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(someMsgs) })
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
@@ -161,7 +166,8 @@ describe('useChat — loadMore', () => {
   it('prepends older messages', async () => {
     const older = makeMsg({ id: 'm-old', body: 'older message', createdAt: '2024-01-01T09:00:00Z' })
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(someMsgs) })
       if (path === `/conversations/conv-1/messages?before=${makeMsg().cursor}`)
         return Promise.resolve({ json: () => Promise.resolve({ messages: [older], hasMore: false }) })
@@ -182,7 +188,8 @@ describe('useChat — loadMore', () => {
   it('updates hasMore flag after load', async () => {
     const older = makeMsg({ id: 'm-old' })
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(someMsgs) })
       if (path === `/conversations/conv-1/messages?before=${makeMsg().cursor}`)
         return Promise.resolve({ json: () => Promise.resolve({ messages: [older], hasMore: true }) })
@@ -214,7 +221,8 @@ describe('useChat — socket message:new', () => {
 
   it('marks conversation unread when message arrives in a non-active conversation', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
@@ -247,7 +255,8 @@ describe('useChat — socket message:new', () => {
   it('does not mark conversation unread when the incoming message is from the current user', async () => {
     const conv2Read: Conversation = { ...conv2, unread: false }
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2Read]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2Read], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
@@ -291,7 +300,8 @@ describe('useChat — sendMessage', () => {
 
   it('is a no-op when there is no active conversation and no pending users', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
@@ -310,8 +320,10 @@ describe('useChat — sendMessage', () => {
 
     // Simulate user list: handleToggleUserList then togglePendingUser(carol)
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([]) })
-      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([carol]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [], nextCursor: null }) })
+      if (path === '/users')
+        return Promise.resolve({ json: () => Promise.resolve({ users: [carol], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
 
@@ -337,8 +349,10 @@ describe('useChat — sendMessage', () => {
 describe('useChat — togglePendingUser', () => {
   beforeEach(async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([]) })
-      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([bob, carol]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [], nextCursor: null }) })
+      if (path === '/users')
+        return Promise.resolve({ json: () => Promise.resolve({ users: [bob, carol], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
   })
@@ -375,9 +389,10 @@ describe('useChat — togglePendingUser', () => {
 
   it('previews an existing conversation when pending users match exactly', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
-      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([bob]) })
+      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve({ users: [bob], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
@@ -444,9 +459,10 @@ describe('useChat — handleToggleUserList', () => {
 
   it('saves and restores the active conversation when toggling the user list', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
-      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([bob]) })
+      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve({ users: [bob], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
@@ -465,10 +481,12 @@ describe('useChat — handleToggleUserList', () => {
 
   it('restores original conversation when user list closed after a preview without sending', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
-      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([bob, carol]) })
+      if (path === '/users')
+        return Promise.resolve({ json: () => Promise.resolve({ users: [bob, carol], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
@@ -512,7 +530,8 @@ describe('useChat — conversations started by someone else while connected', ()
     mockApi.get.mockImplementation((path: string) => {
       if (path === '/conversations') {
         listCalls += 1
-        return Promise.resolve({ json: () => Promise.resolve(listCalls === 1 ? [conv1] : [conv1, newConv]) })
+        const conversations = listCalls === 1 ? [conv1] : [conv1, newConv]
+        return Promise.resolve({ json: () => Promise.resolve({ conversations, nextCursor: null }) })
       }
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       if (path === '/conversations/conv-new/messages') {
@@ -597,7 +616,8 @@ describe('useChat — conversations started by someone else while connected', ()
 describe('useChat — live messages in conversations that are not open', () => {
   it('updates the preview but does not create a one-message history', async () => {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
@@ -626,8 +646,10 @@ describe('useChat — starting a conversation', () => {
   async function startWithCarol(postResult: { status: number; conv: Conversation }) {
     mockApi.post.mockResolvedValueOnce({ status: postResult.status, json: () => Promise.resolve(postResult.conv) })
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([]) })
-      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([carol]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [], nextCursor: null }) })
+      if (path === '/users')
+        return Promise.resolve({ json: () => Promise.resolve({ users: [carol], nextCursor: null }) })
       if (path === `/conversations/${postResult.conv.id}/messages`) {
         return Promise.resolve({
           json: () =>
@@ -687,7 +709,8 @@ describe('useChat — selecting a conversation while its history loads', () => {
 
   function serve(opts: { conv1Messages?: Promise<unknown>; conv2Messages?: Promise<unknown> }) {
     mockApi.get.mockImplementation((path: string) => {
-      if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1, conv2]) })
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
       if (path === '/conversations/conv-1/messages') return opts.conv1Messages ?? Promise.resolve(body([]))
       if (path === '/conversations/conv-2/messages') return opts.conv2Messages ?? Promise.resolve(body([]))
       return Promise.resolve({ json: () => Promise.resolve(null) })
@@ -800,7 +823,8 @@ describe('useChat — selecting a conversation while its history loads', () => {
     function failFirstHistory() {
       let calls = 0
       mockApi.get.mockImplementation((path: string) => {
-        if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+        if (path === '/conversations')
+          return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
         if (path === '/conversations/conv-1/messages') {
           calls++
           return calls === 1
@@ -834,7 +858,8 @@ describe('useChat — selecting a conversation while its history loads', () => {
 
     it('stays flagged if the retry fails too', async () => {
       mockApi.get.mockImplementation((path: string) => {
-        if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([conv1]) })
+        if (path === '/conversations')
+          return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
         return Promise.reject(new Error('HTTP 500'))
       })
       const { result } = renderHook(() => useChat())
@@ -846,5 +871,154 @@ describe('useChat — selecting a conversation while its history loads', () => {
 
       expect(result.current.activeHistoryFailed).toBe(true)
     })
+  })
+})
+
+describe('useChat — pages', () => {
+  const convAt = (id: string, createdAt: string) => ({
+    ...conv1,
+    id,
+    latestMessage: { body: id, senderId: 'user-2', createdAt },
+  })
+  const page1 = [convAt('c-new', '2026-01-05T00:00:00.000Z'), convAt('c-mid', '2026-01-04T00:00:00.000Z')]
+  const page2 = [convAt('c-old', '2026-01-02T00:00:00.000Z')]
+
+  function servePages() {
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations') {
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: page1, nextCursor: 'cursor-1' }) })
+      }
+      if (path === '/conversations?cursor=cursor-1') {
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: page2, nextCursor: null }) })
+      }
+      if (path.includes('/messages')) return Promise.resolve({ json: () => Promise.resolve(noMessages) })
+      if (path === '/users') {
+        return Promise.resolve({ json: () => Promise.resolve({ users: [bob], nextCursor: 'u-cursor' }) })
+      }
+      if (path === '/users?cursor=u-cursor') {
+        return Promise.resolve({ json: () => Promise.resolve({ users: [carol], nextCursor: null }) })
+      }
+      return Promise.resolve({ json: () => Promise.resolve(null) })
+    })
+  }
+
+  it('loads the next page of conversations from the cursor and ends when there are no more', async () => {
+    servePages()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    expect(result.current.state.conversationsCursor).toBe('cursor-1')
+
+    await act(async () => {
+      await result.current.loadMoreConversations()
+    })
+
+    expect(result.current.state.conversations.map((c) => c.id)).toEqual(['c-new', 'c-mid', 'c-old'])
+    expect(result.current.state.conversationsCursor).toBeNull()
+  })
+
+  it('does nothing when there is no next page', async () => {
+    servePages()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    await act(async () => {
+      await result.current.loadMoreConversations()
+    })
+    mockApi.get.mockClear()
+
+    await act(async () => {
+      await result.current.loadMoreConversations()
+    })
+
+    expect(mockApi.get).not.toHaveBeenCalled()
+  })
+
+  it('makes one request at a time while a page is loading', async () => {
+    servePages()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+
+    await act(async () => {
+      await Promise.all([result.current.loadMoreConversations(), result.current.loadMoreConversations()])
+    })
+
+    const pageRequests = mockApi.get.mock.calls.filter((c) => c[0] === '/conversations?cursor=cursor-1')
+    expect(pageRequests).toHaveLength(1)
+  })
+
+  it('lets the next scroll retry after a page request fails', async () => {
+    servePages()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    const original = mockApi.get.getMockImplementation()!
+    mockApi.get.mockImplementation((path: string) =>
+      path === '/conversations?cursor=cursor-1' ? Promise.reject(new Error('offline')) : original(path)
+    )
+
+    await act(async () => {
+      await result.current.loadMoreConversations()
+    })
+    expect(result.current.state.conversationsCursor).toBe('cursor-1')
+
+    mockApi.get.mockImplementation(original)
+    await act(async () => {
+      await result.current.loadMoreConversations()
+    })
+    expect(result.current.state.conversations.map((c) => c.id)).toContain('c-old')
+  })
+
+  it('keeps the older pages already loaded when the first page is fetched again', async () => {
+    servePages()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    await act(async () => {
+      await result.current.loadMoreConversations()
+    })
+
+    act(() => {
+      emitSocket('reconnect', undefined)
+    })
+
+    await waitFor(() => expect(mockApi.get.mock.calls.filter((c) => c[0] === '/conversations')).toHaveLength(2))
+    expect(result.current.state.conversations.map((c) => c.id)).toEqual(['c-new', 'c-mid', 'c-old'])
+    expect(result.current.state.conversationsCursor).toBeNull()
+  })
+
+  it('pages through users the same way', async () => {
+    servePages()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    expect(result.current.state.users.map((u) => u.id)).toEqual([bob.id])
+    expect(result.current.state.usersCursor).toBe('u-cursor')
+
+    await act(async () => {
+      await result.current.loadMoreUsers()
+    })
+
+    expect(result.current.state.users.map((u) => u.id)).toEqual([bob.id, carol.id])
+    expect(result.current.state.usersCursor).toBeNull()
+  })
+
+  it('does not list a user twice if a page repeats one', async () => {
+    servePages()
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    const original = mockApi.get.getMockImplementation()!
+    mockApi.get.mockImplementation((path: string) =>
+      path === '/users?cursor=u-cursor'
+        ? Promise.resolve({ json: () => Promise.resolve({ users: [bob, carol], nextCursor: null }) })
+        : original(path)
+    )
+
+    await act(async () => {
+      await result.current.loadMoreUsers()
+    })
+
+    expect(result.current.state.users.map((u) => u.id)).toEqual([bob.id, carol.id])
   })
 })

@@ -4,7 +4,7 @@ Playwright tests in `browser/` that drive real Chromium against a **deployed non
 
 These cover journeys that cross client, API, database and WebSocket. UI details (validation, formatting, layout) belong in the client's unit tests, not here.
 
-Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', ...)` registers several users, each in its own browser context.
+Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', ...)` registers several users, each in its own browser context. The new-chat list loads a page of people at a time, so `startConversation` scrolls it until the person is loaded.
 
 ## `messaging.spec.ts`
 

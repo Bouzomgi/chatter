@@ -37,9 +37,22 @@ const baseProps = {
   activeConversationId: null,
   showUserList: false,
   pendingUserIds: new Set<string>(),
+  hasMoreConversations: false,
+  hasMoreUsers: false,
+  onLoadMoreConversations: vi.fn(),
+  onLoadMoreUsers: vi.fn(),
   onSelectConversation: vi.fn(),
   onTogglePendingUser: vi.fn(),
   onToggleUserList: vi.fn(),
+}
+
+// jsdom has no IntersectionObserver: this one reports every element as on screen.
+class VisibleObserver {
+  constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    this.callback([{ isIntersecting: true }])
+  }
+  disconnect() {}
 }
 
 describe('Sidebar', () => {
@@ -78,6 +91,51 @@ describe('Sidebar', () => {
     render(<Sidebar {...baseProps} onSelectConversation={onSelectConversation} />)
     fireEvent.click(screen.getAllByTestId('conversation-item')[0])
     expect(onSelectConversation).toHaveBeenCalledWith('c1')
+  })
+
+  it('asks for more conversations when there are more and the end of the list is on screen', () => {
+    vi.stubGlobal('IntersectionObserver', VisibleObserver)
+    const onLoadMoreConversations = vi.fn()
+    const onLoadMoreUsers = vi.fn()
+    render(
+      <Sidebar
+        {...baseProps}
+        hasMoreConversations
+        hasMoreUsers
+        onLoadMoreConversations={onLoadMoreConversations}
+        onLoadMoreUsers={onLoadMoreUsers}
+      />
+    )
+    expect(onLoadMoreConversations).toHaveBeenCalled()
+    expect(onLoadMoreUsers).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('asks for more users, not conversations, while the user list is open', () => {
+    vi.stubGlobal('IntersectionObserver', VisibleObserver)
+    const onLoadMoreConversations = vi.fn()
+    const onLoadMoreUsers = vi.fn()
+    render(
+      <Sidebar
+        {...baseProps}
+        showUserList
+        hasMoreConversations
+        hasMoreUsers
+        onLoadMoreConversations={onLoadMoreConversations}
+        onLoadMoreUsers={onLoadMoreUsers}
+      />
+    )
+    expect(onLoadMoreUsers).toHaveBeenCalled()
+    expect(onLoadMoreConversations).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('has nothing to load once every page is in', () => {
+    render(<Sidebar {...baseProps} />)
+    expect(screen.queryByTestId('load-more')).toBeNull()
+    cleanup()
+    render(<Sidebar {...baseProps} showUserList />)
+    expect(screen.queryByTestId('load-more')).toBeNull()
   })
 
   it('calls onTogglePendingUser with user when user item is clicked', () => {

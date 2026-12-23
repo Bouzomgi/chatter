@@ -24,6 +24,8 @@ export default function Chat() {
     togglePendingUser,
     handleToggleUserList,
     sendMessage,
+    loadMoreConversations,
+    loadMoreUsers,
   } = useChat()
 
   const participants = activeConversation?.participants ?? pendingUsers
@@ -40,7 +42,11 @@ export default function Chat() {
         pendingUserIds={new Set(pendingUsers.map((u) => u.id))}
         onSelectConversation={selectConversation}
         onTogglePendingUser={togglePendingUser}
+        hasMoreConversations={state.conversationsCursor !== null}
+        hasMoreUsers={state.usersCursor !== null}
         onToggleUserList={handleToggleUserList}
+        onLoadMoreConversations={loadMoreConversations}
+        onLoadMoreUsers={loadMoreUsers}
       />
 
       <div className="flex flex-col flex-1 overflow-hidden">

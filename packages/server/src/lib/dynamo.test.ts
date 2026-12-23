@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
-import { BatchGetCommand, QueryCommand, ScanCommand } from '@aws-sdk/lib-dynamodb'
-import { batchGetAll, ddb, forEachLimited, queryAll, scanAll } from './dynamo.js'
+import { BatchGetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
+import { batchGetAll, ddb, forEachLimited, queryAll } from './dynamo.js'
 
 const ddbMock = mockClient(ddb)
 
@@ -26,18 +26,6 @@ describe('queryAll', () => {
   it('returns an empty list when there are no items', async () => {
     ddbMock.on(QueryCommand).resolves({})
     expect(await queryAll({ TableName: 'T' })).toEqual([])
-  })
-})
-
-describe('scanAll', () => {
-  it('follows LastEvaluatedKey until the last page', async () => {
-    ddbMock
-      .on(ScanCommand)
-      .resolvesOnce({ Items: [{ id: 'a' }], LastEvaluatedKey: { id: 'a' } })
-      .resolvesOnce({ Items: [{ id: 'b' }] })
-
-    expect(await scanAll({ TableName: 'T' })).toEqual([{ id: 'a' }, { id: 'b' }])
-    expect(ddbMock.commandCalls(ScanCommand)[1].args[0].input.ExclusiveStartKey).toEqual({ id: 'a' })
   })
 })
 

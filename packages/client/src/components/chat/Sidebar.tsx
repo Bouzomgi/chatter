@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Conversation, UserSummary } from '@chatter/shared'
 import ConversationItem from './ConversationItem.js'
+import LoadMoreSentinel from './LoadMoreSentinel.js'
 import UserItem from './UserItem.js'
 
 interface Props {
@@ -9,9 +10,13 @@ interface Props {
   activeConversationId: string | null
   showUserList: boolean
   pendingUserIds: Set<string>
+  hasMoreConversations: boolean
+  hasMoreUsers: boolean
   onSelectConversation: (id: string) => void
   onTogglePendingUser: (user: UserSummary) => void
   onToggleUserList: () => void
+  onLoadMoreConversations: () => void
+  onLoadMoreUsers: () => void
 }
 
 export default function Sidebar({
@@ -20,9 +25,13 @@ export default function Sidebar({
   activeConversationId,
   showUserList,
   pendingUserIds,
+  hasMoreConversations,
+  hasMoreUsers,
   onSelectConversation,
   onTogglePendingUser,
   onToggleUserList,
+  onLoadMoreConversations,
+  onLoadMoreUsers,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -58,6 +67,11 @@ export default function Sidebar({
                 onClick={() => onSelectConversation(c.id)}
               />
             ))}
+        {showUserList
+          ? hasMoreUsers && <LoadMoreSentinel loaded={users.length} onVisible={onLoadMoreUsers} />
+          : hasMoreConversations && (
+              <LoadMoreSentinel loaded={conversations.length} onVisible={onLoadMoreConversations} />
+            )}
       </div>
       <button
         data-testid="sidebar-toggle"

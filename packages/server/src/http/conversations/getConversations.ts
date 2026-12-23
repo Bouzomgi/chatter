@@ -1,49 +1,44 @@
-import { getConversationById } from '../../lib/conversations.js'
-import { getLatestMessage } from '../../lib/messages.js'
-import { getConversationIdsForUser, getParticipantsForConversation } from '../../lib/participants.js'
-import { getUsersByIds } from '../../lib/users.js'
+import { z } from 'zod'
+import { decodeCursor } from '../../lib/cursor.js'
 import { json } from '../../lib/http.js'
+import { getParticipantsForConversation, listActivityPage } from '../../lib/participants.js'
+import { getUsersByIds } from '../../lib/users.js'
 import { withAuth } from '../../lib/withAuth.js'
 
-export const handler = withAuth(async (_event, auth) => {
-  const conversationIds = await getConversationIdsForUser(auth.userId)
-
-  const summaries = await Promise.all(conversationIds.map((id) => buildSummary(id, auth.userId)))
-
-  const conversations = summaries
-    .filter((s): s is NonNullable<typeof s> => s !== null)
-    .sort((a, b) => {
-      const aTime = a.latestMessage?.createdAt ?? a.createdAt
-      const bTime = b.latestMessage?.createdAt ?? b.createdAt
-      return new Date(bTime).getTime() - new Date(aTime).getTime()
-    })
-
-  return json(200, conversations)
+const querySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().min(1).optional(),
 })
 
-// A conversation stays hidden from the list until its first message is
-// sent: the client creates a conversation record lazily, before anyone has
-// said anything.
-async function buildSummary(conversationId: string, currentUserId: string) {
-  const [conversation, participants, latestMessage] = await Promise.all([
-    getConversationById(conversationId),
-    getParticipantsForConversation(conversationId),
-    getLatestMessage(conversationId),
-  ])
+// A page of the caller's conversations, newest activity first. A conversation
+// stays out of the list until its first message is sent, because only then does
+// it have a row in the activity index.
+export const handler = withAuth(async (event, auth) => {
+  const query = querySchema.safeParse(event.queryStringParameters ?? {})
+  if (!query.success) return json(400, { error: 'invalid query parameters' })
 
-  if (!conversation || !latestMessage) return null
+  const { limit, cursor } = query.data
+  const startKey = cursor ? decodeCursor(cursor, ['userId', 'conversationId', 'lastActivityAt']) : undefined
+  // A cursor for another user's list would make DynamoDB reject the query.
+  if (startKey === null || (startKey && startKey.userId !== auth.userId)) return json(400, { error: 'invalid cursor' })
 
-  const myParticipant = participants.find((p) => p.userId === currentUserId)
-  const otherParticipantIds = participants.filter((p) => p.userId !== currentUserId).map((p) => p.userId)
-  const otherUsers = await getUsersByIds(otherParticipantIds)
+  const { rows, nextCursor } = await listActivityPage(auth.userId, limit, startKey)
 
-  return {
-    id: conversation.conversationId,
-    createdAt: conversation.createdAt,
-    participants: otherUsers
+  const participantLists = await Promise.all(rows.map((row) => getParticipantsForConversation(row.conversationId)))
+  const otherIds = participantLists.map((list) => list.filter((p) => p.userId !== auth.userId).map((p) => p.userId))
+  // One lookup for the whole page.
+  const users = new Map((await getUsersByIds([...new Set(otherIds.flat())])).map((u) => [u.userId, u]))
+
+  const conversations = rows.map((row, i) => ({
+    id: row.conversationId,
+    createdAt: row.conversationCreatedAt ?? row.lastActivityAt,
+    participants: otherIds[i]
+      .flatMap((id) => users.get(id) ?? [])
       .map((u) => ({ id: u.userId, username: u.username, avatarIndex: u.avatarIndex }))
       .sort((a, b) => a.username.localeCompare(b.username)),
-    latestMessage,
-    unread: myParticipant ? !myParticipant.seen : false,
-  }
-}
+    latestMessage: row.latestMessage,
+    unread: !row.seen,
+  }))
+
+  return json(200, { conversations, nextCursor })
+})

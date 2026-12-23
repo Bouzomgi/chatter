@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef } from 'react'
-import type { Conversation, Message, UserSummary } from '@chatter/shared'
+import type { Conversation, ConversationPage, Message, UserPage, UserSummary } from '@chatter/shared'
 import { useAuth } from '../context/auth.js'
 import { useSocket } from '../context/socket.js'
 import { api } from '../lib/api.js'
@@ -7,6 +7,8 @@ import { socket } from '../lib/socket.js'
 
 interface State {
   conversations: Conversation[]
+  // Where the next page of conversations starts; null once all are loaded.
+  conversationsCursor: string | null
   messages: Record<string, Message[]>
   // Live messages for a conversation whose history hasn't loaded; merged in by id when it does.
   buffered: Record<string, Message[]>
@@ -14,6 +16,7 @@ interface State {
   // Conversations whose history fetch failed, so the page can offer a retry.
   historyFailed: Record<string, boolean>
   users: UserSummary[]
+  usersCursor: string | null
   activeConversationId: string | null
   savedConversationId: string | null
   pendingUsers: UserSummary[]
@@ -22,12 +25,14 @@ interface State {
 }
 
 type Action =
-  | { type: 'SET_CONVERSATIONS'; conversations: Conversation[] }
+  | { type: 'SET_CONVERSATIONS'; conversations: Conversation[]; nextCursor: string | null }
+  | { type: 'APPEND_CONVERSATIONS'; conversations: Conversation[]; nextCursor: string | null }
   | { type: 'SET_MESSAGES'; conversationId: string; messages: Message[]; hasMore: boolean }
   | { type: 'PREPEND_MESSAGES'; conversationId: string; messages: Message[]; hasMore: boolean }
   | { type: 'APPEND_MESSAGE'; message: Message }
   | { type: 'HISTORY_FAILED'; conversationId: string; failed: boolean }
-  | { type: 'SET_USERS'; users: UserSummary[] }
+  | { type: 'SET_USERS'; users: UserSummary[]; nextCursor: string | null }
+  | { type: 'APPEND_USERS'; users: UserSummary[]; nextCursor: string | null }
   | { type: 'SET_ACTIVE'; conversationId: string }
   | { type: 'UPSERT_CONVERSATION'; conversation: Conversation }
   | { type: 'TOGGLE_USER_LIST' }
@@ -49,8 +54,29 @@ function byLatestMessage(a: Conversation, b: Conversation) {
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case 'SET_CONVERSATIONS':
-      return { ...state, conversations: [...action.conversations].sort(byLatestMessage), loaded: true }
+    // The first page, fetched on load and again on reconnect or when an unknown
+    // conversation shows up. Once loaded it refreshes those entries in place
+    // and keeps the older pages already scrolled in, along with their cursor.
+    case 'SET_CONVERSATIONS': {
+      const fresh = new Set(action.conversations.map((c) => c.id))
+      const older = state.loaded ? state.conversations.filter((c) => !fresh.has(c.id)) : []
+      return {
+        ...state,
+        conversations: [...action.conversations, ...older].sort(byLatestMessage),
+        conversationsCursor: state.loaded ? state.conversationsCursor : action.nextCursor,
+        loaded: true,
+      }
+    }
+    case 'APPEND_CONVERSATIONS': {
+      const known = new Set(state.conversations.map((c) => c.id))
+      return {
+        ...state,
+        conversations: [...state.conversations, ...action.conversations.filter((c) => !known.has(c.id))].sort(
+          byLatestMessage
+        ),
+        conversationsCursor: action.nextCursor,
+      }
+    }
     case 'SET_MESSAGES': {
       const buffered = state.buffered[action.conversationId] ?? []
       const known = new Set(action.messages.map((m) => m.id))
@@ -105,7 +131,15 @@ function reducer(state: State, action: Action): State {
       }
     }
     case 'SET_USERS':
-      return { ...state, users: action.users }
+      return { ...state, users: action.users, usersCursor: action.nextCursor }
+    case 'APPEND_USERS': {
+      const known = new Set(state.users.map((u) => u.id))
+      return {
+        ...state,
+        users: [...state.users, ...action.users.filter((u) => !known.has(u.id))],
+        usersCursor: action.nextCursor,
+      }
+    }
     case 'SET_ACTIVE':
       return {
         ...state,
@@ -176,11 +210,13 @@ function reducer(state: State, action: Action): State {
 
 const initialState: State = {
   conversations: [],
+  conversationsCursor: null,
   messages: {},
   buffered: {},
   hasMore: {},
   historyFailed: {},
   users: [],
+  usersCursor: null,
   activeConversationId: null,
   savedConversationId: null,
   pendingUsers: [],
@@ -216,16 +252,19 @@ export function useChat() {
   }, [state.conversations])
 
   useEffect(() => {
-    api
-      .get('/conversations')
-      .then((r) => r.json())
-      .then((conversations: Conversation[]) => dispatch({ type: 'SET_CONVERSATIONS', conversations }))
-
-    function refetchConversations() {
-      api
+    function fetchFirstPage() {
+      return api
         .get('/conversations')
         .then((r) => r.json())
-        .then((conversations: Conversation[]) => dispatch({ type: 'SET_CONVERSATIONS', conversations }))
+        .then((page: ConversationPage) => {
+          dispatch({ type: 'SET_CONVERSATIONS', conversations: page.conversations, nextCursor: page.nextCursor })
+        })
+    }
+
+    fetchFirstPage()
+
+    function refetchConversations() {
+      fetchFirstPage()
     }
 
     // Conversations created while disconnected only show up on a refetch.
@@ -235,15 +274,11 @@ export function useChat() {
       // A conversation started after we loaded: the server joined this socket to
       // it, so its messages arrive live, but it isn't in our list yet.
       if (!knownConversationIdsRef.current.has(message.conversationId)) {
-        api
-          .get('/conversations')
-          .then((r) => r.json())
-          .then((conversations: Conversation[]) => {
-            dispatch({ type: 'SET_CONVERSATIONS', conversations })
-            if (message.senderId !== userRef.current!.id && message.conversationId !== activeConvRef.current) {
-              dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
-            }
-          })
+        fetchFirstPage().then(() => {
+          if (message.senderId !== userRef.current!.id && message.conversationId !== activeConvRef.current) {
+            dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
+          }
+        })
         return
       }
       dispatch({ type: 'APPEND_MESSAGE', message })
@@ -337,10 +372,44 @@ export function useChat() {
     }
   }
 
+  // One request per list at a time. A failed page request is dropped: the
+  // list's sentinel asks again the next time it scrolls into view.
+  const loadingMoreRef = useRef({ conversations: false, users: false })
+
+  async function loadMoreConversations() {
+    const cursor = state.conversationsCursor
+    if (!cursor || loadingMoreRef.current.conversations) return
+    loadingMoreRef.current.conversations = true
+    try {
+      const page: ConversationPage = await api
+        .get(`/conversations?cursor=${encodeURIComponent(cursor)}`)
+        .then((r) => r.json())
+      dispatch({ type: 'APPEND_CONVERSATIONS', conversations: page.conversations, nextCursor: page.nextCursor })
+    } catch {
+      // see above
+    } finally {
+      loadingMoreRef.current.conversations = false
+    }
+  }
+
+  async function loadMoreUsers() {
+    const cursor = state.usersCursor
+    if (!cursor || loadingMoreRef.current.users) return
+    loadingMoreRef.current.users = true
+    try {
+      const page: UserPage = await api.get(`/users?cursor=${encodeURIComponent(cursor)}`).then((r) => r.json())
+      dispatch({ type: 'APPEND_USERS', users: page.users, nextCursor: page.nextCursor })
+    } catch {
+      // see above
+    } finally {
+      loadingMoreRef.current.users = false
+    }
+  }
+
   async function handleToggleUserList() {
     if (!state.showUserList && state.users.length === 0) {
-      const users: UserSummary[] = await api.get('/users').then((r) => r.json())
-      dispatch({ type: 'SET_USERS', users })
+      const page: UserPage = await api.get('/users').then((r) => r.json())
+      dispatch({ type: 'SET_USERS', users: page.users, nextCursor: page.nextCursor })
     }
     dispatch({ type: 'TOGGLE_USER_LIST' })
   }
@@ -394,5 +463,7 @@ export function useChat() {
     togglePendingUser,
     handleToggleUserList,
     sendMessage,
+    loadMoreConversations,
+    loadMoreUsers,
   }
 }
