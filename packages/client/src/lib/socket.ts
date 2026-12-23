@@ -5,6 +5,7 @@ import { API_BASE_URL } from './config.js'
 // the same way socket.io-client's own listener types work. A shared union of
 // every event's payload would be more precise but isn't worth it for the
 // handful of events this app has.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Listener = (payload: any) => void
 
 const MAX_RECONNECT_DELAY_MS = 15000

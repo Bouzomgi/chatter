@@ -37,7 +37,6 @@ const baseProps = {
   activeConversationId: null,
   showUserList: false,
   pendingUserIds: new Set<string>(),
-  onlineUserIds: new Set<string>(),
   onSelectConversation: vi.fn(),
   onTogglePendingUser: vi.fn(),
   onToggleUserList: vi.fn(),
