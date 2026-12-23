@@ -24,6 +24,10 @@ on:
         required: false
       JWT_SECRET:
         required: false
+      # Password for the standing staging login (see the step that uses it).
+      # Optional: without it, nothing is seeded.
+      STAGING_LOGIN_PASSWORD:
+        required: false
 
 jobs:
   deploy:
@@ -111,6 +115,30 @@ jobs:
 
       - name: Invalidate CloudFront cache
         run: aws cloudfront create-invalidation --distribution-id "${{ steps.outputs.outputs.distribution_id }}" --paths "/*"
+
+      # A standing account on non-prod stages, so there's always a login to use
+      # by hand without registering. Email `demo@example.com`, username `demo`,
+      # password from the STAGING_LOGIN_PASSWORD secret. Registers it if it's
+      # missing; if it already exists (409) nothing changes, including its
+      # password: change that in the app, or delete the user and redeploy.
+      - name: Seed the staging login
+        if: env.STAGE != 'prod'
+        env:
+          LOGIN_PASSWORD: ${{ secrets.STAGING_LOGIN_PASSWORD }}
+          API_URL: ${{ steps.outputs.outputs.api_url }}
+        run: |
+          if [ -z "$LOGIN_PASSWORD" ]; then
+            echo "::notice::STAGING_LOGIN_PASSWORD isn't set, so no standing login was seeded."
+            exit 0
+          fi
+          status=$(jq -n --arg p "$LOGIN_PASSWORD" '{username:"demo",email:"demo@example.com",password:$p}' \
+            | curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/auth/register" \
+                -H 'content-type: application/json' --data @-)
+          case "$status" in
+            201) echo "Seeded the staging login." ;;
+            409) echo "The staging login already exists." ;;
+            *) echo "::error::Seeding the staging login failed (HTTP $status). The password may not meet the register rules (8-72 bytes)."; exit 1 ;;
+          esac
 
       # Read-only checks against what was just deployed (see
       # packages/e2e/README.md). The client check retries for a couple of

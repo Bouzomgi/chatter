@@ -41,6 +41,7 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
 - `AWS_DEPLOY_ROLE_ARN` — the role's ARN from step 2
 - `JWT_SECRET` — a real secret, e.g. `openssl rand -base64 32`. **Must** be at least 32 characters (`cdk deploy` refuses a missing, short or placeholder secret, and the Lambdas throw on first use if one ever got through; `pnpm run synth` alone is allowed a placeholder, since it never deploys).
 - `STAGING_JWT_SECRET` — the same kind of secret for the staging stack. **Use a different value from `JWT_SECRET`**, so a token from one environment is never valid in the other. Also at least 32 characters; the deploy workflow fails early if either is missing or too short.
+- `STAGING_LOGIN_PASSWORD` *(optional)* — password for a standing staging account, so you can log in by hand without registering: email `demo@example.com`, username `demo`. Every staging deploy registers it if it's missing (8–72 bytes; it never touches an existing one, so changing the secret later won't change the password; change it in the app, or delete the user and redeploy). Never used for prod.
 
 **Variables** (same page, Variables tab):
 - `AWS_REGION` — e.g. `us-east-1`. Must be `us-east-1` if you use a custom domain.
