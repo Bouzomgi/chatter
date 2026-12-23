@@ -8,7 +8,7 @@ import { API_BASE_URL } from '../lib/config.js'
 export default function Login() {
   const navigate = useNavigate()
   const { setUser } = useAuth()
-  const [form, setForm] = useState({ email: '', password: '' })
+  const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState('')
   const [isShaking, setIsShaking] = useState(false)
 
@@ -23,7 +23,7 @@ export default function Login() {
 
   async function submit() {
     setError('')
-    if (!form.email || !form.password) {
+    if (!form.username.trim() || !form.password) {
       setError('all fields required')
       shake()
       return
@@ -54,7 +54,7 @@ export default function Login() {
       <div className="bg-[#e0d0c180] rounded-3xl w-[30%] min-w-[320px] flex flex-col justify-between gap-4 px-[3%] py-[2%]">
         <h1 className="text-[50px] font-normal text-center m-0">login</h1>
         <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); submit() }}>
-          <FormField fieldName="email" value={form.email} onChange={handleChange} />
+          <FormField fieldName="username" value={form.username} onChange={handleChange} />
           <FormField fieldName="password" value={form.password} onChange={handleChange} isPassword />
           <button type="submit" className="hidden" />
         </form>

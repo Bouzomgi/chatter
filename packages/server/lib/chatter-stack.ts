@@ -214,7 +214,7 @@ export class ChatterStack extends Stack {
     usersByUsernameTable.grantReadWriteData(registerFn)
 
     usersTable.grantReadData(loginFn)
-    usersByEmailTable.grantReadData(loginFn)
+    usersByUsernameTable.grantReadData(loginFn)
 
     usersTable.grantReadData(meFn)
     // wsTicketFn only signs a token — no table access needed.
@@ -488,6 +488,43 @@ export class ChatterStack extends Stack {
       responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
     })
 
+    // Same headers as AWS's managed SECURITY_HEADERS policy, plus a CSP. The
+    // page loads only its own bundle and Google Fonts, and talks to its own
+    // origin (/api) and the WebSocket API (reached directly, so it has to be
+    // allowed by name).
+    const clientHeaders = new cloudfront.ResponseHeadersPolicy(this, 'ClientHeaders', {
+      securityHeadersBehavior: {
+        contentSecurityPolicy: {
+          override: true,
+          contentSecurityPolicy: [
+            "default-src 'self'",
+            "script-src 'self'",
+            // Inline styles: React style props and Vite's CSS injection.
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+            "font-src https://fonts.gstatic.com",
+            // data: for small assets Vite inlines (avatars).
+            "img-src 'self' data: blob:",
+            `connect-src 'self' wss://*.execute-api.${this.region}.amazonaws.com`,
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'self'",
+          ].join('; '),
+        },
+        strictTransportSecurity: {
+          override: true,
+          accessControlMaxAge: Duration.days(365),
+        },
+        contentTypeOptions: { override: true },
+        frameOptions: { override: true, frameOption: cloudfront.HeadersFrameOption.SAMEORIGIN },
+        referrerPolicy: {
+          override: true,
+          referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
+        },
+        xssProtection: { override: true, protection: true, modeBlock: true },
+      },
+    })
+
     const distribution = new cloudfront.Distribution(this, 'ClientDistribution', {
       domainNames: props.domainName ? [props.domainName] : undefined,
       certificate,
@@ -496,9 +533,7 @@ export class ChatterStack extends Stack {
         origin: origins.S3BucketOrigin.withOriginAccessControl(clientBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         functionAssociations: [{ function: spaRewriteFn, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
-        // AWS's managed policy: HSTS, nosniff, X-Frame-Options, Referrer-Policy.
-        // A Content-Security-Policy is a separate step (it can break the app).
-        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
+        responseHeadersPolicy: clientHeaders,
       },
       additionalBehaviors: {
         '/api/*': apiBehavior(apiOrigin),

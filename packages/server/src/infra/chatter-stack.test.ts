@@ -314,14 +314,31 @@ describe('ChatterStack security headers', () => {
   // AWS's managed SecurityHeadersPolicy.
   const SECURITY_HEADERS_POLICY_ID = '67f7725c-6f97-4210-82d7-5512b31e9d03'
 
-  it('attaches the managed security headers policy to the client and API behaviors', () => {
+  it('attaches the managed security headers policy to the API behavior', () => {
     const config = Object.values(synth({}).findResources('AWS::CloudFront::Distribution'))[0].Properties
       .DistributionConfig
 
-    expect(config.DefaultCacheBehavior.ResponseHeadersPolicyId).toBe(SECURITY_HEADERS_POLICY_ID)
     for (const behavior of config.CacheBehaviors) {
       expect(behavior.ResponseHeadersPolicyId).toBe(SECURITY_HEADERS_POLICY_ID)
     }
+  })
+
+  it('attaches a custom policy with a CSP to the client behavior', () => {
+    const template = synth({})
+    const config = Object.values(template.findResources('AWS::CloudFront::Distribution'))[0].Properties
+      .DistributionConfig
+    const policies = Object.entries(template.findResources('AWS::CloudFront::ResponseHeadersPolicy'))
+
+    expect(policies).toHaveLength(1)
+    expect(config.DefaultCacheBehavior.ResponseHeadersPolicyId).toEqual({ Ref: policies[0][0] })
+
+    const headers = policies[0][1].Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig
+    const csp = headers.ContentSecurityPolicy.ContentSecurityPolicy
+    expect(JSON.stringify(csp)).toContain("script-src 'self'")
+    expect(JSON.stringify(csp)).toContain("object-src 'none'")
+    expect(headers.StrictTransportSecurity.AccessControlMaxAgeSec).toBe(31536000)
+    expect(headers.FrameOptions.FrameOption).toBe('SAMEORIGIN')
+    expect(headers.ContentTypeOptions.Override).toBe(true)
   })
 })
 
