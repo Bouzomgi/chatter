@@ -1,5 +1,4 @@
-// Resolves which environment `cdk synth`/`cdk deploy` is building. Pure, so it
-// can be unit tested.
+// Resolves which environment `cdk synth`/`cdk deploy` is building.
 //
 //   STAGE unset / "prod"  -> the production stack
 //   STAGE=<anything else> -> an isolated sibling stack, e.g. ChatterStack-staging

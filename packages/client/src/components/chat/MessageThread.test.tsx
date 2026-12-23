@@ -139,7 +139,6 @@ describe('MessageThread group sender names', () => {
     const { getAllByText } = render(
       <MessageThread messages={messages} currentUserId="u1" participants={groupParticipants} />
     )
-    // "bob" should appear exactly once (name label), not twice
     expect(getAllByText('bob')).toHaveLength(1)
   })
 

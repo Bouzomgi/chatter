@@ -90,7 +90,6 @@ describe('createConversation handler', () => {
         expect.objectContaining({ conversationId: id, connectionId: 'conn-b2' }),
       ]),
     )
-    // It looked the sockets up by user.
     expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input).toMatchObject({ TableName: 'UserConnectionsTableTest' })
   })
 

@@ -3,8 +3,6 @@ import { render, act, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Chat from './Chat.js'
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
-
 const { socketHandlers, mockSocket } = vi.hoisted(() => {
   const socketHandlers: Record<string, ((...args: unknown[]) => void)[]> = {}
   const mockSocket = {
@@ -39,7 +37,6 @@ vi.mock('../lib/api.js', () => ({
   },
 }))
 
-// Capture setActiveConversationId so tests can call it directly
 let capturedSetActive: (id: string | null) => void = () => {}
 
 vi.mock('../context/socket.js', () => ({
@@ -57,8 +54,6 @@ vi.mock('../components/chat/Sidebar.js', () => ({
 vi.mock('../components/chat/MessageThread.js', () => ({ default: () => null }))
 vi.mock('../components/chat/MessageInput.js', () => ({ default: () => null }))
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
 function emit(event: string, payload: unknown) {
   socketHandlers[event]?.forEach(h => h(payload))
 }
@@ -70,8 +65,6 @@ function renderChat() {
 const MSG_OTHER  = { id: 'm1', conversationId: 'conv-other', senderId: 'user-2', body: 'hi', createdAt: '' }
 const MSG_ACTIVE = { id: 'm2', conversationId: 'conv-1',     senderId: 'user-2', body: 'yo', createdAt: '' }
 
-// ── Tests ────────────────────────────────────────────────────────────────────
-
 describe('tab title notifier (via SocketContext)', () => {
   // Simulate the SocketContext's behaviour for title changes
   let activeConversationId: string | null = null
@@ -81,7 +74,6 @@ describe('tab title notifier (via SocketContext)', () => {
     activeConversationId = null
     Object.keys(socketHandlers).forEach(k => delete socketHandlers[k])
 
-    // Wire capturedSetActive to mirror what SocketContext does
     capturedSetActive = (id) => {
       activeConversationId = id
       document.title = 'chatter'
@@ -95,7 +87,6 @@ describe('tab title notifier (via SocketContext)', () => {
 
   function emitNewMessage(msg: typeof MSG_OTHER) {
     emit('message:new', msg)
-    // Replicate SocketContext's title logic
     if (msg.conversationId !== activeConversationId) {
       document.title = 'chatter!!!'
     }

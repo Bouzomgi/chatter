@@ -11,14 +11,14 @@ cd packages/server
 pnpm exec cdk bootstrap aws://<ACCOUNT_ID>/<REGION>
 ```
 
-This provisions the S3 bucket/IAM roles CDK itself needs to deploy anything — a one-time step, unrelated to this app specifically.
+This provisions the S3 bucket and IAM roles CDK itself needs to deploy anything.
 
 ## 2. Let GitHub Actions assume a role via OIDC
 
-No long-lived AWS access keys stored as GitHub secrets — the workflow assumes a role via OIDC instead.
+No long-lived AWS keys are stored as GitHub secrets; the workflow assumes a role via OIDC.
 
 1. In IAM → Identity providers, add `token.actions.githubusercontent.com` as an OIDC provider (skip if your account already has one — it's account-wide, not per-repo).
-2. Create a role (e.g. `chatter-deploy`) trusting that provider, scoped to this repo and branch:
+2. Create a role (e.g. `chatter-deploy`) trusting that provider, scoped to this repo:
    ```json
    {
      "Version": "2012-10-17",
@@ -28,7 +28,7 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
        "Action": "sts:AssumeRoleWithWebIdentity",
        "Condition": {
          "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
-         "StringLike": { "token.actions.githubusercontent.com:sub": "repo:Bouzomgi/chatter:ref:refs/heads/main" }
+         "StringLike": { "token.actions.githubusercontent.com:sub": "repo:Bouzomgi/chatter:*" }
        }
      }]
    }
@@ -48,7 +48,7 @@ aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/pro
 aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/staging/jwt-secret --value "$(openssl rand -base64 48)"
 ```
 
-Use a different value per stage, so a token from one is never valid in the other (the two commands above do). The deploy only passes each Lambda the parameter's *name*; the Lambda reads the value when it starts, so it's never in the CloudFormation template or the function configuration. It must be at least 32 characters. The parameter must exist **before** that stage's deploy, or the functions fail on startup. To rotate: `put-parameter ... --overwrite`, then redeploy (or wait for the Lambdas to restart); everyone is logged out.
+Use a different value per stage, so a token from one is never valid in the other (the two commands above do). It must be at least 32 characters. Lambdas get only the parameter's *name* and read the value at startup, so it never appears in the template or function config. The parameter must exist **before** that stage's deploy, or the functions fail on startup. To rotate: `put-parameter ... --overwrite`, then redeploy (or wait for the Lambdas to restart); everyone is logged out.
 
 **Variables** (same page, Variables tab):
 - `AWS_REGION` — e.g. `us-east-1`. Must be `us-east-1` if you use a custom domain.
@@ -58,7 +58,7 @@ Use a different value per stage, so a token from one is never valid in the other
 
 Push to `main` (or run the workflow manually). Nothing else is needed: the stack serves the client and the API from one CloudFront domain, so there's no origin to configure.
 
-The REST API is served from that same origin (`/api`; CloudFront forwards it to API Gateway), which is what lets the `SameSite=Strict` session cookie work. There is no CORS configuration and no `CLIENT_ORIGIN`. The WebSocket API is reached directly: `/api/auth/ws-ticket` returns its URL along with the one-time ticket.
+The REST API is served from that same origin (`/api`), so there is no CORS configuration and no `CLIENT_ORIGIN`. The WebSocket API is reached directly: `/api/auth/ws-ticket` returns its URL along with the ticket (see ARCHITECTURE.md).
 
 ## Custom domain (optional)
 
@@ -99,9 +99,8 @@ The staging stack reads `/chatter/staging/jwt-secret` (see above). Tear it down 
 Both workflows call one reusable workflow, `.github/workflows/deploy-stack.yml`, which deploys a single environment end to end: `cdk deploy` first (backend + the S3 bucket/CloudFront distribution, empty), then builds the client (it calls `/api` on its own origin and learns the WebSocket URL from `/api/auth/ws-ticket`, so nothing from the deploy is baked in), syncs the build to S3, invalidates the CloudFront cache, and finally runs the smoke tests (`packages/e2e`) against the freshly deployed URLs. The smoke tests are read-only, so they're safe on prod. On non-prod stages it also seeds a standing `demo` login (see `STAGING_LOGIN_PASSWORD`), runs the Playwright browser tests, and then deletes the `e2e-*` test users they created. Non-prod builds also show the deployed commit in the header.
 
 - **Pull requests** (`pr.yml`): after `test` passes, the `staging` job deploys the PR to the shared staging stack and smoke-tests it, so infra and client changes are proven against real AWS before they merge. It's skipped for fork and Dependabot PRs, which don't get repo secrets.
-- **Merge to `main`** (`deploy.yml`): deploys straight to `prod`, with no second staging deploy: the PR already ran the same code through staging, and the `main` ruleset requires branches to be up to date, so what merges is what was tested. Prod's read-only smoke test runs after the deploy; a smoke failure fails the run but can't roll the deploy back. Staging keeps whatever the last PR deployed until the next PR runs.
-- **One deploy per environment at a time.** Runs queue on a `deploy-<stage>` concurrency group. GitHub keeps only one waiting run per group, so if several PRs deploy at once, the older waiting runs are cancelled in favor of the newest. Re-run a cancelled one if you need it. Prod has its own group, so a merge-to-`main` deploy never waits behind a PR's staging deploy. If two merges land close together, the older queued prod run is cancelled in favour of the newer one, which contains it.
-- **Staging is shared, not per-PR.** It always holds whichever deploy ran last.
+- **Merge to `main`** (`deploy.yml`): deploys straight to `prod`, with no second staging deploy: the PR already ran the same code through staging, and the `main` ruleset requires branches to be up to date, so what merges is what was tested. Prod's read-only smoke test runs after the deploy; a smoke failure fails the run but can't roll the deploy back. Staging is shared, not per-PR: it holds whatever deployed last.
+- **One deploy per environment at a time.** Runs queue on a `deploy-<stage>` concurrency group. GitHub keeps only one waiting run per group, so if several PRs deploy at once, the older waiting runs are cancelled in favor of the newest. Re-run a cancelled one if you need it. Prod has its own group, so a merge to `main` never waits behind a staging deploy; if two merges land close together, the older queued prod run is cancelled for the newer one, which contains it.
 
 ### Make staging a required check
 

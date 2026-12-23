@@ -2,8 +2,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
 import Settings from './Settings.js'
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
-
 const mockNavigate = vi.fn()
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
@@ -38,8 +36,6 @@ afterEach(() => {
   mockSetUser.mockReset()
   mockApi.put.mockReset()
 })
-
-// ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('Settings', () => {
   it('renders the current avatar from the user context', () => {

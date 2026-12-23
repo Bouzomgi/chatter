@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, act, cleanup } from '@testing-library/react'
 import { SocketProvider, useSocket } from './socket.js'
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
-
 const { socketHandlers, mockSocket } = vi.hoisted(() => {
   const socketHandlers: Record<string, ((...args: unknown[]) => void)[]> = {}
   const mockSocket = {
@@ -24,13 +22,10 @@ vi.mock('./auth.js', () => ({
   useAuth: () => ({ user: { id: 'user-1', username: 'alice', email: 'a', avatarIndex: 0 } }),
 }))
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
 function emit(event: string, payload: unknown) {
   socketHandlers[event]?.forEach(h => h(payload))
 }
 
-// Minimal consumer that exposes setActiveConversationId to tests
 let testSetActive: (id: string | null) => void = () => {}
 function Consumer() {
   const { setActiveConversationId } = useSocket()
@@ -48,8 +43,6 @@ function renderProvider() {
 
 const MSG_OTHER  = { id: 'm1', conversationId: 'conv-other', senderId: 'user-2', body: 'hi', createdAt: '' }
 const MSG_ACTIVE = { id: 'm2', conversationId: 'conv-1',     senderId: 'user-2', body: 'yo', createdAt: '' }
-
-// ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('SocketContext tab title', () => {
   beforeEach(() => {

@@ -4,12 +4,18 @@ A rebuild of [chatter-server](https://github.com/Bouzomgi/chatter-server)'s back
 
 ## Development workflow
 
-`main` is protected — every feature lands on its own branch, opens a PR, and **must pass CI before merging**. Nothing gets merged on faith; by the time a feature reaches `main`, CI has already proven it typechecks, lints, has passing tests, and (for infra changes) synthesizes cleanly.
+`main` is protected — every feature lands on its own branch, opens a PR, and **must pass CI before merging**.
 
 1. Branch per feature/step (see roadmap below).
 2. Push, open a PR.
-3. CI runs CodeQL code scanning (`.github/workflows/codeql.yml`, required by the `main` ruleset) alongside `typecheck`, `lint`, `test`, and `pnpm --filter server run synth` (renders the CDK stack to CloudFormation locally — no AWS credentials needed, but it catches broken infra code before it ever reaches an account). For PRs from this repo it then deploys the PR to the shared staging stack and smoke-tests it (see `DEPLOY.md`).
+3. CI runs CodeQL code scanning (`.github/workflows/codeql.yml`, required by the `main` ruleset) alongside `typecheck`, `lint`, `test`, and `pnpm --filter server run synth` (renders the CDK stack locally, no AWS credentials needed, to catch broken infra code). For PRs from this repo it then deploys the PR to the shared staging stack and smoke-tests it (see `DEPLOY.md`).
 4. Merge only after CI is green, including the staging deploy and its smoke and browser tests. Merging to `main` deploys to prod.
+
+Before opening a PR, review the comments and docs the change touches and update them in the same PR. A new feature or behavior change usually means checking:
+
+- comments next to the code you changed or that depends on it, which go stale quietly. Fix or delete them; don't leave one that's no longer true;
+- `ARCHITECTURE.md` (routes, data model, auth, deployment, known gaps), `DEPLOY.md`, `packages/e2e/README.md` and `packages/e2e/BROWSER_TESTS.md`, and this file's roadmap;
+- the PR's own new comments: keep only the ones that explain a non-obvious *why*, not what the code does or how it used to work.
 
 ## Roadmap
 
@@ -27,6 +33,6 @@ Each step below is one branch/PR, in order:
 ## Notes
 
 - `packages/shared` stays TypeScript-types-only, consumed via workspace protocol.
-- `pnpm coverage` runs the client and server unit tests with a v8 coverage report (text summary, plus HTML in each package's git-ignored `coverage/`). CI's `unit` job runs it and fails below the floors set in each package's `vitest.config.ts` (roughly 85–90% statements/lines, 80–85% branches, 80% functions client / 90% server; see the configs for the exact numbers). They're a regression guard just under where we are, not a target to chase. Coverage shows which lines ran, not whether the assertions are meaningful.
+- `pnpm coverage` runs the client and server unit tests with a v8 coverage report (text summary, plus HTML in each package's git-ignored `coverage/`). CI's `unit` job fails below the floors in each package's `vitest.config.ts` (roughly 85–90% statements/lines, 80–85% branches, 80% functions client / 90% server). They're a regression guard just under where we are, not a target. Coverage shows which lines ran, not whether the assertions are meaningful.
 - `FormField` renders no `<label>` — use `getByPlaceholder` in tests; `getByRole('button')` for the submit arrow.
 - E2E tests (`packages/e2e`) run against a real deployed environment, and the browser ones only against non-prod. They create `e2e-*` users that the staging deploy cleans up afterwards; they never touch other accounts.

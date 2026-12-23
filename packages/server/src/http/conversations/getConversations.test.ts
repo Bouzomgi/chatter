@@ -23,10 +23,8 @@ describe('getConversations handler', () => {
     ddbMock
       .on(GetCommand, { TableName: 'ConversationsTableTest' })
       .resolves({ Item: { conversationId: 'convo-1', createdAt: '2026-01-01T00:00:00.000Z' } })
-    // Both the ByUserIndex GSI query and the base-table participants query
-    // target the same TableName, so the more specific matcher (IndexName)
-    // must be registered last — aws-sdk-client-mock prefers the most
-    // recently registered match when more than one applies.
+    // Both queries share a TableName; register the more specific (IndexName)
+    // matcher last, as aws-sdk-client-mock prefers the latest match.
     ddbMock
       .on(QueryCommand, { TableName: 'ParticipantsTableTest' })
       .resolves({ Items: [{ conversationId: 'convo-1', userId: 'user-1', seen: true }] })

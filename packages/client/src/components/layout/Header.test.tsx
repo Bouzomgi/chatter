@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
 import Header from './Header.js'
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
-
 const mockNavigate = vi.fn()
 let mockPathname = '/'
 
@@ -36,8 +34,6 @@ afterEach(() => {
   mockNavigate.mockReset()
   mockSetUser.mockReset()
 })
-
-// ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('Header', () => {
   it('renders the chatter title', () => {

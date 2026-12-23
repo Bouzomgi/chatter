@@ -174,8 +174,8 @@ flowchart LR
 - **No URL coupling:** the client calls `/api` on its own origin and gets the WebSocket URL from `/api/auth/ws-ticket`, so the build doesn't depend on the backend's URLs.
 - **Infra and client are decoupled:** CDK only provisions the bucket and distribution. The built client is synced by the workflow, not by CDK.
 - **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`). The JWT secret isn't in GitHub at all: it's an SSM parameter per stage.
-- **Same-origin REST API:** the session is an httpOnly `SameSite=Strict; Secure` cookie. Browsers reject such a cookie from a different site's response, so the REST API can't live on `*.execute-api.amazonaws.com` while the client is on another domain; CloudFront routes both under one origin instead.
-- **WebSocket stays direct:** API Gateway answers 403 to an upgrade arriving via CloudFront, and it doesn't need to be proxied: the handshake authenticates with the one-time ticket in its query string, and browsers apply neither cookies nor CORS to it. The ticket response carries the URL, so the client build needs no backend URL.
+- **Same-origin REST API:** the session is an httpOnly `SameSite=Strict; Secure` cookie, which browsers reject from a different site's response, so the REST API can't live on `*.execute-api.amazonaws.com` while the client is on another domain; CloudFront routes both under one origin instead.
+- **WebSocket stays direct:** API Gateway answers 403 to an upgrade arriving via CloudFront, and it doesn't need to be proxied: the handshake authenticates with the ticket in its query string, and browsers apply neither cookies nor CORS to it. The ticket response carries the URL, so the client build needs no backend URL.
 - **Security headers:** CloudFront adds HSTS, nosniff, frame options and a referrer policy to both the client and `/api/*`, plus a Content-Security-Policy on the client.
 
 ## Cost profile

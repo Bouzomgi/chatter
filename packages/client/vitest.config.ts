@@ -11,14 +11,11 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],
-      // With `include` set, files no test imports show up as 0% instead of
-      // vanishing.
+      // `include` makes untested files show as 0% instead of vanishing.
       include: ['src/**'],
       exclude: ['src/**/*.test.{ts,tsx}', 'src/test-setup.ts', 'src/**/*.d.ts', 'src/main.tsx', 'src/vite-env.d.ts'],
-      // A floor just under where we are, so coverage can't quietly slide; not
-      // a target to chase. Global, not per file. Functions is lower because it
-      // is the noisiest metric (small callbacks, plus App.tsx and avatars.ts,
-      // which E2E and a constant list cover).
+      // A global floor just under the current level, not a target. Functions is
+      // lower: the noisiest metric (small callbacks, App.tsx, avatars.ts).
       thresholds: { statements: 85, lines: 90, branches: 80, functions: 80 },
     },
   },

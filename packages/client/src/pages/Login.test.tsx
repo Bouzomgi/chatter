@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
 import Login from './Login.js'
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
-
 const mockNavigate = vi.fn()
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) =>
@@ -30,8 +28,6 @@ afterEach(() => {
   mockSetUser.mockReset()
 })
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
 function renderLogin() {
   return render(<Login />)
 }
@@ -44,8 +40,6 @@ function fillForm(username: string, password: string) {
 function clickSubmit() {
   fireEvent.click(screen.getByRole('button', { name: /submit/i }))
 }
-
-// ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('Login', () => {
   it('renders username and password fields', () => {

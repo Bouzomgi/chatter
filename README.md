@@ -19,7 +19,7 @@ Needs Node 24 (see `.nvmrc`) and pnpm 9.
 pnpm install
 ```
 
-There is no local backend: the API is Lambda behind API Gateway, and the client talks to it through its own origin, so a login cookie only works against a deployed stack. In practice you work against the unit tests and the staging stack that every PR deploys to (see [DEPLOY.md](DEPLOY.md)). `pnpm --filter @chatter/client run dev` starts the Vite dev server for UI work, but it has no API to call unless you point `VITE_API_URL` at a deployed one, and that will not hold a login session.
+There is no local backend: the client talks to the API through its own origin, so a login cookie only works against a deployed stack. In practice you work against the unit tests and the staging stack that every PR deploys to (see [DEPLOY.md](DEPLOY.md)). `pnpm --filter @chatter/client run dev` starts the Vite dev server for UI work, but it has no API unless you point `VITE_API_URL` at a deployed one, and that won't hold a login session.
 
 ## Checks
 

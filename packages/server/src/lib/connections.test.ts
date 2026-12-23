@@ -123,7 +123,6 @@ describe('remembering and forgetting a connection', () => {
   })
 })
 
-
 describe('connection row expiry', () => {
   const THREE_HOURS = 3 * 60 * 60
 

@@ -3,8 +3,6 @@ import { renderHook, waitFor, act } from '@testing-library/react'
 import { useChat } from './useChat.js'
 import type { Conversation, Message, UserSummary } from '@chatter/shared'
 
-// ── Mocks ────────────────────────────────────────────────────────────────────
-
 const { socketHandlers, mockSocket } = vi.hoisted(() => {
   const socketHandlers: Record<string, ((...args: unknown[]) => void)[]> = {}
   const mockSocket = {
@@ -35,8 +33,6 @@ vi.mock('../context/auth.js', () => ({
 
 const { mockApi } = vi.hoisted(() => ({ mockApi: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }))
 vi.mock('../lib/api.js', () => ({ api: mockApi }))
-
-// ── Fixtures ─────────────────────────────────────────────────────────────────
 
 const bob: UserSummary   = { id: 'user-2', username: 'bob',   avatarIndex: 1 }
 const carol: UserSummary = { id: 'user-3', username: 'carol', avatarIndex: 2 }
@@ -76,14 +72,11 @@ function emitSocket(event: string, payload: unknown) {
   socketHandlers[event]?.forEach(h => h(payload))
 }
 
-// ── Setup ─────────────────────────────────────────────────────────────────────
-
 beforeEach(() => {
   Object.keys(socketHandlers).forEach(k => delete socketHandlers[k])
   mockSetActiveConversationId.mockReset()
   mockSocket.sendMessage.mockReset()
   mockApi.patch.mockResolvedValue({})
-  // Default: one conversation, empty messages
   mockApi.get.mockImplementation((path: string) => {
     if (path === '/conversations')
       return Promise.resolve({ json: () => Promise.resolve([conv1]) })
@@ -96,8 +89,6 @@ beforeEach(() => {
     return Promise.resolve({ json: () => Promise.resolve(null) })
   })
 })
-
-// ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('useChat — initial load', () => {
   it('fetches conversations on mount and marks loaded', async () => {
@@ -133,7 +124,6 @@ describe('useChat — selectConversation', () => {
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
-    // Wait for auto-select of conv-1
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     await act(async () => { await result.current.selectConversation('conv-2') })
@@ -156,7 +146,7 @@ describe('useChat — selectConversation', () => {
     await act(async () => { await result.current.selectConversation('conv-1') })
 
     const getCallsAfter = mockApi.get.mock.calls.length
-    expect(getCallsAfter).toBe(getCallsBefore) // no new fetch
+    expect(getCallsAfter).toBe(getCallsBefore)
   })
 
   it('calls PATCH read and sets activeConversationId on the socket context', async () => {
@@ -296,7 +286,7 @@ describe('useChat — sendMessage', () => {
 
   it('creates a conversation then sends the first message over the socket', async () => {
     const newConv: Conversation = { ...conv2, id: 'conv-new' }
-    mockApi.post.mockResolvedValueOnce({ status: 201, json: () => Promise.resolve(newConv) }) // POST /conversations
+    mockApi.post.mockResolvedValueOnce({ status: 201, json: () => Promise.resolve(newConv) })
 
     // Simulate user list: handleToggleUserList then togglePendingUser(carol)
     mockApi.get.mockImplementation((path: string) => {
@@ -320,7 +310,6 @@ describe('useChat — sendMessage', () => {
 
 describe('useChat — togglePendingUser', () => {
   beforeEach(async () => {
-    // Start in user list mode with no conversations
     mockApi.get.mockImplementation((path: string) => {
       if (path === '/conversations') return Promise.resolve({ json: () => Promise.resolve([]) })
       if (path === '/users') return Promise.resolve({ json: () => Promise.resolve([bob, carol]) })
@@ -356,20 +345,16 @@ describe('useChat — togglePendingUser', () => {
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
     const { result } = renderHook(() => useChat())
-    // Wait for auto-select
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
     await act(async () => { await result.current.handleToggleUserList() })
 
     await act(async () => { await result.current.togglePendingUser(bob) })
 
-    // conv-1 has exactly [bob] as participants, matching the pending selection
     expect(result.current.state.activeConversationId).toBe('conv-1')
   })
 
-  // NOTE: when no conversation matches the pending users, activeConversationId
-  // is set to null. The chat area goes blank ("Select one or more people").
-  // This is intentional — selecting users that don't have an existing conversation
-  // clears the main panel.
+  // With no conversation matching the pending users, activeConversationId is
+  // null on purpose: the chat area goes blank ("Select one or more people").
   it('sets activeConversationId to null when pending users have no existing conversation', async () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
@@ -396,13 +381,13 @@ describe('useChat — handleToggleUserList', () => {
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
     await act(async () => { await result.current.handleToggleUserList() })
-    await act(async () => { await result.current.handleToggleUserList() }) // close
+    await act(async () => { await result.current.handleToggleUserList() })
     const getCallsAfterFirst = mockApi.get.mock.calls.filter(c => c[0] === '/users').length
 
-    await act(async () => { await result.current.handleToggleUserList() }) // reopen
+    await act(async () => { await result.current.handleToggleUserList() })
     const getCallsAfterSecond = mockApi.get.mock.calls.filter(c => c[0] === '/users').length
 
-    expect(getCallsAfterSecond).toBe(getCallsAfterFirst) // no extra fetch
+    expect(getCallsAfterSecond).toBe(getCallsAfterFirst)
   })
 
   it('saves and restores the active conversation when toggling the user list', async () => {
@@ -434,11 +419,9 @@ describe('useChat — handleToggleUserList', () => {
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     await act(async () => { await result.current.handleToggleUserList() })
-    // Preview conv-2 by selecting carol
     await act(async () => { await result.current.togglePendingUser(carol) })
     expect(result.current.state.activeConversationId).toBe('conv-2')
 
-    // Close user list without sending — should return to original conv-1
     await act(async () => { await result.current.handleToggleUserList() })
     expect(result.current.state.activeConversationId).toBe('conv-1')
   })
@@ -498,7 +481,6 @@ describe('useChat — conversations started by someone else while connected', ()
     await waitFor(() =>
       expect(result.current.state.conversations.find(c => c.id === 'conv-new')?.unread).toBe(true),
     )
-    // The active conversation is untouched.
     expect(result.current.state.activeConversationId).toBe('conv-1')
   })
 
@@ -532,7 +514,6 @@ describe('useChat — conversations started by someone else while connected', ()
     await act(async () => { await result.current.selectConversation('conv-new') })
 
     expect(mockApi.get).toHaveBeenCalledWith('/conversations/conv-new/messages')
-    // The fetched history plus the live message, in order.
     expect(result.current.activeMessages!.map(m => m.id)).toEqual(['m-new', 'm-new-2'])
   })
 })
@@ -581,7 +562,6 @@ describe('useChat — starting a conversation', () => {
 
     expect(mockApi.get).not.toHaveBeenCalledWith('/conversations/conv-fresh/messages')
     expect(result.current.activeMessages).toEqual([])
-    // The echoed first message then lands in that thread.
     act(() => { emitSocket('message:new', makeMsg({ id: 'first', conversationId: 'conv-fresh', senderId: 'user-1', body: 'hi carol' })) })
     expect(result.current.activeMessages!.map(m => m.id)).toEqual(['first'])
   })
@@ -686,7 +666,6 @@ describe('useChat — selecting a conversation while its history loads', () => {
 
     expect(result.current.state.activeConversationId).toBe('conv-2')
     expect(mockSetActiveConversationId).toHaveBeenLastCalledWith('conv-2')
-    // Its history was still stored, ready for when it is opened.
     expect(result.current.state.messages['conv-1']?.map(m => m.id)).toEqual(['slow-1'])
   })
 

@@ -3,8 +3,6 @@ import { render, screen, act, cleanup, waitFor } from '@testing-library/react'
 import { AuthProvider, useAuth } from './auth.js'
 import type { User } from '@chatter/shared'
 
-// ── Consumer ─────────────────────────────────────────────────────────────────
-
 const bob: User = { id: '2', username: 'bob', email: 'b@example.com', avatarIndex: 1, createdAt: '' }
 
 function Consumer() {
@@ -23,8 +21,6 @@ function renderAuth() {
   render(<AuthProvider><Consumer /></AuthProvider>)
 }
 
-// ── Setup ─────────────────────────────────────────────────────────────────────
-
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
@@ -36,8 +32,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   cleanup()
 })
-
-// ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('AuthProvider', () => {
   it('starts in loading state with no user', () => {

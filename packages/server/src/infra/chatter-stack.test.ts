@@ -3,8 +3,7 @@ import { App } from 'aws-cdk-lib'
 import { Match, Template } from 'aws-cdk-lib/assertions'
 import { ChatterStack } from '../../lib/chatter-stack.js'
 
-// Skip esbuild bundling of the Lambda handlers — these tests only care about
-// the hosting resources, and bundling every function makes them slow.
+// Skip esbuild bundling of the Lambda handlers: slow, and irrelevant here.
 function synth(props: { domainName?: string; zoneName?: string; stage?: string; region?: string }) {
   const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } })
   const stack = new ChatterStack(app, 'TestStack', {
@@ -132,8 +131,7 @@ describe('ChatterStack same-origin API routing', () => {
 })
 
 describe('ChatterStack password hashing', () => {
-  // bcrypt is CPU-bound and Lambda CPU scales with memory; at the 128 MB
-  // default a register/login took ~5.5s. Keep the two hashing functions big.
+  // bcrypt is CPU-bound and Lambda CPU scales with memory: keep the hashing functions big.
   const memoryOf = (template: Template, handlerName: string) => {
     const fns = Object.entries(template.findResources('AWS::Lambda::Function'))
       .filter(([logicalId]) => logicalId.startsWith(handlerName))
@@ -172,9 +170,8 @@ describe('ChatterStack live conversations', () => {
   })
 
   it('does not add an index to the sockets table', () => {
-    // A new global secondary index can't be queried while it backfills, which
-    // failed requests right after a deploy. The lookup table has no such
-    // window, so the sockets table must stay index-free.
+    // A new GSI can't be queried while it backfills (see the stack), so the
+    // sockets table must stay index-free.
     const [[, sockets]] = tablesNamed(synth({}), 'ConnectionUsersTable')
 
     expect(sockets.Properties.GlobalSecondaryIndexes).toBeUndefined()

@@ -1,7 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// These tests write data, so they only run where E2E_ALLOW_WRITES is set (the
-// deploy workflow sets it for staging, never prod).
+// These tests write data: only run where E2E_ALLOW_WRITES is set (staging, never prod).
 if (process.env.E2E_ALLOW_WRITES !== 'true') {
   throw new Error(
     'Browser E2E tests create data. Set E2E_ALLOW_WRITES=true to run them, and only against a non-prod environment.',
