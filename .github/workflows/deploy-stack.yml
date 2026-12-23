@@ -191,6 +191,23 @@ jobs:
           E2E_ALLOW_WRITES: 'true'
         run: pnpm --filter @chatter/e2e run browser
 
+      # The E2E tests leave their throwaway `e2e-*` users, conversations and
+      # messages behind; this removes them (see
+      # packages/server/bin/cleanup-e2e.ts for the safety rules: non-prod
+      # stacks only, e2e- username AND @example.com email, and any e2e user a
+      # real account has chatted with is kept). Runs even when the tests fail,
+      # so a failed run doesn't leave data behind; a cleanup failure only
+      # warns, it never fails the deploy. Deploys to a stage are serialized
+      # (see `concurrency` above), so this never races another run's tests.
+      - name: Clean up E2E users
+        if: ${{ always() && env.STAGE != 'prod' && steps.outputs.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          aws cloudformation list-stack-resources --stack-name "$STACK_NAME" \
+            --query "StackResourceSummaries[?ResourceType=='AWS::DynamoDB::Table'].[LogicalResourceId,PhysicalResourceId]" \
+            --output json > "$RUNNER_TEMP/tables.json"
+          pnpm --filter @chatter/server exec tsx bin/cleanup-e2e.ts "$STACK_NAME" "$RUNNER_TEMP/tables.json"
+
       - name: Upload Playwright report
         if: failure() && env.STAGE != 'prod'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
