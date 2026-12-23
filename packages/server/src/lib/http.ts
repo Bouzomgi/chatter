@@ -1,4 +1,4 @@
-import type { APIGatewayProxyStructuredResultV2 } from 'aws-lambda'
+import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda'
 
 export function json(
   statusCode: number,
@@ -11,6 +11,10 @@ export function json(
     body: JSON.stringify(body),
     ...(cookies ? { cookies } : {}),
   }
+}
+
+export function conversationIdFrom(event: APIGatewayProxyEventV2): string | undefined {
+  return event.pathParameters?.id
 }
 
 export function parseJsonBody(rawBody: string | undefined): unknown {

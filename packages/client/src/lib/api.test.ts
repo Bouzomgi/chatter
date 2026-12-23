@@ -84,12 +84,6 @@ describe('api client', () => {
     }))
   })
 
-  it('sends DELETE with no body', async () => {
-    fetchMock.mockResolvedValueOnce(okResponse({}))
-    await api.delete('/test')
-    expect(fetchMock).toHaveBeenCalledWith('/api/test', expect.objectContaining({ method: 'DELETE' }))
-  })
-
   it('throws on 400', async () => {
     fetchMock.mockResolvedValueOnce(errorResponse(400))
     await expect(api.get('/test')).rejects.toThrow('HTTP 400')

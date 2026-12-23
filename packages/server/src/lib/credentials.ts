@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 // Every store or lookup of an email goes through this, so `Bob@x.com ` and `bob@x.com` match.
-export function normalizeEmail(email: string): string {
+function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
 }
 
@@ -10,12 +10,12 @@ export const emailSchema = z
   .transform(normalizeEmail)
   .pipe(z.string().max(254, 'email is too long').email('enter a valid email'))
 
-export const USERNAME_MIN = 3
-export const USERNAME_MAX = 32
-export const PASSWORD_MIN = 8
+const USERNAME_MIN = 3
+const USERNAME_MAX = 32
+const PASSWORD_MIN = 8
 // bcrypt only reads the first 72 bytes, so anything longer is silently ignored.
 // Reject it rather than let two different passwords look the same.
-export const PASSWORD_MAX_BYTES = 72
+const PASSWORD_MAX_BYTES = 72
 
 // Shown to other users and used as a DynamoDB key, so keep it to plain
 // characters (no spaces, no markup, no lookalike unicode).

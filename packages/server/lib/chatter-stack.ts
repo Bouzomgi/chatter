@@ -20,7 +20,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-export interface ChatterStackProps extends StackProps {
+interface ChatterStackProps extends StackProps {
   /**
    * Custom domain to serve the client from: the apex of a Route 53 hosted zone
    * in this account, or a name inside `zoneName`. Needs us-east-1 (CloudFront

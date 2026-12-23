@@ -28,7 +28,4 @@ export const api = {
 
   patch: (path: string) =>
     apiFetch(path, { method: 'PATCH' }),
-
-  delete: (path: string) =>
-    apiFetch(path, { method: 'DELETE' }),
 }
