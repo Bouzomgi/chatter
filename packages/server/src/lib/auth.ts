@@ -13,6 +13,11 @@ export interface AuthPayload {
 // this existed valid.
 const WS_AUDIENCE = 'ws'
 
+// Tokens are signed and verified with HMAC-SHA256 only. Verification names the
+// algorithm rather than trusting the token's own header, so a token that
+// claims a different one (including `none`) is rejected.
+const ALGORITHM = 'HS256'
+
 const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 
 // Read (and validated) on every use rather than at import, so a bad secret
@@ -25,13 +30,13 @@ function jwtSecret(): string {
 }
 
 export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] = '7d'): string {
-  return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn })
+  return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, algorithm: ALGORITHM })
 }
 
 // A short-lived token that is only good for opening a WebSocket (see
 // verifyWsTicket). Expiry is its only limit: it can be reused until it runs out.
 export function issueWsTicket(userId: string, expiresIn: SignOptions['expiresIn'] = '60s'): string {
-  return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, audience: WS_AUDIENCE })
+  return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, audience: WS_AUDIENCE, algorithm: ALGORITHM })
 }
 
 // Mirrors the original project's COOKIE_OPTS, expressed as a Set-Cookie
@@ -69,7 +74,7 @@ export function verifyToken(token: string | undefined | null): AuthPayload | nul
   if (!token) return null
   const secret = jwtSecret()
   try {
-    const payload = jwt.verify(token, secret) as AuthPayload & { aud?: unknown }
+    const payload = jwt.verify(token, secret, { algorithms: [ALGORITHM] }) as AuthPayload & { aud?: unknown }
     return payload.aud === undefined ? payload : null
   } catch {
     return null
@@ -81,7 +86,7 @@ export function verifyWsTicket(token: string | undefined | null): AuthPayload | 
   if (!token) return null
   const secret = jwtSecret()
   try {
-    return jwt.verify(token, secret, { audience: WS_AUDIENCE }) as AuthPayload
+    return jwt.verify(token, secret, { audience: WS_AUDIENCE, algorithms: [ALGORITHM] }) as AuthPayload
   } catch {
     return null
   }
