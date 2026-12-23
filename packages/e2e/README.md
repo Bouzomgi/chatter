@@ -19,7 +19,7 @@ pnpm --filter @chatter/e2e run smoke
 
 `browser/` drives real Chromium sessions through the deployed client: two users (separate browser contexts) register, start a conversation, and message each other, covering login and its cookie, the REST API, the WebSocket and live delivery together. This is the layer that catches wiring bugs unit and smoke tests can't, such as the session cookie being rejected as cross-site.
 
-These tests **write data** (they register throwaway users named `e2e-<label>-<id>@example.com`, unique per run, and never touch existing accounts or delete anything). So they refuse to run unless `E2E_ALLOW_WRITES=true`, and the deploy workflow only runs them against non-prod stages (`staging`), whose tables are separate from prod's.
+These tests **write data** (they register throwaway users named `e2e-<label>-<id>@example.com`, unique per run, and never touch existing accounts). After the run, the deploy workflow removes those `e2e-*` users and their conversations and messages (`packages/server/bin/cleanup-e2e.ts`). So they refuse to run unless `E2E_ALLOW_WRITES=true`, and the deploy workflow only runs them against non-prod stages (`staging`), whose tables are separate from prod's.
 
 ```sh
 CLIENT_URL=https://staging.chitchatter.link \
