@@ -22,12 +22,8 @@ function fromItem({ sortKey, ...message }: MessageItem): MessageWithCursor {
   return { ...message, cursor: sortKey }
 }
 
-// sortKey is `${createdAt}#${id}` — ISO-8601 timestamps sort correctly as
-// plain strings, so this keeps a conversation's messages in order without
-// needing a separate index. Every message the client sees — whether pushed
-// live over the socket or fetched via listMessages — carries the same
-// `cursor` field, so the client never has to special-case where a message
-// came from before paginating from it.
+// sortKey is `${createdAt}#${id}`: ISO-8601 sorts correctly as a string, so no
+// separate index is needed. Live and fetched messages both carry it as `cursor`.
 export async function createMessage(conversationId: string, senderId: string, body: string): Promise<MessageWithCursor> {
   const message: Message = {
     conversationId,
@@ -62,10 +58,8 @@ export async function getLatestMessage(conversationId: string): Promise<MessageW
   return item ? fromItem(item) : null
 }
 
-// The cursor is the message's own sortKey, which the client gets back on every
-// message and echoes as `before` for the next page. A bare message id wouldn't
-// do: the table's key is (conversationId, sortKey), so an id isn't queryable
-// on its own.
+// The cursor is a message's sortKey, echoed as `before`. A bare id wouldn't do:
+// the table key is (conversationId, sortKey).
 export async function listMessages(
   conversationId: string,
   limit: number,

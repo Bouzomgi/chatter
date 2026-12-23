@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { login, logout, newUser, register, waitForSocket } from './helpers.js'
 
-// Auth is where the deployed system has failed in a way no unit test could
-// see: the session cookie was rejected by browsers because the API was on a
-// different site. These run the real login/session flow end to end.
+// Auth failed in the deployed system where no unit test could see it (browsers
+// rejected a cross-site session cookie), so this runs the real flow end to end.
 
 test('a registered user stays logged in across a reload', async ({ page }) => {
   const user = newUser('session')
@@ -12,8 +11,7 @@ test('a registered user stays logged in across a reload', async ({ page }) => {
 
   await page.reload()
 
-  // Still logged in: no bounce to /login, header shows the logged-in links,
-  // and /auth/me restored the user so the socket reconnects.
+  // Still logged in: /auth/me restored the user, so no bounce and the socket reconnects.
   await waitForSocket(page)
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('button', { name: 'log out' })).toBeVisible()

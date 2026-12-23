@@ -5,15 +5,13 @@ import { resolveStageConfig } from '../lib/stage.js'
 
 const app = new App()
 
-// STAGE selects the environment (default prod); see lib/stage.ts. One stack
-// is created per run, so `cdk deploy` / `cdk synth` need no stack-name arg.
+// STAGE selects the environment (lib/stage.ts); one stack per run, so no stack-name arg.
 const config = resolveStageConfig(process.env)
 
 new ChatterStack(app, config.stackId, {
   stage: config.stage,
-  // Only pinned when a custom domain is in play — the hosted-zone lookup
-  // needs a concrete account/region. Left env-agnostic otherwise so CI synth
-  // works with no AWS credentials.
+  // Pinned only with a custom domain (the zone lookup needs a concrete
+  // account/region), so CI synth works without credentials.
   env: config.domainName
     ? { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION }
     : undefined,

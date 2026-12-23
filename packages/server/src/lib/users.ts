@@ -12,10 +12,7 @@ export interface User {
   createdAt: string
 }
 
-// The wire shape the client (and @chatter/shared's User type) expects: `id`,
-// not `userId`. Storage keeps `userId` as its key name — that's an internal
-// DynamoDB decision, not the API contract — so every response that includes
-// a user goes through this rename at the boundary.
+// The wire shape (@chatter/shared's User): `id`, not the stored key name `userId`.
 export interface PublicUser {
   id: string
   username: string
@@ -31,14 +28,11 @@ export function toPublicUser(user: User): PublicUser {
 
 export class UsernameOrEmailTakenError extends Error {}
 
-// Users are stored three ways: the canonical record (keyed by userId), and
-// two reverse-lookup tables (keyed by email / username) that exist purely to
-// give DynamoDB something to enforce uniqueness against — it has no native
-// unique-constraint concept outside of primary keys. The transaction fails
-// atomically if either the email or username is already taken. The username
-// lookup is keyed lowercase so `Bob` and `bob` collide; the record keeps the
-// casing the person chose for display. Usernames registered before this are
-// keyed as typed, so they only block the exact same string.
+// DynamoDB has no unique constraints beyond primary keys, so uniqueness is
+// enforced by two reverse-lookup tables written in one transaction. The
+// username key is lowercase so `Bob` and `bob` collide; the record keeps the
+// chosen casing. Usernames registered before this are keyed as typed, so they
+// only block the exact same string.
 export async function createUser(input: {
   username: string
   email: string
@@ -121,11 +115,9 @@ export interface UserSummary {
   avatarIndex: number
 }
 
-// No index makes "every user but me" cheap in DynamoDB, so this is a full
-// table scan. Fine at this app's scale (a personal contact list); it needs a
-// different design long before the user base is large (see #69). Deliberately
-// narrower than PublicUser: this list is visible to any authenticated user, so
-// it leaves out the email.
+// A full table scan: fine at this app's scale, but needs a different design
+// for a large user base (see #69). Narrower than PublicUser on purpose: any
+// authenticated user can see this list, so it leaves out the email.
 export async function listUsersExcept(userId: string): Promise<UserSummary[]> {
   const result = await ddb.send(new ScanCommand({ TableName: TableNames.users }))
   const users = ((result.Items as User[] | undefined) ?? [])

@@ -5,9 +5,8 @@ import { json, parseJsonBody } from '../../lib/http.js'
 import { getUsersByIds } from '../../lib/users.js'
 import { withAuth } from '../../lib/withAuth.js'
 
-// Well under BatchGetItem's 100-key limit, and far more than a group chat
-// here needs. Without a cap, a long list fails in DynamoDB instead of
-// answering with a clear 400.
+// Well under BatchGetItem's 100-key limit; without a cap a long list fails in
+// DynamoDB instead of answering with a clear 400.
 export const MAX_PARTICIPANTS = 20
 
 const createConversationSchema = z.object({
@@ -24,8 +23,7 @@ export const handler = withAuth(async (event, auth) => {
         : 'participantIds is required',
     })
   }
-  // The same person listed twice is one participant. Left in, the length
-  // check below would fail the lookup with a misleading 404.
+  // Dedupe: a repeated id would fail the length check below with a misleading 404.
   const participantIds = [...new Set(parsed.data.participantIds)]
 
   if (participantIds.includes(auth.userId)) {
@@ -39,12 +37,9 @@ export const handler = withAuth(async (event, auth) => {
 
   const { conversation, isNew } = await findOrCreateConversation([auth.userId, ...participantIds])
 
-  // Sockets that are already open were joined only to the conversations that
-  // existed when they connected, so join everyone's live sockets to this one.
-  // (An existing conversation needs nothing: they joined it at connect.)
-  // This is best effort: the conversation already exists, so a failure here
-  // must not turn into an error for a request that succeeded. The cost of
-  // missing is only that live delivery waits for a reload, as before.
+  // Open sockets only joined conversations that existed when they connected, so
+  // join them to this new one. Best effort: a failure must not fail a request
+  // that succeeded; live delivery just waits for a reload.
   if (isNew) {
     try {
       await joinUsersConnectionsToConversation(conversation.conversationId, [auth.userId, ...participantIds])

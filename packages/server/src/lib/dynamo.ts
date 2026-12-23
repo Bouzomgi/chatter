@@ -3,8 +3,7 @@ import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb'
 
 const client = new DynamoDBClient({})
 
-// marshallOptions strips undefined attributes instead of throwing, which
-// keeps handlers from having to scrub optional fields before every put.
+// Strip undefined attributes instead of throwing.
 export const ddb = DynamoDBDocumentClient.from(client, {
   marshallOptions: { removeUndefinedValues: true },
 })
@@ -23,9 +22,6 @@ export const TableNames = {
 }
 
 export const IndexNames = {
-  // GSI on ParticipantsTable: partitionKey userId, sortKey conversationId.
-  // The table's own key (conversationId, userId) answers "who's in this
-  // conversation"; this index answers the reverse — "what conversations is
-  // this user in" — which is what $connect needs to rejoin rooms.
+  // GSI on ParticipantsTable (userId, conversationId): the reverse of the table key.
   participantsByUser: 'ByUserIndex',
 }

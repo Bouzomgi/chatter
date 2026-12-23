@@ -3,22 +3,19 @@ name: PR
 on:
   pull_request:
 
-# Least privilege by default: the jobs below only need to read the repo. The
-# staging job overrides this with the extra id-token permission OIDC needs.
+# Read-only by default; the staging job adds id-token for OIDC.
 permissions:
   contents: read
 
 jobs:
-  # The checks run as parallel jobs (each pays its own ~15s setup, but the
-  # slowest one now sets the pace instead of their sum). The `test` job below
-  # is the single status the main ruleset requires, so it keeps its name.
+  # Parallel jobs (~15s setup each; the slowest sets the pace). The `test` job
+  # below is the one status the main ruleset requires, so it keeps its name.
   static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
-      # Every package's own lint script (client, server, shared, e2e).
       - run: pnpm lint
 
   unit:
@@ -26,13 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      # Same tests as `pnpm test`, plus the coverage floors in each package's
-      # vitest config (the job fails if coverage drops below them).
+      # `pnpm test` plus the coverage floors in each package's vitest config.
       - run: pnpm coverage
 
-  # cdk synth compiles the infra stack and renders CloudFormation locally —
-  # no AWS credentials needed, but it catches broken constructs/imports
-  # before they ever reach a real account.
+  # Renders CloudFormation locally (no AWS credentials) to catch broken infra code.
   synth:
     runs-on: ubuntu-latest
     steps:
@@ -41,9 +35,8 @@ jobs:
       - run: pnpm --filter server run synth
       - run: pnpm --filter server run synth:staging
 
-  # The required check. It only passes when every job above passed; `if:
-  # always()` makes it report a failure instead of being skipped when one of
-  # them fails (a skipped required check would block the merge forever).
+  # The required check: passes only when every job above did. `if: always()`
+  # makes it report a failure instead of being skipped (which would block merging).
   test:
     needs: [static, unit, synth]
     if: always()
@@ -56,12 +49,9 @@ jobs:
           echo "results: $RESULTS"
           for r in $RESULTS; do [ "$r" = "success" ] || exit 1; done
 
-  # Deploys the PR to the shared staging stack and runs the smoke and browser tests, so infra and
-  # client changes are proven against real AWS before they can merge. Not run
-  # for fork PRs, which don't get repo secrets (and shouldn't get AWS access);
-  # for Dependabot PRs the deploy job is skipped (see `skip` below).
-  # Needs the three checks directly rather than `test`, so it starts the
-  # moment they pass instead of after the (instant) aggregate job too.
+  # Deploys the PR to the shared staging stack and runs the smoke and browser
+  # tests. Not run for fork PRs (no secrets, and they shouldn't get AWS access).
+  # Needs the three checks directly rather than `test`, to start sooner.
   staging:
     needs: [static, unit, synth]
     if: github.event.pull_request.head.repo.full_name == github.repository
@@ -71,12 +61,9 @@ jobs:
     uses: ./.github/workflows/deploy-stack.yml
     with:
       stage: staging
-      # Dependabot PRs hold code pulled from package registries, not written by
-      # us, and Dependabot runs can't read our secrets anyway. So they never
-      # get deploy credentials: the deploy job is skipped (reported as passing,
-      # which satisfies the required `staging / deploy` check). They still run
-      # typecheck, lint, unit tests, synth and CodeQL, and once merged,
-      # deploy.yml runs the full staging deploy + E2E before prod.
+      # Dependabot PRs never get deploy credentials (third-party code, and no
+      # secrets anyway), so the deploy job is skipped. They still run the other
+      # checks; deploy.yml deploys them once merged.
       skip: ${{ github.actor == 'dependabot[bot]' }}
     secrets:
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}

@@ -1,8 +1,7 @@
 // Deletes the E2E test accounts (and their conversations/messages) from a
 // NON-PROD stack. Usage:
 //   tsx bin/cleanup-e2e.ts <stack-name> <cdk-outputs.json> [--dry-run]
-// where cdk-outputs.json is the file `cdk deploy --outputs-file` writes (the
-// deploy workflow already produces it): { "<stack>": { "<Output>": "<value>" } }.
+// where cdk-outputs.json is the `cdk deploy --outputs-file` file.
 import { readFileSync } from 'node:fs'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb'
@@ -13,7 +12,7 @@ if (!stack || !outputsFile) {
   console.error('usage: cleanup-e2e <stack-name> <cdk-outputs.json> [--dry-run]')
   process.exit(2)
 }
-// prod's stack is exactly "ChatterStack"; every other stage is "ChatterStack-<stage>".
+// prod's stack is exactly "ChatterStack".
 if (!/^ChatterStack-.+/.test(stack)) {
   console.error(`Refusing to touch "${stack}": only non-prod stacks (ChatterStack-<stage>) are allowed.`)
   process.exit(2)

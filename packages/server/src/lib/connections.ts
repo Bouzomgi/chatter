@@ -10,7 +10,6 @@ function expiresAt(): number {
   return Math.floor(Date.now() / 1000) + CONNECTION_TTL_SECONDS
 }
 
-// ConnectionsTable: who's listening to a conversation (the fan-out list).
 export async function joinConversation(conversationId: string, connectionId: string): Promise<void> {
   await ddb.send(
     new PutCommand({
@@ -29,7 +28,7 @@ export async function leaveConversation(conversationId: string, connectionId: st
   )
 }
 
-// Who's listening to this conversation right now: the fan-out list.
+// The fan-out list.
 export async function getConnectionIdsForConversation(conversationId: string): Promise<string[]> {
   const result = await ddb.send(
     new QueryCommand({
@@ -74,7 +73,6 @@ export async function forgetConnectionUser(connectionId: string, userId?: string
   ])
 }
 
-// Which sockets this user has open right now.
 export async function getConnectionIdsForUser(userId: string): Promise<string[]> {
   const result = await ddb.send(
     new QueryCommand({

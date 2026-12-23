@@ -29,22 +29,12 @@ export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] =
   return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, algorithm: ALGORITHM })
 }
 
-// Only good for opening a WebSocket (see verifyWsTicket); reusable until it
-// expires.
 export function issueWsTicket(userId: string, expiresIn: SignOptions['expiresIn'] = '60s'): string {
   return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, audience: WS_AUDIENCE, algorithm: ALGORITHM })
 }
 
-// The session cookie as a Set-Cookie string — HTTP API's `cookies` response
-// field takes one string per cookie.
-//
-// Always Secure: this only ever runs behind HTTPS (CloudFront redirects HTTP,
-// API Gateway serves HTTPS only), and the browser must never send the session
-// over plain HTTP.
-//
-// SameSite=Strict works because the API is served from the client's own
-// origin (CloudFront routes /api/* to API Gateway) — it would be rejected on
-// a cross-site response.
+// Always Secure: the session must never travel over plain HTTP. SameSite=Strict
+// works because the API is served from the client's own origin (via CloudFront).
 export function tokenCookie(token: string): string {
   return `token=${token}; HttpOnly; Secure; SameSite=Strict; Max-Age=${SEVEN_DAYS_SECONDS}; Path=/`
 }
@@ -86,9 +76,7 @@ export function verifyWsTicket(token: string | undefined | null): AuthPayload | 
   }
 }
 
-// Reads the session from a request's cookies, or null if there isn't a valid
-// one. Handlers use `withAuth` (withAuth.ts), which calls this and returns the
-// 401 itself.
+// Handlers use `withAuth` (withAuth.ts), which calls this and returns the 401.
 export function verifyRequest(event: APIGatewayProxyEventV2): AuthPayload | null {
   return verifyToken(extractToken(event.cookies))
 }

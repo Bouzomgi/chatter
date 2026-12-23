@@ -48,10 +48,8 @@ test('an unread message marks the conversation and the tab title, and reading it
 test('a user whose connection drops keeps receiving messages after it reconnects', async ({ browser }) => {
   const [a, b] = await createSessions(browser, 'a', 'b')
 
-  // Pass-through proxy for B's WebSocket: everything still goes to the real
-  // server, but the test can close the connection (setOffline doesn't close
-  // an already-open socket in Chromium). Must be installed before B's socket
-  // opens, so before the reload below.
+  // Pass-through proxy for B's WebSocket so the test can close it (setOffline
+  // doesn't close an open socket in Chromium). Install before B's socket opens.
   let dropB: () => void = () => {
     throw new Error("B's socket was never opened through the proxy")
   }
@@ -65,13 +63,11 @@ test('a user whose connection drops keeps receiving messages after it reconnects
   await openConversationWith(b.page, a.user)
   await expect(threadMessage(b.page, 'before the drop')).toBeVisible()
 
-  // The connection drops. The client notices, then retries with backoff.
   dropB()
   await expect(b.page.locator('[data-socket-connected="false"]')).toBeVisible()
   await waitForSocket(b.page)
 
-  // Reconnected (new ticket, new connection, $connect re-joins the
-  // conversation): new messages arrive live again.
+  // After reconnecting, new messages arrive live again.
   await send(a.page, 'sent after the reconnect')
   await expect(threadMessage(b.page, 'sent after the reconnect')).toBeVisible()
 })

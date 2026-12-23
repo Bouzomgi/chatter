@@ -8,16 +8,12 @@ export interface Conversation {
   createdAt: string
 }
 
-// Sorting the full participant set into a stable string gives DynamoDB
-// something to key a uniqueness check against — the same "reverse lookup
-// table" trick used for email/username uniqueness in src/lib/users.ts.
+// A stable key for the sorted participant set, for the uniqueness check.
 function participantSetKey(participantIds: string[]): string {
   return [...participantIds].sort().join('#')
 }
 
-// Finds a conversation with this exact participant set, or creates one.
-// Returns the conversation and whether it was newly created (the route answers
-// 201 for new, 200 for existing).
+// `isNew` drives the route's 201 vs 200.
 export async function findOrCreateConversation(
   participantIds: string[],
 ): Promise<{ conversation: Conversation; isNew: boolean }> {

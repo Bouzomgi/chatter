@@ -7,8 +7,6 @@ export interface Participant {
   seen: boolean
 }
 
-// Guards sendMessage against a user posting into a conversation they were
-// never added to — checked against the table's own key, no index needed.
 export async function isParticipant(conversationId: string, userId: string): Promise<boolean> {
   const result = await ddb.send(
     new GetCommand({ TableName: TableNames.participants, Key: { conversationId, userId } }),
@@ -16,9 +14,7 @@ export async function isParticipant(conversationId: string, userId: string): Pro
   return result.Item !== undefined
 }
 
-// Which conversations is this user in — the reverse of the table's own key
-// (conversationId, userId), so it queries the ByUserIndex GSI instead of
-// the base table.
+// Queries the ByUserIndex GSI, the reverse of the table key.
 export async function getConversationIdsForUser(userId: string): Promise<string[]> {
   const result = await ddb.send(
     new QueryCommand({
@@ -43,9 +39,7 @@ export async function getParticipantsForConversation(conversationId: string): Pr
   return (result.Items ?? []) as Participant[]
 }
 
-// Called after a message is sent so everyone but the sender sees an unread
-// indicator. DynamoDB has no batch update for this, so it's one UpdateItem per
-// other participant.
+// DynamoDB has no batch update, so this is one UpdateItem per other participant.
 export async function markUnreadForOthers(conversationId: string, exceptUserId: string): Promise<void> {
   const participants = await getParticipantsForConversation(conversationId)
   await Promise.all(

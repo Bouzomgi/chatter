@@ -1,6 +1,5 @@
-// Resolves which environment `cdk synth`/`cdk deploy` is building, from env
-// vars. Pure (takes the env as an argument) so bin/app.ts stays logic-free
-// and this can be unit tested.
+// Resolves which environment `cdk synth`/`cdk deploy` is building. Pure, so it
+// can be unit tested.
 //
 //   STAGE unset / "prod"  -> the production stack
 //   STAGE=<anything else> -> an isolated sibling stack, e.g. ChatterStack-staging
@@ -17,8 +16,7 @@ export interface StageConfig {
 const STAGE_PATTERN = /^[a-z][a-z0-9-]{0,19}$/
 
 export function resolveStageConfig(env: Record<string, string | undefined>): StageConfig {
-  // `|| undefined` throughout: an unset GitHub Actions variable arrives as '',
-  // not as unset.
+  // `|| undefined`: an unset GitHub Actions variable arrives as ''.
   const stage = env.STAGE || 'prod'
   const domainName = env.DOMAIN_NAME || undefined
 
@@ -30,8 +28,7 @@ export function resolveStageConfig(env: Record<string, string | undefined>): Sta
     }
   }
 
-  // The stage becomes part of a stack id, a DNS label, and an API Gateway
-  // stage name, so keep it to what's valid in all three.
+  // The stage is part of a stack id, DNS label and API Gateway stage name.
   if (!STAGE_PATTERN.test(stage)) {
     throw new Error(`Invalid STAGE "${stage}": use lowercase letters, digits and hyphens (max 20, starting with a letter)`)
   }
@@ -39,9 +36,8 @@ export function resolveStageConfig(env: Record<string, string | undefined>): Sta
   return {
     stage,
     stackId: `ChatterStack-${stage}`,
-    // Serve the client from <stage>.<DOMAIN_NAME>, in the same hosted zone as
-    // prod. With no DOMAIN_NAME (e.g. CI synth, which has no AWS credentials
-    // for the zone lookup) it falls back to the generated CloudFront URL.
+    // Served from <stage>.<DOMAIN_NAME> in prod's zone. Without DOMAIN_NAME (CI
+    // synth has no credentials for the zone lookup) it uses the CloudFront URL.
     domainName: domainName ? `${stage}.${domainName}` : undefined,
     zoneName: domainName,
   }

@@ -1,8 +1,6 @@
 import { z } from 'zod'
 
-// Emails are case-insensitive in practice, and people paste them with stray
-// spaces. Every place that stores or looks up an email goes through this, so
-// `Bob@x.com ` and `bob@x.com` are the same account.
+// Every store or lookup of an email goes through this, so `Bob@x.com ` and `bob@x.com` match.
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase()
 }

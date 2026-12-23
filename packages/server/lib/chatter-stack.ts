@@ -22,27 +22,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export interface ChatterStackProps extends StackProps {
   /**
-   * Custom domain (e.g. `chitchatter.link` or `staging.chitchatter.link`) to
-   * serve the client from. Must be the apex of a Route 53 hosted zone in this
-   * account, or a name inside the zone given by `zoneName`. When set, the
-   * stack issues a DNS-validated certificate, attaches it to the
-   * distribution, and adds alias records. Requires the stack to be deployed
-   * to us-east-1 (CloudFront only accepts certs there) with a concrete `env`,
-   * since the zone is looked up at synth time.
+   * Custom domain to serve the client from: the apex of a Route 53 hosted zone
+   * in this account, or a name inside `zoneName`. Needs us-east-1 (CloudFront
+   * only accepts certs there) and a concrete `env`, since the zone is looked up
+   * at synth time.
    */
   domainName?: string
-  /**
-   * Apex of the Route 53 hosted zone to look up, when `domainName` is a
-   * subdomain of it (e.g. zone `chitchatter.link`, domain
-   * `staging.chitchatter.link`). Defaults to `domainName`, i.e. serving the
-   * apex itself.
-   */
+  /** Apex of the hosted zone to look up when `domainName` is a subdomain of it. Defaults to `domainName`. */
   zoneName?: string
-  /**
-   * Which environment this stack is. `prod` (the default) is the original
-   * stack and gets no extra tagging; any other value tags every resource with
-   * `stage` and names the WebSocket stage after it.
-   */
+  /** `prod` (the default) gets no tagging; any other value tags every resource and names the WebSocket stage. */
   stage?: string
 }
 
@@ -51,16 +39,12 @@ export class ChatterStack extends Stack {
     super(scope, id, props)
 
     const stage = props.stage ?? 'prod'
-    // Prod stays untagged.
     if (stage !== 'prod') Tags.of(this).add('stage', stage)
 
     // --- Data layer ---
-    // Only prod holds data worth keeping. There, the tables that hold users,
-    // conversations and messages are RETAINed (deleting or replacing the stack
-    // leaves them behind instead of wiping them) and get point-in-time
-    // recovery (restore to any second in the last 35 days). Every other stage
-    // is disposable and cleans up after itself, and so are the connection
-    // tables everywhere: they only describe sockets that are open right now.
+    // Only prod's data is worth keeping: RETAINed on stack deletion, with
+    // point-in-time recovery. Other stages are disposable, and so are the
+    // connection tables everywhere (they only describe sockets open right now).
     const keepData = stage === 'prod'
     const ephemeralDefaults = {
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
@@ -79,8 +63,8 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
     })
 
-    // Reverse-lookup tables that enforce email/username uniqueness (see
-    // src/lib/users.ts). UsersByUsername is also the login lookup.
+    // Reverse-lookup tables enforcing email/username uniqueness (src/lib/users.ts).
+    // UsersByUsername is also the login lookup.
     const usersByEmailTable = new dynamodb.Table(this, 'UsersByEmailTable', {
       ...tableDefaults,
       partitionKey: { name: 'email', type: dynamodb.AttributeType.STRING },
@@ -97,8 +81,7 @@ export class ChatterStack extends Stack {
       sortKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
     })
 
-    // The table's key answers "who's in this conversation"; this index answers
-    // the reverse, which $connect needs to rejoin a user's rooms.
+    // The reverse of the table key: which conversations a user is in ($connect rejoins them).
     participantsTable.addGlobalSecondaryIndex({
       indexName: 'ByUserIndex',
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
@@ -117,8 +100,7 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
     })
 
-    // Uniqueness for "a conversation with exactly this set of people" (see
-    // findOrCreateConversation in src/lib/conversations.ts).
+    // Uniqueness for "a conversation with exactly this set of people" (findOrCreateConversation).
     const conversationsByKeyTable = new dynamodb.Table(this, 'ConversationsByKeyTable', {
       ...tableDefaults,
       partitionKey: { name: 'participantSetKey', type: dynamodb.AttributeType.STRING },
@@ -138,10 +120,8 @@ export class ChatterStack extends Stack {
       timeToLiveAttribute: 'expiresAt',
     })
 
-    // "Which sockets does this user have open", used to join a new
-    // conversation's participants' open sockets to it. A table rather than a
-    // GSI on the one above: a new GSI can't be queried while it backfills,
-    // which fails requests right after a deploy.
+    // A user's open sockets. A table rather than a GSI on ConnectionsTable: a new
+    // GSI can't be queried while it backfills, which fails requests after a deploy.
     const userConnectionsTable = new dynamodb.Table(this, 'UserConnectionsTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
@@ -150,8 +130,7 @@ export class ChatterStack extends Stack {
     })
 
     // --- API layer ---
-    // No CORS config: the API is reached through the client's own origin (see
-    // the distribution below).
+    // No CORS: the API is reached through the client's own origin (see the distribution).
     const httpApi = new HttpApi(this, 'HttpApi')
 
     const healthFn = new NodejsFunction(this, 'HealthFn', {
@@ -164,10 +143,9 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('HealthIntegration', healthFn),
     })
 
-    // The JWT secret is an SSM SecureString created by hand (see DEPLOY.md).
-    // Only its name goes into the functions' environment, so the value is never
-    // in the template or the function config (read at cold start, see
-    // src/lib/loadJwtSecret.ts).
+    // The JWT secret is an SSM SecureString created by hand (DEPLOY.md). Only its
+    // name goes in the function environment, so the value never reaches the
+    // template or function config.
     const jwtSecretParam = `/chatter/${stage}/jwt-secret`
     const grantJwtSecret = (fn: NodejsFunction) =>
       fn.addToRolePolicy(
@@ -177,8 +155,7 @@ export class ChatterStack extends Stack {
         }),
       )
 
-    // Reading the secret uses a top-level await, which needs an ES module
-    // bundle. The banner gives bundled CommonJS dependencies a `require`.
+    // ESM for the top-level await that reads the secret; the banner gives bundled CommonJS deps a `require`.
     const bundling = {
       format: OutputFormat.ESM,
       banner: "import { createRequire } from 'module';const require = createRequire(import.meta.url);",
@@ -191,13 +168,11 @@ export class ChatterStack extends Stack {
       USERS_BY_USERNAME_TABLE: usersByUsernameTable.tableName,
     }
 
-    // 1769 MB is one full vCPU. bcrypt is CPU-bound: ~5.5s per register/login at
-    // the 128 MB default, a fraction of that here, and billing (memory x
-    // duration) comes out about the same. Only register and login hash passwords.
+    // 1769 MB is one full vCPU. bcrypt is CPU-bound: ~5.5s at the 128 MB default,
+    // far less here, and cost (memory x duration) comes out about the same.
     const HASHING_MEMORY_MB = 1769
 
-    // Functions that sign or verify tokens: secret env, ESM bundle, and read
-    // access to this stage's one SSM parameter.
+    // Functions that sign or verify tokens: ESM bundle plus read access to the secret.
     const jwtFn = (name: string, entry: string, environment: Record<string, string>, memorySize?: number) => {
       const fn = new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
@@ -227,7 +202,7 @@ export class ChatterStack extends Stack {
     usersByUsernameTable.grantReadData(loginFn)
 
     usersTable.grantReadData(meFn)
-    // wsTicketFn only signs a token — no table access needed.
+    // wsTicketFn only signs a token, so needs no table access.
 
     httpApi.addRoutes({
       path: '/auth/register',
@@ -255,15 +230,14 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('WsTicketIntegration', wsTicketFn),
     })
 
-    // Throttling. Limits are per route for the whole API, not per client: they
-    // cap cost and load but can't single out an attacker (that needs a WAF), so
-    // real users can see 429s during a flood. Login and register are the
-    // expensive routes (bcrypt on a 1.7 GB Lambda, ~0.6s), so a sustained flood
-    // at their limits costs about $137/month and $92/month, not unbounded.
+    // Throttling is per route for the whole API, not per client: it caps cost
+    // and load but can't single out an attacker (that needs a WAF), so real
+    // users can see 429s in a flood. Login and register are the expensive routes
+    // (bcrypt, ~0.6s on 1.7 GB), so a sustained flood at their limits costs
+    // about $137/month and $92/month.
     const stageSettings = httpApi.defaultStage!.node.defaultChild as CfnStage
     stageSettings.defaultRouteSettings = { throttlingRateLimit: 15, throttlingBurstLimit: 30 }
-    // routeSettings is an untyped pass-through, so unlike the typed property
-    // above it needs CloudFormation's own capitalised key names.
+    // Untyped pass-through, so it needs CloudFormation's capitalised keys.
     stageSettings.routeSettings = {
       'POST /auth/login': { ThrottlingRateLimit: 3, ThrottlingBurstLimit: 10 },
       'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 },
@@ -317,12 +291,10 @@ export class ChatterStack extends Stack {
       autoDeploy: true,
     })
 
-    // postToConnection (the fan-out mechanism) is a call against this stage's
-    // management API, not a DynamoDB permission — needs its own grant.
+    // postToConnection is a management API call, not a DynamoDB permission.
     webSocketStage.grantManagementApiAccess(sendMessageFn)
 
-    // Told to the client by /auth/ws-ticket. Set here, after the stage exists;
-    // the WebSocket API doesn't depend on this function, so there's no cycle.
+    // Handed to the client by /auth/ws-ticket. Set after the stage exists; no cycle.
     wsTicketFn.addEnvironment('WS_URL', webSocketStage.url)
 
     // --- REST: users/conversations ---
@@ -351,7 +323,7 @@ export class ChatterStack extends Stack {
     participantsTable.grantReadWriteData(createConversationFn)
     conversationsTable.grantReadWriteData(createConversationFn)
     conversationsByKeyTable.grantReadWriteData(createConversationFn)
-    // Joins the participants' open sockets to a new conversation.
+    // Joins the participants' open sockets to the new conversation.
     createConversationFn.addEnvironment('CONNECTIONS_TABLE', connectionsTable.tableName)
     createConversationFn.addEnvironment('USER_CONNECTIONS_TABLE', userConnectionsTable.tableName)
     userConnectionsTable.grantReadData(createConversationFn)
@@ -400,10 +372,7 @@ export class ChatterStack extends Stack {
     })
 
     // --- Static client hosting ---
-    // CDK only provisions the bucket and distribution — the actual build
-    // artifacts are synced in by the deploy workflow (aws s3 sync + a
-    // CloudFront invalidation), not by CDK itself, so "infra changed" and
-    // "client code changed" are separate steps.
+    // CDK only provisions these; the deploy workflow syncs the build in and invalidates.
     const clientBucket = new s3.Bucket(this, 'ClientBucket', {
       removalPolicy: RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
@@ -427,20 +396,18 @@ export class ChatterStack extends Stack {
       })
     }
 
-    // The client and the REST API share this distribution (/api/* goes to the
-    // HTTP API), so they're same-origin: that's what lets the SameSite=Strict
-    // session cookie work and makes CORS unnecessary.
+    // The client and REST API share this distribution (/api/* goes to the HTTP
+    // API), so they're same-origin: that's what lets the SameSite=Strict cookie
+    // work and makes CORS unnecessary.
     //
     // The WebSocket API is deliberately not routed through here: API Gateway
-    // answers 403 to an upgrade that arrives via CloudFront. It doesn't need to
-    // be, since the handshake authenticates with the ticket in its query string.
-    // The client learns the URL from /auth/ws-ticket.
+    // answers 403 to an upgrade arriving via CloudFront. It doesn't need to be;
+    // the handshake authenticates with the ticket in its query string.
     const apiOrigin = new origins.HttpOrigin(Fn.select(2, Fn.split('/', httpApi.apiEndpoint)), {
       protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
     })
 
-    // The API's routes have no prefix (/auth/login, not /api/auth/login), so
-    // the prefix CloudFront routed on is stripped before forwarding.
+    // The API's routes have no /api prefix, so strip it before forwarding.
     const stripPrefixFn = new cloudfront.Function(this, 'StripApiPrefixFn', {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(`function handler(event) {
@@ -450,9 +417,9 @@ export class ChatterStack extends Stack {
 }`),
     })
 
-    // A path with no file in the bucket (e.g. /settings on a hard refresh) must
-    // serve index.html for React Router. Done on the client behavior only: a
-    // distribution-level error response would also rewrite the API's 403/404s.
+    // Paths with no file (e.g. /settings on refresh) serve index.html for React
+    // Router. Done on the client behavior only: a distribution-level error
+    // response would also rewrite the API's 403/404s.
     const spaRewriteFn = new cloudfront.Function(this, 'SpaRewriteFn', {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(`function handler(event) {
@@ -462,8 +429,7 @@ export class ChatterStack extends Stack {
 }`),
     })
 
-    // Uncached, everything forwarded (cookies, query string, headers — except
-    // Host, which must be the origin's own for API Gateway to route it).
+    // Uncached, everything forwarded except Host, which API Gateway needs to be its own.
     const apiBehavior = (origin: origins.HttpOrigin): cloudfront.BehaviorOptions => ({
       origin,
       viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
@@ -474,10 +440,8 @@ export class ChatterStack extends Stack {
       responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
     })
 
-    // Same headers as AWS's managed SECURITY_HEADERS policy, plus a CSP. The
-    // page loads only its own bundle and Google Fonts, and talks to its own
-    // origin (/api) and the WebSocket API (reached directly, so it has to be
-    // allowed by name).
+    // AWS's managed SECURITY_HEADERS plus a CSP. The WebSocket API is reached
+    // directly, so connect-src has to allow it by name.
     const clientHeaders = new cloudfront.ResponseHeadersPolicy(this, 'ClientHeaders', {
       securityHeadersBehavior: {
         contentSecurityPolicy: {
@@ -485,7 +449,7 @@ export class ChatterStack extends Stack {
           contentSecurityPolicy: [
             "default-src 'self'",
             "script-src 'self'",
-            // Inline styles: React style props and Vite's CSS injection.
+            // Inline styles: React style props, Vite's CSS injection.
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "font-src https://fonts.gstatic.com",
             // data: for small assets Vite inlines (avatars).
@@ -533,16 +497,14 @@ export class ChatterStack extends Stack {
     }
 
     // --- Outputs ---
-    // The deploy workflow reads the bucket and distribution to sync the client
-    // and invalidate the cache, and the smoke tests read the URLs.
+    // The deploy workflow and smoke tests read these.
     new CfnOutput(this, 'HttpApiUrl', { value: httpApi.apiEndpoint })
     new CfnOutput(this, 'WebSocketUrl', { value: webSocketStage.url })
     new CfnOutput(this, 'ClientBucketName', { value: clientBucket.bucketName })
     new CfnOutput(this, 'ClientDistributionId', { value: distribution.distributionId })
     new CfnOutput(this, 'ClientDistributionDomain', { value: distribution.distributionDomainName })
     new CfnOutput(this, 'ApiUrl', { value: `https://${props.domainName ?? distribution.distributionDomainName}/api` })
-    // Table names, for the staging E2E cleanup script (bin/cleanup-e2e.ts),
-    // which reads them from the deploy's outputs file.
+    // Table names for bin/cleanup-e2e.ts.
     new CfnOutput(this, 'UsersTableName', { value: usersTable.tableName })
     new CfnOutput(this, 'UsersByEmailTableName', { value: usersByEmailTable.tableName })
     new CfnOutput(this, 'UsersByUsernameTableName', { value: usersByUsernameTable.tableName })

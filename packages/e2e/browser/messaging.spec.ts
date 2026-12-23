@@ -11,8 +11,7 @@ import {
   type TestUser,
 } from './helpers.js'
 
-// Two real browsers (separate contexts, so separate cookies) talking through
-// the deployed client, API and WebSocket.
+// Two real browsers talking through the deployed client, API and WebSocket.
 async function twoUsers(browser: Browser) {
   const [ctxA, ctxB] = await Promise.all([browser.newContext(), browser.newContext()])
   const [pageA, pageB] = await Promise.all([ctxA.newPage(), ctxB.newPage()])

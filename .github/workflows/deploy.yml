@@ -3,23 +3,17 @@ name: Deploy
 on:
   push:
     branches: [main]
-  # Manual trigger (`gh workflow run deploy.yml`), so a deploy can be re-run
-  # without needing a throwaway commit on a protected `main`.
+  # Re-run a deploy without a throwaway commit on protected `main`.
   workflow_dispatch:
 
-# id-token: write is what lets configure-aws-credentials assume the deploy
-# role via OIDC — no long-lived AWS access keys stored as a secret.
+# id-token lets configure-aws-credentials assume the deploy role via OIDC (no stored keys).
 permissions:
   id-token: write
   contents: read
 
 jobs:
-  # No staging step here: the PR that just merged already deployed this exact
-  # code to staging and passed the smoke and browser tests (the `main` ruleset
-  # requires branches to be up to date, so what merges is what was tested).
-  # Repeating it here only added a few minutes and a second chance for a flaky
-  # browser install to hold up prod. Prod's own read-only smoke test still
-  # runs after the deploy.
+  # No staging step: the merged PR already passed it on this exact code (the
+  # ruleset requires up-to-date branches). Prod still runs its read-only smoke test.
   prod:
     uses: ./.github/workflows/deploy-stack.yml
     with:

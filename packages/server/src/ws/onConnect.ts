@@ -3,10 +3,7 @@ import { verifyWsTicket } from '../lib/auth.js'
 import { joinConversation, rememberConnectionUser } from '../lib/connections.js'
 import { getConversationIdsForUser } from '../lib/participants.js'
 
-// Browsers can't set custom headers on a WebSocket handshake, so a short-lived
-// ticket (see GET /auth/ws-ticket) travels as a query param instead of the
-// httpOnly cookie the REST routes use: wss://.../?token=<ticket>. Only a
-// ticket is accepted here, not a session token.
+// The ticket (GET /auth/ws-ticket) arrives as ?token=; a session token is not accepted.
 export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   const auth = verifyWsTicket(event.queryStringParameters?.token)
   if (!auth) {
