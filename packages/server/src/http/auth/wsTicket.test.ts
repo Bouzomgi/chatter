@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { issueToken, verifyToken } from '../../lib/auth.js'
+import { issueToken, verifyToken, verifyWsTicket } from '../../lib/auth.js'
 import { fakeEvent } from '../../test/fakeEvent.js'
 import { handler } from './wsTicket.js'
 
@@ -19,7 +19,9 @@ describe('wsTicket handler', () => {
 
     expect(result).toMatchObject({ statusCode: 200 })
     const body = JSON.parse((result as { body: string }).body)
-    expect(verifyToken(body.token)).toMatchObject({ userId: 'user-1' })
+    expect(verifyWsTicket(body.token)).toMatchObject({ userId: 'user-1' })
+    // A ticket is not a session: REST routes must not accept it.
+    expect(verifyToken(body.token)).toBeNull()
   })
 
   it('tells the client which WebSocket URL to connect to', async () => {

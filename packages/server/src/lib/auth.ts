@@ -6,6 +6,13 @@ export interface AuthPayload {
   userId: string
 }
 
+// The WebSocket ticket is signed with the same secret and carries the same
+// userId as a session token, so it gets a distinct audience: a ticket is only
+// good for opening a socket, and a session token is never accepted as one.
+// Session tokens carry no audience, which keeps every cookie issued before
+// this existed valid.
+const WS_AUDIENCE = 'ws'
+
 const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 
 // Read (and validated) on every use rather than at import, so a bad secret
@@ -21,6 +28,12 @@ export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] =
   return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn })
 }
 
+// A short-lived token that is only good for opening a WebSocket (see
+// verifyWsTicket). Expiry is its only limit: it can be reused until it runs out.
+export function issueWsTicket(userId: string, expiresIn: SignOptions['expiresIn'] = '60s'): string {
+  return jwt.sign({ userId } satisfies AuthPayload, jwtSecret(), { expiresIn, audience: WS_AUDIENCE })
+}
+
 // Mirrors the original project's COOKIE_OPTS, expressed as a Set-Cookie
 // string — HTTP API's `cookies` response field takes one string per cookie.
 //
@@ -31,8 +44,8 @@ export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] =
 // condition was always false in every deployed environment.)
 //
 // SameSite=Strict works because the API is served from the client's own
-// origin (CloudFront routes /api/* and /ws to API Gateway) — it would be
-// rejected on a cross-site response.
+// origin (CloudFront routes /api/* to API Gateway) — it would be rejected on
+// a cross-site response.
 export function tokenCookie(token: string): string {
   return `token=${token}; HttpOnly; Secure; SameSite=Strict; Max-Age=${SEVEN_DAYS_SECONDS}; Path=/`
 }
@@ -50,11 +63,25 @@ function extractToken(cookies: string[] | undefined): string | null {
   return null
 }
 
+// Session tokens only: anything with an audience (a WebSocket ticket) is
+// rejected, so a ticket can't be used as a login.
 export function verifyToken(token: string | undefined | null): AuthPayload | null {
   if (!token) return null
   const secret = jwtSecret()
   try {
-    return jwt.verify(token, secret) as AuthPayload
+    const payload = jwt.verify(token, secret) as AuthPayload & { aud?: unknown }
+    return payload.aud === undefined ? payload : null
+  } catch {
+    return null
+  }
+}
+
+// WebSocket tickets only: a session token has no audience, so it fails here.
+export function verifyWsTicket(token: string | undefined | null): AuthPayload | null {
+  if (!token) return null
+  const secret = jwtSecret()
+  try {
+    return jwt.verify(token, secret, { audience: WS_AUDIENCE }) as AuthPayload
   } catch {
     return null
   }

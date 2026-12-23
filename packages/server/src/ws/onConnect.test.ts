@@ -3,7 +3,7 @@ import { mockClient } from 'aws-sdk-client-mock'
 import { PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
 import type { APIGatewayProxyWebsocketEventV2 } from 'aws-lambda'
 import { ddb } from '../lib/dynamo.js'
-import { issueToken } from '../lib/auth.js'
+import { issueToken, issueWsTicket } from '../lib/auth.js'
 import { handler } from './onConnect.js'
 
 const ddbMock = mockClient(ddb)
@@ -30,13 +30,34 @@ describe('onConnect handler', () => {
     expect(result).toMatchObject({ statusCode: 401 })
   })
 
+  it('rejects a session token: only a WebSocket ticket opens a socket', async () => {
+    const result = await handler(
+      fakeEvent({ token: issueToken('user-1'), connectionId: 'conn-1' }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 401 })
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0)
+  })
+
+  it('rejects an expired ticket', async () => {
+    const result = await handler(
+      fakeEvent({ token: issueWsTicket('user-1', '-1s'), connectionId: 'conn-1' }),
+      {} as never,
+      () => undefined,
+    )
+
+    expect(result).toMatchObject({ statusCode: 401 })
+  })
+
   it('joins every conversation the user is a participant in', async () => {
     ddbMock
       .on(QueryCommand)
       .resolves({ Items: [{ conversationId: 'convo-1' }, { conversationId: 'convo-2' }] })
     ddbMock.on(PutCommand).resolves({})
 
-    const token = issueToken('user-1')
+    const token = issueWsTicket('user-1')
     const result = await handler(fakeEvent({ token, connectionId: 'conn-1' }), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 200 })

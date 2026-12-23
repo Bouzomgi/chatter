@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clearTokenCookie, issueToken, tokenCookie, verifyRequest, verifyToken } from './auth.js'
+import { clearTokenCookie, issueToken, issueWsTicket, verifyWsTicket, tokenCookie, verifyRequest, verifyToken } from './auth.js'
 import { fakeEvent } from '../test/fakeEvent.js'
 
 describe('verifyRequest (session cookie parsing)', () => {
@@ -24,6 +24,29 @@ describe('verifyRequest (session cookie parsing)', () => {
     const token = issueToken('user-1')
     expect(verifyRequest(fakeEvent({ cookies: [`token=${token}x`] }))).toBeNull()
     expect(verifyToken(issueToken('user-1', '-1s'))).toBeNull()
+  })
+})
+
+describe('WebSocket tickets', () => {
+  it('verify as tickets, and carry the user', () => {
+    expect(verifyWsTicket(issueWsTicket('user-1'))).toMatchObject({ userId: 'user-1' })
+  })
+
+  it('are rejected as session tokens, including through the cookie path', () => {
+    const ticket = issueWsTicket('user-1')
+
+    expect(verifyToken(ticket)).toBeNull()
+    expect(verifyRequest(fakeEvent({ cookies: [`token=${ticket}`] }))).toBeNull()
+  })
+
+  it('cannot be forged from a session token', () => {
+    expect(verifyWsTicket(issueToken('user-1'))).toBeNull()
+  })
+
+  it('reject empty, tampered and expired input', () => {
+    expect(verifyWsTicket(null)).toBeNull()
+    expect(verifyWsTicket(`${issueWsTicket('user-1')}x`)).toBeNull()
+    expect(verifyWsTicket(issueWsTicket('user-1', '-1s'))).toBeNull()
   })
 })
 
