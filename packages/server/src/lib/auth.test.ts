@@ -98,33 +98,3 @@ describe('session cookies', () => {
     expect(cookie).toContain('SameSite=Strict')
   })
 })
-
-describe('with a bad JWT secret', () => {
-  // A missing secret must be a loud error, not "invalid token": swallowing it
-  // would make a broken deploy look like every user being logged out.
-  function withSecret<T>(secret: string | undefined, fn: () => T): T {
-    const original = process.env.JWT_SECRET
-    if (secret === undefined) delete process.env.JWT_SECRET
-    else process.env.JWT_SECRET = secret
-    try {
-      return fn()
-    } finally {
-      process.env.JWT_SECRET = original
-    }
-  }
-
-  it('refuses to issue a token', () => {
-    expect(() => withSecret(undefined, () => issueToken('user-1'))).toThrow(/not set/)
-    expect(() => withSecret('short', () => issueToken('user-1'))).toThrow(/too short/)
-  })
-
-  it('throws, instead of returning null, when verifying', () => {
-    const token = issueToken('user-1')
-    expect(() => withSecret(undefined, () => verifyToken(token))).toThrow(/not set/)
-    expect(() => withSecret('short', () => verifyRequest(fakeEvent({ cookies: [`token=${token}`] })))).toThrow(/too short/)
-  })
-
-  it('still returns null for a bad token when the secret is fine', () => {
-    expect(verifyToken('not-a-token')).toBeNull()
-  })
-})

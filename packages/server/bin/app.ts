@@ -2,7 +2,6 @@
 import { App } from 'aws-cdk-lib'
 import { ChatterStack } from '../lib/chatter-stack.js'
 import { resolveStageConfig } from '../lib/stage.js'
-import { resolveJwtSecret } from '../src/lib/jwtSecret.js'
 
 const app = new App()
 
@@ -20,9 +19,4 @@ new ChatterStack(app, config.stackId, {
     : undefined,
   domainName: config.domainName,
   zoneName: config.zoneName,
-  // A real deploy must pass a real secret, e.g. `JWT_SECRET=... cdk deploy`;
-  // without one this throws. `cdk synth` in CI has no secret, so the `synth`
-  // scripts set CDK_ALLOW_UNSAFE_SECRET=1 to get a clearly-fake placeholder
-  // that the Lambdas themselves refuse to run with. See src/lib/jwtSecret.ts.
-  jwtSecret: resolveJwtSecret(process.env),
 })

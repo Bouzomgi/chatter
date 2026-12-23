@@ -3,6 +3,7 @@ import { fileURLToPath } from 'url'
 import { CfnOutput, Fn, Stack, StackProps, RemovalPolicy, Duration, Tags } from 'aws-cdk-lib'
 import { Construct } from 'constructs'
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb'
+import * as iam from 'aws-cdk-lib/aws-iam'
 import * as s3 from 'aws-cdk-lib/aws-s3'
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront'
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins'
@@ -10,7 +11,7 @@ import * as acm from 'aws-cdk-lib/aws-certificatemanager'
 import * as route53 from 'aws-cdk-lib/aws-route53'
 import * as targets from 'aws-cdk-lib/aws-route53-targets'
 import { Runtime } from 'aws-cdk-lib/aws-lambda'
-import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs'
+import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs'
 import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import {
   HttpLambdaIntegration,
@@ -25,7 +26,6 @@ export interface ChatterStackProps extends StackProps {
    * `cdk synth` works in CI with no secrets configured — a real deploy must
    * override this (see the deploy pipeline step in CLAUDE.md's roadmap).
    */
-  jwtSecret: string
   /**
    * Custom domain (e.g. `chitchatter.link` or `staging.chitchatter.link`) to
    * serve the client from. Must be the apex of a Route 53 hosted zone in this
@@ -180,8 +180,30 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('HealthIntegration', healthFn),
     })
 
+    // The JWT secret lives in an SSM SecureString that's created by hand, once
+    // per stage (see DEPLOY.md). Only its *name* goes into the functions'
+    // environment, so the value is never in the CloudFormation template or the
+    // Lambda configuration; each function reads it at cold start (see
+    // src/lib/loadJwtSecret.ts).
+    const jwtSecretParam = `/chatter/${stage}/jwt-secret`
+    const grantJwtSecret = (fn: NodejsFunction) =>
+      fn.addToRolePolicy(
+        new iam.PolicyStatement({
+          actions: ['ssm:GetParameter'],
+          resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: jwtSecretParam.slice(1) })],
+        }),
+      )
+
+    // The functions that read the secret do so with a top-level await, which
+    // needs an ES module bundle (esbuild's default is CommonJS). The banner
+    // gives bundled CommonJS dependencies (bcryptjs, jsonwebtoken) a `require`.
+    const bundling = {
+      format: OutputFormat.ESM,
+      banner: "import { createRequire } from 'module';const require = createRequire(import.meta.url);",
+    }
+
     const authEnv = {
-      JWT_SECRET: props.jwtSecret,
+      JWT_SECRET_PARAM: jwtSecretParam,
       USERS_TABLE: usersTable.tableName,
       USERS_BY_EMAIL_TABLE: usersByEmailTable.tableName,
       USERS_BY_USERNAME_TABLE: usersByUsernameTable.tableName,
@@ -194,14 +216,23 @@ export class ChatterStack extends Stack {
     // Only the two functions that hash passwords need it.
     const HASHING_MEMORY_MB = 1769
 
-    const authFn = (name: string, entry: string, memorySize?: number) =>
-      new NodejsFunction(this, name, {
+    // Every function that signs or verifies a token gets the JWT-secret
+    // environment, the ES-module bundle that needs, and read access to its
+    // stage's one SSM parameter.
+    const jwtFn = (name: string, entry: string, environment: Record<string, string>, memorySize?: number) => {
+      const fn = new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
         runtime: Runtime.NODEJS_24_X,
         timeout: Duration.seconds(10),
         memorySize,
-        environment: authEnv,
+        environment,
+        bundling,
       })
+      grantJwtSecret(fn)
+      return fn
+    }
+
+    const authFn = (name: string, entry: string, memorySize?: number) => jwtFn(name, entry, authEnv, memorySize)
 
     const registerFn = authFn('RegisterFn', '../src/http/auth/register.ts', HASHING_MEMORY_MB)
     const loginFn = authFn('LoginFn', '../src/http/auth/login.ts', HASHING_MEMORY_MB)
@@ -265,7 +296,7 @@ export class ChatterStack extends Stack {
 
     // --- WebSocket layer ---
     const wsEnv = {
-      JWT_SECRET: props.jwtSecret,
+      JWT_SECRET_PARAM: jwtSecretParam,
       PARTICIPANTS_TABLE: participantsTable.tableName,
       MESSAGES_TABLE: messagesTable.tableName,
       CONNECTIONS_TABLE: connectionsTable.tableName,
@@ -273,13 +304,7 @@ export class ChatterStack extends Stack {
       USER_CONNECTIONS_TABLE: userConnectionsTable.tableName,
     }
 
-    const wsFn = (name: string, entry: string) =>
-      new NodejsFunction(this, name, {
-        entry: path.join(__dirname, entry),
-        runtime: Runtime.NODEJS_24_X,
-        timeout: Duration.seconds(10),
-        environment: wsEnv,
-      })
+    const wsFn = (name: string, entry: string) => jwtFn(name, entry, wsEnv)
 
     const onConnectFn = wsFn('OnConnectFn', '../src/ws/onConnect.ts')
     const onDisconnectFn = wsFn('OnDisconnectFn', '../src/ws/onDisconnect.ts')
@@ -327,7 +352,7 @@ export class ChatterStack extends Stack {
 
     // --- REST: users/conversations ---
     const restEnv = {
-      JWT_SECRET: props.jwtSecret,
+      JWT_SECRET_PARAM: jwtSecretParam,
       USERS_TABLE: usersTable.tableName,
       PARTICIPANTS_TABLE: participantsTable.tableName,
       MESSAGES_TABLE: messagesTable.tableName,
@@ -335,13 +360,7 @@ export class ChatterStack extends Stack {
       CONVERSATIONS_BY_KEY_TABLE: conversationsByKeyTable.tableName,
     }
 
-    const restFn = (name: string, entry: string) =>
-      new NodejsFunction(this, name, {
-        entry: path.join(__dirname, entry),
-        runtime: Runtime.NODEJS_24_X,
-        timeout: Duration.seconds(10),
-        environment: restEnv,
-      })
+    const restFn = (name: string, entry: string) => jwtFn(name, entry, restEnv)
 
     const getUsersFn = restFn('GetUsersFn', '../src/http/users/getUsers.ts')
     const updateMeFn = restFn('UpdateMeFn', '../src/http/users/updateMe.ts')

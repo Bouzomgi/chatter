@@ -1,6 +1,6 @@
 import jwt, { type SignOptions } from 'jsonwebtoken'
 import type { APIGatewayProxyEventV2 } from 'aws-lambda'
-import { validateJwtSecret } from './jwtSecret.js'
+import { loadJwtSecret } from './loadJwtSecret.js'
 
 export interface AuthPayload {
   userId: string
@@ -20,13 +20,14 @@ const ALGORITHM = 'HS256'
 
 const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60
 
-// Read (and validated) on every use rather than at import, so a bad secret
-// surfaces as a loud error on the first request instead of a module-load
-// crash that hides the reason. It must stay outside verifyToken's try/catch:
-// that block turns any error into "invalid token", which would make a missing
-// secret look like every user being logged out.
+// Loaded once, when the Lambda container starts (top-level await; the
+// functions are bundled as ES modules for this). A missing or bad secret then
+// fails the whole invocation loudly instead of surfacing as "invalid token",
+// which would make a broken deploy look like every user being logged out.
+const SECRET = await loadJwtSecret(process.env)
+
 function jwtSecret(): string {
-  return validateJwtSecret(process.env.JWT_SECRET)
+  return SECRET
 }
 
 export function issueToken(userId: string, expiresIn: SignOptions['expiresIn'] = '7d'): string {

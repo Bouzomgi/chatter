@@ -39,9 +39,16 @@ No long-lived AWS access keys stored as GitHub secrets — the workflow assumes 
 
 **Secrets** (Settings → Secrets and variables → Actions → Secrets):
 - `AWS_DEPLOY_ROLE_ARN` — the role's ARN from step 2
-- `JWT_SECRET` — a real secret, e.g. `openssl rand -base64 32`. **Must** be at least 32 characters (`cdk deploy` refuses a missing, short or placeholder secret, and the Lambdas throw on first use if one ever got through; `pnpm run synth` alone is allowed a placeholder, since it never deploys).
-- `STAGING_JWT_SECRET` — the same kind of secret for the staging stack. **Use a different value from `JWT_SECRET`**, so a token from one environment is never valid in the other. Also at least 32 characters; the deploy workflow fails early if either is missing or too short.
 - `STAGING_LOGIN_PASSWORD` *(optional)* — password for a standing staging account, so you can log in by hand without registering: username `demo` (registered with `demo@example.com`; login is by username only). Every staging deploy registers it if it's missing (8–72 bytes; it never touches an existing one, so changing the secret later won't change the password; change it in the app, or delete the user and redeploy). Never used for prod.
+
+**JWT secret (not a GitHub secret).** It lives in AWS SSM Parameter Store as a SecureString, one per stage, created by hand once. Generate and store it in one step so the value is never printed, committed or pasted anywhere:
+
+```sh
+aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/prod/jwt-secret    --value "$(openssl rand -base64 48)"
+aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/staging/jwt-secret --value "$(openssl rand -base64 48)"
+```
+
+Use a different value per stage, so a token from one is never valid in the other (the two commands above do). The deploy only passes each Lambda the parameter's *name*; the Lambda reads the value when it starts, so it's never in the CloudFormation template or the function configuration. It must be at least 32 characters. The parameter must exist **before** that stage's deploy, or the functions fail on startup. To rotate: `put-parameter ... --overwrite`, then redeploy (or wait for the Lambdas to restart); everyone is logged out.
 
 **Variables** (same page, Variables tab):
 - `AWS_REGION` — e.g. `us-east-1`. Must be `us-east-1` if you use a custom domain.
@@ -80,12 +87,12 @@ Staging lives in the same Route 53 zone as prod: with `DOMAIN_NAME=chitchatter.l
 
 ```sh
 cd packages/server
-STAGE=staging DOMAIN_NAME=chitchatter.link JWT_SECRET=<a different secret than prod> pnpm exec cdk deploy
+STAGE=staging DOMAIN_NAME=chitchatter.link pnpm exec cdk deploy
 ```
 
 With no `DOMAIN_NAME` (as in CI synth, which has no AWS credentials) staging falls back to generated `cloudfront.net` URLs. `pnpm --filter server run synth:staging` synthesizes it.
 
-Use a different `JWT_SECRET` from prod, so a staging token is never valid in prod. Tear it down with `STAGE=staging DOMAIN_NAME=chitchatter.link pnpm exec cdk destroy`.
+The staging stack reads `/chatter/staging/jwt-secret` (see above). Tear it down with `STAGE=staging DOMAIN_NAME=chitchatter.link pnpm exec cdk destroy`.
 
 ## What the pipeline actually does
 
