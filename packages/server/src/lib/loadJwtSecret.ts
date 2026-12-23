@@ -7,7 +7,7 @@ async function readParameter(name: string): Promise<string | undefined> {
 }
 
 // Deployed functions read the SSM SecureString named by JWT_SECRET_PARAM at
-// cold start (DEPLOY.md). JWT_SECRET is for local runs and tests; the param wins.
+// cold start. JWT_SECRET is for local runs and tests; the param wins.
 export async function loadJwtSecret(
   env: NodeJS.ProcessEnv,
   fetchParameter: (name: string) => Promise<string | undefined> = readParameter,

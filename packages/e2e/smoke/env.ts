@@ -1,4 +1,4 @@
-// Env vars, so the same tests run against any stack (DEPLOY.md).
+// Env vars, so the same tests run against any stack.
 function required(name: string): string {
   const value = process.env[name]
   if (!value) {

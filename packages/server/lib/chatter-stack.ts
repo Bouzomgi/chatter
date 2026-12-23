@@ -143,7 +143,7 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('HealthIntegration', healthFn),
     })
 
-    // The JWT secret is an SSM SecureString created by hand (DEPLOY.md). Only its
+    // The JWT secret is an SSM SecureString created by hand (see ARCHITECTURE.md). Only its
     // name goes in the function environment, so the value never reaches the
     // template or function config.
     const jwtSecretParam = `/chatter/${stage}/jwt-secret`

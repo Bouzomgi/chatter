@@ -8,13 +8,13 @@ A rebuild of [chatter-server](https://github.com/Bouzomgi/chatter-server)'s back
 
 1. Branch per feature/step (see roadmap below).
 2. Push, open a PR.
-3. CI runs CodeQL code scanning (`.github/workflows/codeql.yml`, required by the `main` ruleset) alongside `typecheck`, `lint`, `test`, and `pnpm --filter server run synth` (renders the CDK stack locally, no AWS credentials needed, to catch broken infra code). For PRs from this repo it then deploys the PR to the shared staging stack and smoke-tests it (see `DEPLOY.md`).
+3. CI runs CodeQL code scanning (`.github/workflows/codeql.yml`, required by the `main` ruleset) alongside `typecheck`, `lint`, `test`, and `pnpm --filter server run synth` (renders the CDK stack locally, no AWS credentials needed, to catch broken infra code). For PRs from this repo it then deploys the PR to the shared staging stack and smoke-tests it.
 4. Merge only after CI is green, including the staging deploy and its smoke and browser tests. Merging to `main` deploys to prod.
 
 Before opening a PR, review the comments and docs the change touches and update them in the same PR. A new feature or behavior change usually means checking:
 
 - comments next to the code you changed or that depends on it, which go stale quietly. Fix or delete them; don't leave one that's no longer true;
-- `ARCHITECTURE.md` (routes, data model, auth, deployment, known gaps), `DEPLOY.md`, `packages/e2e/README.md` and `packages/e2e/BROWSER_TESTS.md`, and this file's roadmap;
+- `ARCHITECTURE.md` (routes, data model, auth, deployment, known gaps), `packages/e2e/README.md` and `packages/e2e/BROWSER_TESTS.md`, and this file's roadmap;
 - the PR's own new comments: keep only the ones that explain a non-obvious *why*, not what the code does or how it used to work.
 
 ## Roadmap
@@ -27,7 +27,7 @@ Each step below is one branch/PR, in order:
 4. ~~**Send message**~~ — `sendMessage` Lambda: write to `Messages`, fan out via `postToConnection`. *(done)*
 5. ~~**REST conversations/users routes**~~ — `getConversations`, `getMessages`, `createConversation`, `updateMe`, `markRead`. *(done)*
 6. ~~**Client rewiring**~~ — native `WebSocket` in place of `socket.io-client`; `api.ts`/raw `fetch` calls go to `/api` on the client's own origin (CloudFront forwards to API Gateway). *(done)*
-7. ~~**Deploy pipeline**~~ — every PR deploys to a shared staging stack and is smoke- and browser-tested there; merging to `main` deploys prod. See `DEPLOY.md`. *(done)*
+7. ~~**Deploy pipeline**~~ — every PR deploys to a shared staging stack and is smoke- and browser-tested there; merging to `main` deploys prod. *(done)*
 8. **Video chat signaling** *(stretch)* — `call:offer`/`call:answer`/`call:ice-candidate` WebSocket routes, same shape as `sendMessage`.
 
 ## Notes

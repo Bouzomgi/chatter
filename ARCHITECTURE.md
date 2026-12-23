@@ -2,7 +2,7 @@
 
 Chatter is a serverless chat app: a static React client, a REST API, and a WebSocket API, all backed by DynamoDB. There are no servers, VPCs, or containers; everything is pay-per-use. Infrastructure is a single CDK stack (`packages/server/lib/chatter-stack.ts`).
 
-For workflow and roadmap see `CLAUDE.md`; for one-time AWS setup see `DEPLOY.md`.
+For workflow and roadmap see `CLAUDE.md`.
 
 ## System overview
 
@@ -170,10 +170,10 @@ flowchart LR
     Main --> Prod["Deploy to prod<br/>(smoke tests)"]
 ```
 
-- **Two stacks:** `ChatterStack` (prod) and `ChatterStack-staging`, from the same code and the same workflow (`deploy-stack.yml`). Every PR from this repo deploys to the shared staging stack; merging to `main` deploys prod only. Details are in `DEPLOY.md`.
+- **Two stacks:** `ChatterStack` (prod) and `ChatterStack-staging`, from the same code and the same workflow (`deploy-stack.yml`). Every PR from this repo deploys to the shared staging stack; merging to `main` deploys prod only.
 - **No URL coupling:** the client calls `/api` on its own origin and gets the WebSocket URL from `/api/auth/ws-ticket`, so the build doesn't depend on the backend's URLs.
 - **Infra and client are decoupled:** CDK only provisions the bucket and distribution. The built client is synced by the workflow, not by CDK.
-- **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`). The JWT secret isn't in GitHub at all: it's an SSM parameter per stage.
+- **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`). The JWT secret isn't in GitHub at all: it's an SSM SecureString per stage (`/chatter/<stage>/jwt-secret`), created by hand once before that stage's first deploy, or the functions fail on startup: `aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/<stage>/jwt-secret --value "$(openssl rand -base64 48)"` (a different value per stage, at least 32 characters; rotate with `--overwrite` and a redeploy, which logs everyone out).
 - **Same-origin REST API:** the session is an httpOnly `SameSite=Strict; Secure` cookie, which browsers reject from a different site's response, so the REST API can't live on `*.execute-api.amazonaws.com` while the client is on another domain; CloudFront routes both under one origin instead.
 - **WebSocket stays direct:** API Gateway answers 403 to an upgrade arriving via CloudFront, and it doesn't need to be proxied: the handshake authenticates with the ticket in its query string, and browsers apply neither cookies nor CORS to it. The ticket response carries the URL, so the client build needs no backend URL.
 - **Security headers:** CloudFront adds HSTS, nosniff, frame options and a referrer policy to both the client and `/api/*`, plus a Content-Security-Policy on the client.

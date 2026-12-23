@@ -19,7 +19,7 @@ Needs Node 24 (see `.nvmrc`) and pnpm 9.
 pnpm install
 ```
 
-There is no local backend: the client talks to the API through its own origin, so a login cookie only works against a deployed stack. In practice you work against the unit tests and the staging stack that every PR deploys to (see [DEPLOY.md](DEPLOY.md)). `pnpm --filter @chatter/client run dev` starts the Vite dev server for UI work, but it has no API unless you point `VITE_API_URL` at a deployed one, and that won't hold a login session.
+There is no local backend: the client talks to the API through its own origin, so a login cookie only works against a deployed stack. In practice you work against the unit tests and the staging stack that every PR deploys to. `pnpm --filter @chatter/client run dev` starts the Vite dev server for UI work, but it has no API unless you point `VITE_API_URL` at a deployed one, and that won't hold a login session.
 
 ## Checks
 
@@ -37,11 +37,10 @@ CI runs the same checks on every PR, then deploys the PR to the staging stack an
 
 ## Deploying
 
-Merging to `main` deploys to production automatically. The one-time AWS and GitHub setup (CDK bootstrap, OIDC role, secrets, custom domain) and what the pipeline does are in [DEPLOY.md](DEPLOY.md).
+Merging to `main` deploys to production automatically. How the pipeline works is in the Deployment section of [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## More docs
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the pieces fit, routes, auth, data model, realtime message flow and known gaps
-- [DEPLOY.md](DEPLOY.md): AWS setup, staging, and the pipeline
 - [packages/e2e/README.md](packages/e2e/README.md): running the smoke and browser tests; [BROWSER_TESTS.md](packages/e2e/BROWSER_TESTS.md) lists what each browser test covers
 - [CLAUDE.md](CLAUDE.md): development workflow and roadmap
