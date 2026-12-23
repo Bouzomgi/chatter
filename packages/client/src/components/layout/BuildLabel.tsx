@@ -11,7 +11,7 @@ export default function BuildLabel() {
       style={{
         position: 'absolute',
         right: '25px',
-        bottom: '3px',
+        top: '3px',
         fontSize: '10px',
         lineHeight: 1,
         color: 'rgba(255, 255, 255, 0.6)',
