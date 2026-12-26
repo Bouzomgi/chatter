@@ -473,8 +473,8 @@ export class ChatterStack extends Stack {
             "default-src 'self'",
             "script-src 'self'",
             // Inline styles: React style props, Vite's CSS injection.
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            'font-src https://fonts.gstatic.com',
+            "style-src 'self' 'unsafe-inline'",
+            "font-src 'self'",
             // data: for small assets Vite inlines (avatars).
             "img-src 'self' data: blob:",
             `connect-src 'self' wss://*.execute-api.${this.region}.amazonaws.com`,
