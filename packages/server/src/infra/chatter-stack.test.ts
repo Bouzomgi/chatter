@@ -412,12 +412,19 @@ describe('ChatterStack alarms', () => {
     const [topicId] = Object.keys(template.findResources('AWS::SNS::Topic'))
     const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm'))
 
-    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual(['5xx', 'DeliveryFailures', 'Errors', 'Errors'])
+    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual([
+      '5xx',
+      'DeliveryFailures',
+      'Errors',
+      'Errors',
+      'SocketJoinFailures',
+      'ThrottledRequests',
+    ])
     for (const { Properties } of alarms) {
       expect(Properties).toMatchObject({
         Statistic: 'Sum',
         Period: 300,
-        Threshold: 1,
+        Threshold: Properties.MetricName === 'ThrottledRequests' ? 10 : 1,
         EvaluationPeriods: 1,
         TreatMissingData: 'notBreaching',
         AlarmActions: [{ Ref: topicId }],
@@ -431,6 +438,17 @@ describe('ChatterStack alarms', () => {
       LogGroupName: { Ref: Match.stringLikeRegexp('^SendMessageFnLogs') },
       MetricTransformations: [Match.objectLike({ MetricNamespace: 'Chatter/staging' })],
     })
+  })
+
+  it('counts failed logins, registrations and cold starts', () => {
+    const template = synth({})
+    const names = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
+      (f) => f.Properties.MetricTransformations[0].MetricName
+    )
+    const functions = template.findResources('AWS::Lambda::Function', { Properties: { Architectures: ['arm64'] } })
+
+    expect(names).toEqual(expect.arrayContaining(['FailedLogins', 'Registrations']))
+    expect(names.filter((n) => n === 'ColdStarts')).toHaveLength(Object.keys(functions).length)
   })
 
   it.each(['prod', 'staging'])("posts to Discord using %s's own webhook parameter", (stage) => {

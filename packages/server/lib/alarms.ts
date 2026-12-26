@@ -4,15 +4,16 @@ import { CfnOutput, Duration, Stack } from 'aws-cdk-lib'
 import { Construct } from 'constructs'
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch'
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions'
-import { FilterPattern, MetricFilter, type ILogGroup } from 'aws-cdk-lib/aws-logs'
+import { FilterPattern, type ILogGroup } from 'aws-cdk-lib/aws-logs'
 import type { HttpApi } from 'aws-cdk-lib/aws-apigatewayv2'
 import * as iam from 'aws-cdk-lib/aws-iam'
 import { Architecture, Runtime, type IFunction } from 'aws-cdk-lib/aws-lambda'
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs'
 import * as sns from 'aws-cdk-lib/aws-sns'
 import { LambdaSubscription } from 'aws-cdk-lib/aws-sns-subscriptions'
-import { DELIVERY_FAILED } from '../src/lib/logMessages.js'
+import { DELIVERY_FAILED, SOCKET_JOIN_FAILED } from '../src/lib/logMessages.js'
 import { expiringLogGroup } from './logs.js'
+import { countLines } from './metrics.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -22,17 +23,17 @@ interface AlarmTargets {
   sendMessageFn: IFunction
   sendMessageLogs: ILogGroup
   onConnectFn: IFunction
+  createConversationLogs: ILogGroup
+  accessLogs: ILogGroup
 }
 
 /**
- * Alarms for "people can't log in, register or send". Every stage gets them, so a
+ * Alarms for "people can't log in, register, send or receive". Every stage gets them, so a
  * PR's staging deploy proves they work. A stage posts to Discord only once its
  * webhook URL is in SSM; the URL is a secret, so it never lives in the repo.
  */
-export function addAlarms(
-  scope: Construct,
-  { stage, httpApi, sendMessageFn, sendMessageLogs, onConnectFn }: AlarmTargets
-): void {
+export function addAlarms(scope: Construct, targets: AlarmTargets): void {
+  const { stage, httpApi, sendMessageFn, sendMessageLogs, onConnectFn, createConversationLogs, accessLogs } = targets
   const topic = new sns.Topic(scope, 'AlarmTopic')
 
   const webhookParam = `/chatter/${stage}/discord-webhook`
@@ -55,11 +56,11 @@ export function addAlarms(
   topic.addSubscription(new LambdaSubscription(notifyDiscordFn))
 
   // Traffic is low enough that one failure is worth knowing about.
-  const alarmOnAny = (id: string, description: string, metric: cloudwatch.Metric) => {
+  const alarmOn = (id: string, description: string, metric: cloudwatch.Metric, threshold = 1) => {
     const alarm = new cloudwatch.Alarm(scope, id, {
       metric,
       alarmDescription: description,
-      threshold: 1,
+      threshold,
       evaluationPeriods: 1,
       comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
       // No requests means no data points, which isn't a failure.
@@ -69,21 +70,32 @@ export function addAlarms(
   }
 
   const period = Duration.minutes(5)
-  alarmOnAny('HttpApiErrorsAlarm', 'A REST request answered 5xx', httpApi.metricServerError({ period }))
-  alarmOnAny('SendMessageErrorsAlarm', 'sendMessage failed', sendMessageFn.metricErrors({ period }))
-  alarmOnAny('OnConnectErrorsAlarm', 'Opening a WebSocket failed', onConnectFn.metricErrors({ period }))
+  alarmOn('HttpApiErrorsAlarm', 'A REST request answered 5xx', httpApi.metricServerError({ period }))
+  alarmOn('SendMessageErrorsAlarm', 'sendMessage failed', sendMessageFn.metricErrors({ period }))
+  alarmOn('OnConnectErrorsAlarm', 'Opening a WebSocket failed', onConnectFn.metricErrors({ period }))
 
-  // sendMessage skips a failed delivery rather than erroring, so count its log line.
-  const deliveryFailures = new MetricFilter(scope, 'DeliveryFailureFilter', {
-    logGroup: sendMessageLogs,
-    filterPattern: FilterPattern.literal(`"${DELIVERY_FAILED}"`),
-    metricNamespace: `Chatter/${stage}`,
-    metricName: 'DeliveryFailures',
-  })
-  alarmOnAny(
+  // These two are logged and skipped rather than erroring, so count their log lines.
+  const logged = (id: string, name: string, logGroup: ILogGroup, line: string) =>
+    countLines(scope, id, stage, name, logGroup, FilterPattern.literal(`"${line}"`))
+  alarmOn(
     'DeliveryFailuresAlarm',
     'A message was saved but not delivered live',
-    deliveryFailures.metric({ period, statistic: 'Sum' })
+    logged('DeliveryFailureFilter', 'DeliveryFailures', sendMessageLogs, DELIVERY_FAILED)
+  )
+  alarmOn(
+    'SocketJoinFailuresAlarm',
+    'A new conversation will not update live until reload',
+    logged('SocketJoinFailureFilter', 'SocketJoinFailures', createConversationLogs, SOCKET_JOIN_FAILED)
+  )
+
+  // Throttles are shared by everyone, so a flood can lock out real users. One
+  // rejected request isn't worth a message; a run of them is.
+  const throttled = FilterPattern.stringValue('$.status', '=', '429')
+  alarmOn(
+    'ThrottledRequestsAlarm',
+    'Requests are being rate limited (429)',
+    countLines(scope, 'ThrottledRequestFilter', stage, 'ThrottledRequests', accessLogs, throttled),
+    10
   )
 
   new CfnOutput(scope, 'AlarmTopicArn', { value: topic.topicArn })

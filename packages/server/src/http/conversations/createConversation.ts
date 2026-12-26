@@ -4,6 +4,7 @@ import { findOrCreateConversation } from '../../lib/conversations.js'
 import { json, parseJsonBody } from '../../lib/http.js'
 import { getUsersByIds } from '../../lib/users.js'
 import { withAuth } from '../../lib/withAuth.js'
+import { SOCKET_JOIN_FAILED } from '../../lib/logMessages.js'
 
 // Well under BatchGetItem's 100-key limit; without a cap a long list fails in
 // DynamoDB instead of answering with a clear 400.
@@ -44,7 +45,7 @@ export const handler = withAuth(async (event, auth) => {
     try {
       await joinUsersConnectionsToConversation(conversation.conversationId, [auth.userId, ...participantIds])
     } catch (err) {
-      console.error('could not join open sockets to the new conversation', err)
+      console.error(SOCKET_JOIN_FAILED, err)
     }
   }
 
