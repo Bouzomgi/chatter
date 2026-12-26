@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/auth.js'
 import { SocketProvider } from './context/socket.js'
+import { hasSessionHint } from './lib/sessionHint.js'
 import ErrorBoundary from './components/ErrorBoundary.js'
 import Header from './components/layout/Header.js'
 import Login from './pages/Login.js'
@@ -10,7 +11,8 @@ import Settings from './pages/Settings.js'
 
 function GuestRoute() {
   const { user, loading } = useAuth()
-  if (loading) return null
+  // Without a session hint the answer is almost certainly "logged out", so don't wait for it.
+  if (loading && hasSessionHint()) return null
   return user ? <Navigate to="/" replace /> : <Outlet />
 }
 
