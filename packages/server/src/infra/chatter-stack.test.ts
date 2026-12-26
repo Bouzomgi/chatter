@@ -405,6 +405,33 @@ describe('ChatterStack table-name outputs', () => {
   })
 })
 
+describe('ChatterStack alarms', () => {
+  it.each(['prod', 'staging'])('notifies the topic on any failure in %s', (stage) => {
+    const template = synth({ stage })
+    const [topicId] = Object.keys(template.findResources('AWS::SNS::Topic'))
+    const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm'))
+
+    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual(['5xx', 'Errors', 'Errors'])
+    for (const { Properties } of alarms) {
+      expect(Properties).toMatchObject({
+        Statistic: 'Sum',
+        Period: 300,
+        Threshold: 1,
+        EvaluationPeriods: 1,
+        TreatMissingData: 'notBreaching',
+        AlarmActions: [{ Ref: topicId }],
+      })
+    }
+  })
+
+  it('subscribes nobody from code, and outputs the topic to subscribe to', () => {
+    const template = synth({})
+
+    template.resourceCountIs('AWS::SNS::Subscription', 0)
+    expect(template.findOutputs('AlarmTopicArn')).toHaveProperty('AlarmTopicArn')
+  })
+})
+
 describe('ChatterStack connection table expiry', () => {
   it.each(['ConnectionsTable', 'ConnectionUsersTable', 'UserConnectionsTable'])(
     'sweeps expired rows from %s',

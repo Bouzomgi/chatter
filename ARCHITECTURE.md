@@ -180,6 +180,14 @@ flowchart LR
 - **WebSocket stays direct:** API Gateway answers 403 to an upgrade arriving via CloudFront, and it doesn't need to be proxied: the handshake authenticates with the ticket in its query string, and browsers apply neither cookies nor CORS to it. The ticket response carries the URL, so the client build needs no backend URL.
 - **Security headers:** CloudFront adds HSTS, nosniff, frame options and a referrer policy to both the client and `/api/*`, plus a Content-Security-Policy on the client.
 
+## Alarms
+
+`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, or an `$connect` error. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
+
+The code subscribes nobody, so no address is in the repo. Subscribe prod's topic (the `AlarmTopicArn` stack output) once by hand, then confirm from the email AWS sends: `aws sns subscribe --region us-east-1 --topic-arn <arn> --protocol email --notification-endpoint <address>`. Staging's topic is left without subscribers.
+
+They only see real requests (nothing probes the site when it's quiet), and not message delivery errors, which `sendMessage` logs and skips.
+
 ## Cost profile
 
 No real fixed costs: no NAT gateway, VPC, WAF, or Secrets Manager. The one standing charge is the Route 53 hosted zone for the custom domain (about $0.50 a month). At about 100 messages a day the bill is effectively $0; around 1,000 daily active users it's roughly $10–15/month, dominated by API Gateway and DynamoDB writes. These are estimates, not measurements.
@@ -191,5 +199,5 @@ Things that are deliberately unfinished or worth knowing before real users:
 - **Logout doesn't revoke.** Tokens are valid for their 7 days wherever they were copied. Adding a per-user token version would fix it; we decided it isn't worth it yet (see the closed ticket #68).
 - **Scaling limits.** The user list is a single partition of one index (every user shares one key), and each page of conversations makes one participants query per conversation. Both are fine at personal scale; see #69.
 - **Log retention.** Lambda log groups keep logs indefinitely.
-- **No monitoring or alerting.** Nothing watches errors, latency or cost (exploration is ticket #75).
+- **Limited monitoring.** Only the alarms above: nothing watches latency or cost, and there is no dashboard (ticket #75).
 - **No video signaling yet.** Roadmap step 8 (`call:*` WebSocket routes) is not built.

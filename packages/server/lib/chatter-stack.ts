@@ -14,6 +14,7 @@ import { Architecture, Runtime } from 'aws-cdk-lib/aws-lambda'
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs'
 import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations'
+import { addAlarms } from './alarms.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -393,6 +394,8 @@ export class ChatterStack extends Stack {
       methods: [HttpMethod.PATCH],
       integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
     })
+
+    addAlarms(this, { httpApi, sendMessageFn, onConnectFn })
 
     // --- Static client hosting ---
     // CDK only provisions these; the deploy workflow syncs the build in and invalidates.
