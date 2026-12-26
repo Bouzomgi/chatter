@@ -463,3 +463,26 @@ describe('ChatterStack connection table expiry', () => {
     for (const [, table] of tables) expect(table.Properties.TimeToLiveSpecification).toBeUndefined()
   })
 })
+
+describe('ChatterStack logging', () => {
+  const template = synth({})
+
+  it('gives every bundled function a log group that expires', () => {
+    // CDK's own helper functions have no architecture set, unlike ours.
+    const functions = Object.values(
+      template.findResources('AWS::Lambda::Function', { Properties: { Architectures: ['arm64'] } })
+    )
+    const groups = Object.values(template.findResources('AWS::Logs::LogGroup'))
+
+    expect(functions.length).toBeGreaterThan(0)
+    for (const fn of functions) expect(fn.Properties.LoggingConfig?.LogGroup).toBeDefined()
+    for (const group of groups) expect(group.Properties.RetentionInDays).toBe(30)
+  })
+
+  it('writes HTTP API access logs', () => {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      StageName: '$default',
+      AccessLogSettings: { DestinationArn: Match.anyValue(), Format: Match.stringLikeRegexp('routeKey') },
+    })
+  })
+})

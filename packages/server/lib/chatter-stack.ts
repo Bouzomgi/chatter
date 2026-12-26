@@ -15,6 +15,7 @@ import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs'
 import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations'
 import { addAlarms } from './alarms.js'
+import { expiringLogGroup } from './logs.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -157,6 +158,7 @@ export class ChatterStack extends Stack {
       entry: path.join(__dirname, '../src/http/health.ts'),
       runtime: Runtime.NODEJS_24_X,
       architecture: Architecture.ARM_64,
+      logGroup: expiringLogGroup(this, 'HealthFnLogs'),
     })
     httpApi.addRoutes({
       path: '/health',
@@ -205,6 +207,7 @@ export class ChatterStack extends Stack {
         memorySize,
         environment,
         bundling,
+        logGroup: expiringLogGroup(this, `${name}Logs`),
       })
       grantJwtSecret(fn)
       return fn
@@ -265,6 +268,23 @@ export class ChatterStack extends Stack {
     stageSettings.routeSettings = {
       'POST /auth/login': { ThrottlingRateLimit: 3, ThrottlingBurstLimit: 10 },
       'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 },
+    }
+
+    // One line per request, to find which route failed or was slow. Only the route
+    // pattern is logged: no paths, query strings, IP addresses or user details.
+    stageSettings.accessLogSettings = {
+      destinationArn: expiringLogGroup(this, 'HttpApiAccessLogs').logGroupArn,
+      format: JSON.stringify({
+        time: '$context.requestTime',
+        requestId: '$context.requestId',
+        route: '$context.routeKey',
+        status: '$context.status',
+        latencyMs: '$context.responseLatency',
+        integrationLatencyMs: '$context.integrationLatency',
+        // Matches the request ID in the function's own log.
+        lambdaRequestId: '$context.integration.requestId',
+        error: '$context.integrationErrorMessage',
+      }),
     }
 
     // --- WebSocket layer ---
