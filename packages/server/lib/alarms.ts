@@ -10,6 +10,7 @@ import { Architecture, Runtime, type IFunction } from 'aws-cdk-lib/aws-lambda'
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs'
 import * as sns from 'aws-cdk-lib/aws-sns'
 import { LambdaSubscription } from 'aws-cdk-lib/aws-sns-subscriptions'
+import { expiringLogGroup } from './logs.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -35,6 +36,7 @@ export function addAlarms(scope: Construct, { stage, httpApi, sendMessageFn, onC
     architecture: Architecture.ARM_64,
     timeout: Duration.seconds(10),
     environment: { DISCORD_WEBHOOK_PARAM: webhookParam },
+    logGroup: expiringLogGroup(scope, 'NotifyDiscordFnLogs'),
   })
   notifyDiscordFn.addToRolePolicy(
     new iam.PolicyStatement({
