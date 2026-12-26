@@ -103,7 +103,7 @@ sequenceDiagram
     W->>D: store connectionId → userId, join conversations
 ```
 
-- **Session:** a 7-day HS256 JWT in an httpOnly cookie, verified by `withAuth` on every protected REST route. Logout only clears the cookie in that browser; the server keeps no session list, so a copied token stays valid until it expires (a deliberate tradeoff for now).
+- **Session:** a 7-day HS256 JWT in an httpOnly cookie, verified by `withAuth` on every protected REST route. Logout only clears the cookie in that browser; the server keeps no session list, so a copied token stays valid until it expires (a deliberate tradeoff for now). The client can't read the cookie, so it keeps a `chatter:session` flag in `localStorage` while logged in; without the flag, the login and register pages render without waiting for `/auth/me`.
 - **WebSocket ticket:** a 60-second JWT fetched immediately before connecting and passed as a query param. It's short-lived because URLs end up in logs and history. It carries `aud: 'ws'`, so it can't be used as a session token, and a session token can't open a socket. It isn't single-use: it can be replayed until it expires.
 - **Per-message auth:** after `$connect`, the socket has no token. `sendMessage` identifies the sender by looking up `connectionId` in `ConnectionUsers`.
 - Both JWTs are signed with the same secret, kept in an SSM SecureString per stage (`/chatter/<stage>/jwt-secret`). Lambdas get only the parameter's name and read the value once at cold start (top-level await, so the functions are bundled as ES modules); it never appears in the CloudFormation template or function config.

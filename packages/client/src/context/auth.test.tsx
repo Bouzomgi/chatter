@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, cleanup, waitFor } from '@testing-library/react'
 import { AuthProvider, useAuth } from './auth.js'
 import type { User } from '@chatter/shared'
+import { hasSessionHint, setSessionHint } from '../lib/sessionHint.js'
 
 const bob: User = { id: '2', username: 'bob', email: 'b@example.com', avatarIndex: 1, createdAt: '' }
 
@@ -28,6 +29,7 @@ function renderAuth() {
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  localStorage.clear()
   fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -38,6 +40,44 @@ afterEach(() => {
 })
 
 describe('AuthProvider', () => {
+  it('sets and clears the session hint with setUser', () => {
+    fetchMock.mockReturnValue(new Promise(() => {}))
+    renderAuth()
+    act(() => screen.getByRole('button', { name: 'set bob' }).click())
+    expect(hasSessionHint()).toBe(true)
+    act(() => screen.getByRole('button', { name: 'clear user' }).click())
+    expect(hasSessionHint()).toBe(false)
+  })
+
+  it.each([
+    [401, false],
+    [500, true],
+  ])('after /auth/me answers %i, keeps the hint: %s', async (status, kept) => {
+    setSessionHint(true)
+    fetchMock.mockResolvedValueOnce({ ok: false, status })
+    renderAuth()
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('done'))
+    expect(hasSessionHint()).toBe(kept)
+  })
+
+  it('keeps the hint when /auth/me gets no answer', async () => {
+    setSessionHint(true)
+    fetchMock.mockRejectedValueOnce(new TypeError('Network error'))
+    renderAuth()
+    await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('done'))
+    expect(hasSessionHint()).toBe(true)
+  })
+
+  it('ignores a late /auth/me answer after setUser', async () => {
+    let answer!: (res: unknown) => void
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    renderAuth()
+    act(() => screen.getByRole('button', { name: 'set bob' }).click())
+    await act(async () => answer({ ok: false, status: 401 }))
+    expect(screen.getByTestId('user').textContent).toBe('bob')
+    expect(hasSessionHint()).toBe(true)
+  })
+
   it('starts in loading state with no user', () => {
     fetchMock.mockReturnValue(new Promise(() => {})) // never resolves
     renderAuth()
