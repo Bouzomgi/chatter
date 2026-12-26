@@ -415,7 +415,13 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
     })
 
-    addAlarms(this, { stage, httpApi, sendMessageFn, onConnectFn })
+    addAlarms(this, {
+      stage,
+      httpApi,
+      sendMessageFn,
+      sendMessageLogs: sendMessageFn.logGroup,
+      onConnectFn,
+    })
 
     // --- Static client hosting ---
     // CDK only provisions these; the deploy workflow syncs the build in and invalidates.

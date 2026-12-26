@@ -186,13 +186,13 @@ Each Lambda logs to its own group, and the HTTP API writes one access log line p
 
 ## Alarms
 
-`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, or an `$connect` error. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
+`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, an `$connect` error, or a message that was saved but couldn't be delivered live (counted from `sendMessage`'s log). Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
 
 A Lambda subscribed to the topic (`src/alarms/notifyDiscord.ts`) posts each alarm to a Discord webhook. It reads the URL from the SSM SecureString `/chatter/<stage>/discord-webhook`, and does nothing if there isn't one, so only prod has it. The URL lets anyone post to the channel, so it's created by hand and never committed: `aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/prod/discord-webhook --value <url>`. No redeploy is needed after creating or changing it. If Discord is down the alarm is retried twice and then dropped; nothing watches this function itself.
 
 Other subscribers, such as email, can be added by hand to the topic (the `AlarmTopicArn` stack output).
 
-They only see real requests (nothing probes the site when it's quiet), and not message delivery errors, which `sendMessage` logs and skips.
+They only see real requests (nothing probes the site when it's quiet).
 
 ## Cost profile
 

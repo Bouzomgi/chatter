@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from 'aws-cdk-lib'
 import { Match, Template } from 'aws-cdk-lib/assertions'
 import { ChatterStack } from '../../lib/chatter-stack.js'
+import { DELIVERY_FAILED } from '../lib/logMessages.js'
 
 // Skip esbuild bundling of the Lambda handlers: slow, and irrelevant here.
 function synth(props: { domainName?: string; zoneName?: string; stage?: string; region?: string }) {
@@ -411,7 +412,7 @@ describe('ChatterStack alarms', () => {
     const [topicId] = Object.keys(template.findResources('AWS::SNS::Topic'))
     const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm'))
 
-    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual(['5xx', 'Errors', 'Errors'])
+    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual(['5xx', 'DeliveryFailures', 'Errors', 'Errors'])
     for (const { Properties } of alarms) {
       expect(Properties).toMatchObject({
         Statistic: 'Sum',
@@ -422,6 +423,14 @@ describe('ChatterStack alarms', () => {
         AlarmActions: [{ Ref: topicId }],
       })
     }
+  })
+
+  it('counts the delivery failures sendMessage logs, per stage', () => {
+    synth({ stage: 'staging' }).hasResourceProperties('AWS::Logs::MetricFilter', {
+      FilterPattern: `"${DELIVERY_FAILED}"`,
+      LogGroupName: { Ref: Match.stringLikeRegexp('^SendMessageFnLogs') },
+      MetricTransformations: [Match.objectLike({ MetricNamespace: 'Chatter/staging' })],
+    })
   })
 
   it.each(['prod', 'staging'])("posts to Discord using %s's own webhook parameter", (stage) => {
