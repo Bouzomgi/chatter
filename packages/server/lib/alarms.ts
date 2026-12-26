@@ -1,12 +1,20 @@
-import { CfnOutput, Duration } from 'aws-cdk-lib'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { CfnOutput, Duration, Stack } from 'aws-cdk-lib'
 import { Construct } from 'constructs'
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch'
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions'
 import type { HttpApi } from 'aws-cdk-lib/aws-apigatewayv2'
-import type { IFunction } from 'aws-cdk-lib/aws-lambda'
+import * as iam from 'aws-cdk-lib/aws-iam'
+import { Architecture, Runtime, type IFunction } from 'aws-cdk-lib/aws-lambda'
+import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs'
 import * as sns from 'aws-cdk-lib/aws-sns'
+import { LambdaSubscription } from 'aws-cdk-lib/aws-sns-subscriptions'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 interface AlarmTargets {
+  stage: string
   httpApi: HttpApi
   sendMessageFn: IFunction
   onConnectFn: IFunction
@@ -14,11 +22,29 @@ interface AlarmTargets {
 
 /**
  * Alarms for "people can't log in, register or send". Every stage gets them, so a
- * PR's staging deploy proves they work; only subscribed topics notify anyone, and
- * subscriptions are made by hand so no email address lives in the repo.
+ * PR's staging deploy proves they work. A stage posts to Discord only once its
+ * webhook URL is in SSM; the URL is a secret, so it never lives in the repo.
  */
-export function addAlarms(scope: Construct, { httpApi, sendMessageFn, onConnectFn }: AlarmTargets): void {
+export function addAlarms(scope: Construct, { stage, httpApi, sendMessageFn, onConnectFn }: AlarmTargets): void {
   const topic = new sns.Topic(scope, 'AlarmTopic')
+
+  const webhookParam = `/chatter/${stage}/discord-webhook`
+  const notifyDiscordFn = new NodejsFunction(scope, 'NotifyDiscordFn', {
+    entry: path.join(__dirname, '../src/alarms/notifyDiscord.ts'),
+    runtime: Runtime.NODEJS_24_X,
+    architecture: Architecture.ARM_64,
+    timeout: Duration.seconds(10),
+    environment: { DISCORD_WEBHOOK_PARAM: webhookParam },
+  })
+  notifyDiscordFn.addToRolePolicy(
+    new iam.PolicyStatement({
+      actions: ['ssm:GetParameter'],
+      resources: [
+        Stack.of(scope).formatArn({ service: 'ssm', resource: 'parameter', resourceName: webhookParam.slice(1) }),
+      ],
+    })
+  )
+  topic.addSubscription(new LambdaSubscription(notifyDiscordFn))
 
   // Traffic is low enough that one failure is worth knowing about.
   const alarmOnAny = (id: string, description: string, metric: cloudwatch.Metric) => {

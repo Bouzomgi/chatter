@@ -424,10 +424,19 @@ describe('ChatterStack alarms', () => {
     }
   })
 
-  it('subscribes nobody from code, and outputs the topic to subscribe to', () => {
+  it.each(['prod', 'staging'])("posts to Discord using %s's own webhook parameter", (stage) => {
+    const template = synth({ stage })
+
+    template.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'lambda' })
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: { DISCORD_WEBHOOK_PARAM: `/chatter/${stage}/discord-webhook` } },
+    })
+  })
+
+  it('subscribes no address from code, and outputs the topic to add one to', () => {
     const template = synth({})
 
-    template.resourceCountIs('AWS::SNS::Subscription', 0)
+    template.resourcePropertiesCountIs('AWS::SNS::Subscription', { Protocol: 'email' }, 0)
     expect(template.findOutputs('AlarmTopicArn')).toHaveProperty('AlarmTopicArn')
   })
 })
