@@ -407,12 +407,11 @@ describe('ChatterStack table-name outputs', () => {
 })
 
 describe('ChatterStack alarms', () => {
-  const everyStage = ['5xx', 'Errors', 'Errors']
-  // 'Errors' is the health check's.
-  const prodOnly = ['DeliveryFailures', 'SocketJoinFailures', 'ThrottledRequests', 'Errors']
+  const everyStage = ['5xx', 'DeliveryFailures', 'Errors', 'Errors', 'SocketJoinFailures', 'ThrottledRequests']
 
   it.each([
-    ['prod', [...everyStage, ...prodOnly]],
+    // The extra 'Errors' is the health check's.
+    ['prod', [...everyStage, 'Errors']],
     ['staging', everyStage],
   ])('notifies the topic from the alarms in %s', (stage, expected) => {
     const template = synth({ stage })
@@ -440,10 +439,6 @@ describe('ChatterStack alarms', () => {
     })
   })
 
-  it('counts nothing from logs outside prod', () => {
-    synth({ stage: 'staging' }).resourceCountIs('AWS::Logs::MetricFilter', 0)
-  })
-
   it('counts logins, registrations and cold starts', () => {
     const template = synth({})
     const names = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
@@ -466,14 +461,15 @@ describe('ChatterStack alarms', () => {
     synth({ stage: 'staging' }).resourceCountIs('AWS::Events::Rule', 0)
   })
 
-  it('has a dashboard showing every alarm and counted metric, in prod only', () => {
-    const template = synth({})
+  it.each(['prod', 'staging'])("has a dashboard showing %s's own alarms and counted metrics", (stage) => {
+    const template = synth({ stage })
+    template.hasResourceProperties('AWS::CloudWatch::Dashboard', { DashboardName: `Chatter-${stage}` })
     const body = JSON.stringify(Object.values(template.findResources('AWS::CloudWatch::Dashboard'))[0])
 
     for (const id of Object.keys(template.findResources('AWS::CloudWatch::Alarm'))) expect(body).toContain(id)
     for (const filter of Object.values(template.findResources('AWS::Logs::MetricFilter')))
       expect(body).toContain(filter.Properties.MetricTransformations[0].MetricName)
-    synth({ stage: 'staging' }).resourceCountIs('AWS::CloudWatch::Dashboard', 0)
+    expect(body).toContain(`Chatter/${stage}`)
   })
 
   it.each(['prod', 'staging'])("posts to Discord using %s's own webhook parameter", (stage) => {
