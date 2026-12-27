@@ -466,6 +466,16 @@ describe('ChatterStack alarms', () => {
     synth({ stage: 'staging' }).resourceCountIs('AWS::Events::Rule', 0)
   })
 
+  it('has a dashboard showing every alarm and counted metric, in prod only', () => {
+    const template = synth({})
+    const body = JSON.stringify(Object.values(template.findResources('AWS::CloudWatch::Dashboard'))[0])
+
+    for (const id of Object.keys(template.findResources('AWS::CloudWatch::Alarm'))) expect(body).toContain(id)
+    for (const filter of Object.values(template.findResources('AWS::Logs::MetricFilter')))
+      expect(body).toContain(filter.Properties.MetricTransformations[0].MetricName)
+    synth({ stage: 'staging' }).resourceCountIs('AWS::CloudWatch::Dashboard', 0)
+  })
+
   it.each(['prod', 'staging'])("posts to Discord using %s's own webhook parameter", (stage) => {
     const template = synth({ stage })
 

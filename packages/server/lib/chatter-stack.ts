@@ -15,6 +15,7 @@ import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs'
 import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations'
 import { addAlarms } from './alarms.js'
+import { addDashboard } from './dashboard.js'
 import { addHealthCheck } from './health-check.js'
 import { expiringLogGroup } from './logs.js'
 import { addUsageMetrics } from './metrics.js'
@@ -418,7 +419,7 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
     })
 
-    const alarmOn = addAlarms(this, {
+    const { alarmOn, alarms } = addAlarms(this, {
       stage,
       httpApi,
       sendMessageFn,
@@ -566,6 +567,8 @@ export class ChatterStack extends Stack {
     // Added after the usage metrics, so its cold starts aren't counted with users'.
     if (stage === 'prod') {
       addHealthCheck(this, `https://${props.domainName ?? distribution.distributionDomainName}`, alarmOn)
+      // Last, so that it lists every alarm.
+      addDashboard(this, { stage, alarms, httpApi, sendMessageFn })
     }
 
     // --- Outputs ---

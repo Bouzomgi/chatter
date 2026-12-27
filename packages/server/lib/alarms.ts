@@ -34,9 +34,9 @@ interface AlarmTargets {
  * exist in every stage, so a PR's staging deploy proves they work. A stage posts to Discord only once its
  * webhook URL is in SSM; the URL is a secret, so it never lives in the repo.
  *
- * Returns a way to add alarms on the same topic.
+ * Returns a way to add alarms on the same topic, and the list of those added.
  */
-export function addAlarms(scope: Construct, targets: AlarmTargets): AlarmOn {
+export function addAlarms(scope: Construct, targets: AlarmTargets): { alarmOn: AlarmOn; alarms: cloudwatch.IAlarm[] } {
   const { stage, httpApi, sendMessageFn, sendMessageLogs, onConnectFn, createConversationLogs, accessLogs } = targets
   const topic = new sns.Topic(scope, 'AlarmTopic')
 
@@ -59,6 +59,7 @@ export function addAlarms(scope: Construct, targets: AlarmTargets): AlarmOn {
   )
   topic.addSubscription(new LambdaSubscription(notifyDiscordFn))
 
+  const alarms: cloudwatch.IAlarm[] = []
   // Traffic is low enough that one failure is worth knowing about.
   const alarmOn: AlarmOn = (id, description, metric, threshold = 1) => {
     const alarm = new cloudwatch.Alarm(scope, id, {
@@ -71,6 +72,7 @@ export function addAlarms(scope: Construct, targets: AlarmTargets): AlarmOn {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     })
     alarm.addAlarmAction(new SnsAction(topic))
+    alarms.push(alarm)
   }
 
   const period = Duration.minutes(5)
@@ -107,5 +109,5 @@ export function addAlarms(scope: Construct, targets: AlarmTargets): AlarmOn {
   }
 
   new CfnOutput(scope, 'AlarmTopicArn', { value: topic.topicArn })
-  return alarmOn
+  return { alarmOn, alarms }
 }
