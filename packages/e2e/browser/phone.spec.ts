@@ -31,26 +31,23 @@ test('the header and forms fit a phone screen', async ({ page }) => {
   await expect(page.getByTestId('avatar-selection-modal')).toBeInViewport({ ratio: 1 })
 })
 
-test('a phone shows the list or a conversation, and back returns to the list', async ({ browser }) => {
+test('a phone shows the list or a conversation, and Back returns to the list', async ({ browser }) => {
   const [a, b] = await createSessions(browser, 'a', 'b')
   const input = a.page.getByTestId('message-input')
   const list = a.page.getByTestId('sidebar')
 
   await startConversation(a.page, b.user, 'hello from a phone')
-  await expect(a.page).toHaveURL(/\/chat\/[\w-]+$/)
   await expect(threadMessage(a.page, 'hello from a phone')).toBeInViewport({ ratio: 1 })
   await expect(input).toBeInViewport({ ratio: 1 })
   await expect(list).toBeHidden()
 
   await a.page.getByRole('button', { name: 'Back' }).click()
-  await expect(input).toBeHidden()
-  await conversationWith(a.page, b.user).click()
-
-  // A reload stays in the conversation, and the browser's back button leaves it.
-  await reloadAndReconnect(a.page)
-  await expect(threadMessage(a.page, 'hello from a phone')).toBeVisible()
-  await a.page.goBack()
-  await expect(a.page).toHaveURL(/\/$/)
   await expect(list).toBeVisible()
   await expect(input).toBeHidden()
+
+  // A reload starts on the list, not inside the newest conversation.
+  await reloadAndReconnect(a.page)
+  await expect(input).toBeHidden()
+  await conversationWith(a.page, b.user).click()
+  await expect(threadMessage(a.page, 'hello from a phone')).toBeVisible()
 })

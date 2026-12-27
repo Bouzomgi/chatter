@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
-import { useEffect, useRef } from 'react'
 import { useChat } from './useChat.js'
 import type { Conversation, Message, UserSummary } from '@chatter/shared'
 
@@ -89,27 +88,26 @@ beforeEach(() => {
   })
 })
 
-// Stands in for the page, which opens the first conversation when there's room for it.
-function useChatWithFirstOpen() {
-  const chat = useChat()
-  const opened = useRef(false)
-  useEffect(() => {
-    if (opened.current || chat.state.conversations.length === 0) return
-    opened.current = true
-    chat.selectConversation(chat.state.conversations[0].id)
-  })
-  return chat
-}
-
 describe('useChat — initial load', () => {
   it('fetches conversations on mount and marks loaded', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     expect(result.current.state.conversations).toHaveLength(1)
     expect(result.current.state.conversations[0].id).toBe('conv-1')
   })
 
-  it('opens nothing by itself', async () => {
+  it('auto-selects the first conversation after load', async () => {
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+    expect(mockSetActiveConversationId).toHaveBeenCalledWith('conv-1')
+  })
+
+  it('does not auto-select if there are no conversations', async () => {
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [], nextCursor: null }) })
+      return Promise.resolve({ json: () => Promise.resolve(null) })
+    })
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     expect(result.current.state.activeConversationId).toBeNull()
@@ -125,7 +123,7 @@ describe('useChat — selectConversation', () => {
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     await act(async () => {
@@ -144,7 +142,7 @@ describe('useChat — selectConversation', () => {
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     const getCallsBefore = mockApi.get.mock.calls.length
@@ -157,7 +155,7 @@ describe('useChat — selectConversation', () => {
   })
 
   it('calls PATCH read and sets activeConversationId on the socket context', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
     expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read')
     expect(mockSetActiveConversationId).toHaveBeenCalledWith('conv-1')
@@ -175,7 +173,7 @@ describe('useChat — loadMore', () => {
         return Promise.resolve({ json: () => Promise.resolve({ messages: [older], hasMore: false }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.activeMessages).toHaveLength(1))
 
     await act(async () => {
@@ -197,7 +195,7 @@ describe('useChat — loadMore', () => {
         return Promise.resolve({ json: () => Promise.resolve({ messages: [older], hasMore: true }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.activeMessages).toHaveLength(1))
 
     await act(async () => {
@@ -209,7 +207,7 @@ describe('useChat — loadMore', () => {
 
 describe('useChat — socket message:new', () => {
   it('appends incoming message to the conversation', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     const incomingMsg = makeMsg({ id: 'm-incoming', senderId: 'user-2' })
@@ -229,7 +227,7 @@ describe('useChat — socket message:new', () => {
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     const msgForConv2 = makeMsg({ id: 'm-2', conversationId: 'conv-2', senderId: 'user-3' })
@@ -242,7 +240,7 @@ describe('useChat — socket message:new', () => {
   })
 
   it('calls PATCH read when message arrives in the active conversation', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     mockApi.patch.mockReset()
@@ -263,7 +261,7 @@ describe('useChat — socket message:new', () => {
       if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     // Own message arrives on conv-2 (e.g. sent from another tab)
@@ -279,7 +277,7 @@ describe('useChat — socket message:new', () => {
 
 describe('useChat — sendMessage', () => {
   it('sends over the socket; the message appears once the server echoes it back', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     await act(async () => {
@@ -306,7 +304,7 @@ describe('useChat — sendMessage', () => {
         return Promise.resolve({ json: () => Promise.resolve({ conversations: [], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
     await act(async () => {
@@ -320,7 +318,7 @@ describe('useChat — sendMessage', () => {
     const newConv: Conversation = { ...conv2, id: 'conv-new' }
     mockApi.post.mockResolvedValueOnce({ status: 201, json: () => Promise.resolve(newConv) })
 
-    // Simulate user list: openUserList then togglePendingUser(carol)
+    // Simulate user list: handleToggleUserList then togglePendingUser(carol)
     mockApi.get.mockImplementation((path: string) => {
       if (path === '/conversations')
         return Promise.resolve({ json: () => Promise.resolve({ conversations: [], nextCursor: null }) })
@@ -329,11 +327,11 @@ describe('useChat — sendMessage', () => {
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
 
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
     await act(async () => {
       await result.current.togglePendingUser(carol)
@@ -360,10 +358,10 @@ describe('useChat — togglePendingUser', () => {
   })
 
   it('adds a user to pendingUsers', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
 
     await act(async () => {
@@ -374,10 +372,10 @@ describe('useChat — togglePendingUser', () => {
   })
 
   it('removes a user who is already pending', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
 
     await act(async () => {
@@ -397,10 +395,10 @@ describe('useChat — togglePendingUser', () => {
       if (path === '/users') return Promise.resolve({ json: () => Promise.resolve({ users: [bob], nextCursor: null }) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
 
     await act(async () => {
@@ -413,10 +411,10 @@ describe('useChat — togglePendingUser', () => {
   // With no conversation matching the pending users, activeConversationId is
   // null on purpose: the chat area goes blank ("Select one or more people").
   it('sets activeConversationId to null when pending users have no existing conversation', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
 
     await act(async () => {
@@ -426,13 +424,13 @@ describe('useChat — togglePendingUser', () => {
   })
 })
 
-describe('useChat — the user list', () => {
+describe('useChat — handleToggleUserList', () => {
   it('fetches users the first time the list is opened', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
 
     expect(mockApi.get).toHaveBeenCalledWith('/users')
@@ -440,33 +438,72 @@ describe('useChat — the user list', () => {
   })
 
   it('does not re-fetch users if already loaded', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
-    act(() => result.current.closeConversation())
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
+    const getCallsAfterFirst = mockApi.get.mock.calls.filter((c) => c[0] === '/users').length
 
-    expect(mockApi.get.mock.calls.filter((c) => c[0] === '/users')).toHaveLength(1)
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    const getCallsAfterSecond = mockApi.get.mock.calls.filter((c) => c[0] === '/users').length
+
+    expect(getCallsAfterSecond).toBe(getCallsAfterFirst)
   })
 
-  it('leaves no conversation open while the list is up, or after closing it', async () => {
-    const { result } = renderHook(() => useChatWithFirstOpen())
+  it('saves and restores the active conversation when toggling the user list', async () => {
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
+      if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
+      if (path === '/users') return Promise.resolve({ json: () => Promise.resolve({ users: [bob], nextCursor: null }) })
+      return Promise.resolve({ json: () => Promise.resolve(null) })
+    })
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
     expect(result.current.state.activeConversationId).toBeNull()
-    expect(mockSetActiveConversationId).toHaveBeenLastCalledWith(null)
 
-    act(() => result.current.closeConversation())
-    expect(result.current.state.showUserList).toBe(false)
-    expect(result.current.state.activeConversationId).toBeNull()
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    expect(result.current.state.activeConversationId).toBe('conv-1')
+  })
+
+  it('restores original conversation when user list closed after a preview without sending', async () => {
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
+      if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
+      if (path === '/conversations/conv-2/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
+      if (path === '/users')
+        return Promise.resolve({ json: () => Promise.resolve({ users: [bob, carol], nextCursor: null }) })
+      return Promise.resolve({ json: () => Promise.resolve(null) })
+    })
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    await act(async () => {
+      await result.current.togglePendingUser(carol)
+    })
+    expect(result.current.state.activeConversationId).toBe('conv-2')
+
+    await act(async () => {
+      await result.current.handleToggleUserList()
+    })
+    expect(result.current.state.activeConversationId).toBe('conv-1')
   })
 })
 
@@ -506,7 +543,7 @@ describe('useChat — conversations started by someone else while connected', ()
 
   it('fetches the conversation list when a message arrives for a conversation it does not know', async () => {
     serveNewConversationAfterFirstLoad()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
     expect(result.current.state.conversations.map((c) => c.id)).toEqual(['conv-1'])
 
@@ -519,7 +556,7 @@ describe('useChat — conversations started by someone else while connected', ()
 
   it('marks the new conversation unread, since the user is looking at another one', async () => {
     serveNewConversationAfterFirstLoad()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     act(() => {
@@ -532,7 +569,7 @@ describe('useChat — conversations started by someone else while connected', ()
 
   it("does not mark a new conversation unread when the message is the user's own", async () => {
     serveNewConversationAfterFirstLoad()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     act(() => {
@@ -545,7 +582,7 @@ describe('useChat — conversations started by someone else while connected', ()
 
   it('loads the full history when the new conversation is opened, and keeps the live message that arrived first', async () => {
     serveNewConversationAfterFirstLoad()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
     act(() => {
       emitSocket('message:new', firstMessage)
@@ -584,7 +621,7 @@ describe('useChat — live messages in conversations that are not open', () => {
       if (path === '/conversations/conv-1/messages') return Promise.resolve({ json: () => Promise.resolve(noMessages) })
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     act(() => {
@@ -621,10 +658,10 @@ describe('useChat — starting a conversation', () => {
       }
       return Promise.resolve({ json: () => Promise.resolve(null) })
     })
-    const hook = renderHook(() => useChatWithFirstOpen())
+    const hook = renderHook(() => useChat())
     await waitFor(() => expect(hook.result.current.state.loaded).toBe(true))
     await act(async () => {
-      await hook.result.current.openUserList()
+      await hook.result.current.handleToggleUserList()
     })
     await act(async () => {
       await hook.result.current.togglePendingUser(carol)
@@ -683,7 +720,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
   it('makes the conversation active at once, with no messages yet, so the page can show a spinner', async () => {
     const pending = deferred<unknown>()
     serve({ conv1Messages: pending.promise })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
 
     // The first conversation is auto-selected; its history is still in flight.
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
@@ -699,7 +736,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
 
   it('does not fetch again for a conversation whose history is already loaded', async () => {
     serve({})
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.activeMessages).toEqual([]))
     mockApi.get.mockClear()
 
@@ -714,7 +751,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
   it('keeps a live message that arrives while the history loads, and does not duplicate one the history includes', async () => {
     const pending = deferred<unknown>()
     serve({ conv1Messages: pending.promise })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     const early = makeMsg({ id: 'early', createdAt: '2024-01-01T10:00:01Z', cursor: '2024-01-01T10:00:01Z#early' })
@@ -743,7 +780,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
   it('still updates the conversation preview for a live message while its history loads', async () => {
     const pending = deferred<unknown>()
     serve({ conv1Messages: pending.promise })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     act(() => {
@@ -756,7 +793,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
   it('does not switch back to a conversation whose slow response arrives after you left it', async () => {
     const slow = deferred<unknown>()
     serve({ conv1Messages: slow.promise })
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
 
     // Move on to conv-2 (fast) while conv-1 is still loading.
@@ -777,7 +814,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
   it('marks the conversation read as soon as it is selected, not after its history arrives', async () => {
     const pending = deferred<unknown>()
     serve({ conv1Messages: pending.promise })
-    renderHook(() => useChatWithFirstOpen())
+    renderHook(() => useChat())
 
     await waitFor(() => expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read'))
   })
@@ -800,7 +837,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
 
     it('flags the failure instead of leaving the conversation loading', async () => {
       failFirstHistory()
-      const { result } = renderHook(() => useChatWithFirstOpen())
+      const { result } = renderHook(() => useChat())
 
       await waitFor(() => expect(result.current.activeHistoryFailed).toBe(true))
       expect(result.current.activeMessages).toBeNull()
@@ -808,7 +845,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
 
     it('retries, clears the flag and shows the history once it loads', async () => {
       failFirstHistory()
-      const { result } = renderHook(() => useChatWithFirstOpen())
+      const { result } = renderHook(() => useChat())
       await waitFor(() => expect(result.current.activeHistoryFailed).toBe(true))
 
       await act(async () => {
@@ -825,7 +862,7 @@ describe('useChat — selecting a conversation while its history loads', () => {
           return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1], nextCursor: null }) })
         return Promise.reject(new Error('HTTP 500'))
       })
-      const { result } = renderHook(() => useChatWithFirstOpen())
+      const { result } = renderHook(() => useChat())
       await waitFor(() => expect(result.current.activeHistoryFailed).toBe(true))
 
       await act(async () => {
@@ -867,7 +904,7 @@ describe('useChat — pages', () => {
 
   it('loads the next page of conversations from the cursor and ends when there are no more', async () => {
     servePages()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     expect(result.current.state.conversationsCursor).toBe('cursor-1')
 
@@ -881,7 +918,7 @@ describe('useChat — pages', () => {
 
   it('does nothing when there is no next page', async () => {
     servePages()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     await act(async () => {
       await result.current.loadMoreConversations()
@@ -897,7 +934,7 @@ describe('useChat — pages', () => {
 
   it('makes one request at a time while a page is loading', async () => {
     servePages()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
 
     await act(async () => {
@@ -910,7 +947,7 @@ describe('useChat — pages', () => {
 
   it('lets the next scroll retry after a page request fails', async () => {
     servePages()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     const original = mockApi.get.getMockImplementation()!
     mockApi.get.mockImplementation((path: string) =>
@@ -931,7 +968,7 @@ describe('useChat — pages', () => {
 
   it('keeps the older pages already loaded when the first page is fetched again', async () => {
     servePages()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     await act(async () => {
       await result.current.loadMoreConversations()
@@ -948,10 +985,10 @@ describe('useChat — pages', () => {
 
   it('pages through users the same way', async () => {
     servePages()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
     expect(result.current.state.users.map((u) => u.id)).toEqual([bob.id])
     expect(result.current.state.usersCursor).toBe('u-cursor')
@@ -966,10 +1003,10 @@ describe('useChat — pages', () => {
 
   it('does not list a user twice if a page repeats one', async () => {
     servePages()
-    const { result } = renderHook(() => useChatWithFirstOpen())
+    const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
     await act(async () => {
-      await result.current.openUserList()
+      await result.current.handleToggleUserList()
     })
     const original = mockApi.get.getMockImplementation()!
     mockApi.get.mockImplementation((path: string) =>

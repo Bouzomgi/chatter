@@ -23,7 +23,7 @@ function ProtectedLayout() {
   if (!user) return <Navigate to="/login" replace />
   return (
     <>
-      <div style={{ display: pathname === '/settings' ? 'none' : 'flex', height: '100%' }}>
+      <div style={{ display: pathname === '/' ? 'flex' : 'none', height: '100%' }}>
         <Chat />
       </div>
       {pathname === '/settings' && <Settings />}
