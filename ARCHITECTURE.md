@@ -188,6 +188,10 @@ Each Lambda logs to its own group, and the HTTP API writes one access log line p
 
 Besides what AWS counts by itself, prod counts log lines into `Chatter/prod` (`lib/metrics.ts`): `DeliveryFailures`, `SocketJoinFailures`, `ThrottledRequests`, `SuccessfulLogins`, `FailedLogins`, `Registrations` and `ColdStarts` (all functions together). The last four have no alarm. Staging has none of these, or their alarms: that keeps the account within CloudWatch's free 10 custom metrics and 10 alarms. A change to them is checked by the unit tests; to try one on staging, enable it there for that PR.
 
+## Dashboard
+
+Prod has one CloudWatch dashboard, `Chatter-prod` (`lib/dashboard.ts`): alarm status, logins, new accounts, REST traffic and latency, messages, and rate limits and cold starts, over the last 7 days by default.
+
 ## Alarms
 
 `lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, an `$connect` error, a message that was saved but couldn't be delivered live, or open sockets that couldn't join a new conversation (the last two counted from the functions' logs). Ten rate-limited (429) requests in 5 minutes also raise one. Those two and the 429 alarm exist only in prod (see Metrics), as does the health check's. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
@@ -208,5 +212,5 @@ Things that are deliberately unfinished or worth knowing before real users:
 
 - **Logout doesn't revoke.** Tokens are valid for their 7 days wherever they were copied. Adding a per-user token version would fix it; we decided it isn't worth it yet (see the closed ticket #68).
 - **Scaling limits.** The user list is a single partition of one index (every user shares one key), and each page of conversations makes one participants query per conversation. Both are fine at personal scale; see #69.
-- **Limited monitoring.** Only the alarms above: nothing watches latency or cost, and there is no dashboard (ticket #75).
+- **Limited monitoring.** Only the alarms above: nothing alerts on latency or cost.
 - **No video signaling yet.** Roadmap step 8 (`call:*` WebSocket routes) is not built.
