@@ -408,7 +408,8 @@ describe('ChatterStack table-name outputs', () => {
 
 describe('ChatterStack alarms', () => {
   const everyStage = ['5xx', 'Errors', 'Errors']
-  const prodOnly = ['DeliveryFailures', 'SocketJoinFailures', 'ThrottledRequests']
+  // 'Errors' is the health check's.
+  const prodOnly = ['DeliveryFailures', 'SocketJoinFailures', 'ThrottledRequests', 'Errors']
 
   it.each([
     ['prod', [...everyStage, ...prodOnly]],
@@ -451,7 +452,18 @@ describe('ChatterStack alarms', () => {
     const functions = template.findResources('AWS::Lambda::Function', { Properties: { Architectures: ['arm64'] } })
 
     expect(names).toEqual(expect.arrayContaining(['SuccessfulLogins', 'FailedLogins', 'Registrations']))
-    expect(names.filter((n) => n === 'ColdStarts')).toHaveLength(Object.keys(functions).length)
+    // All but the health check, whose cold starts no user waits for.
+    expect(names.filter((n) => n === 'ColdStarts')).toHaveLength(Object.keys(functions).length - 1)
+  })
+
+  it('checks the site every 5 minutes, in prod only', () => {
+    const template = synth({ domainName: 'chitchatter.link' })
+
+    template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(5 minutes)' })
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: { SITE_URL: 'https://chitchatter.link' } },
+    })
+    synth({ stage: 'staging' }).resourceCountIs('AWS::Events::Rule', 0)
   })
 
   it.each(['prod', 'staging'])("posts to Discord using %s's own webhook parameter", (stage) => {
