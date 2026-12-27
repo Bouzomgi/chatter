@@ -17,6 +17,8 @@ import { countLines } from './metrics.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
+export type AlarmOn = (id: string, description: string, metric: cloudwatch.Metric, threshold?: number) => void
+
 interface AlarmTargets {
   stage: string
   httpApi: HttpApi
@@ -31,8 +33,10 @@ interface AlarmTargets {
  * Alarms for "people can't log in, register, send or receive". The ones on AWS's own metrics
  * exist in every stage, so a PR's staging deploy proves they work. A stage posts to Discord only once its
  * webhook URL is in SSM; the URL is a secret, so it never lives in the repo.
+ *
+ * Returns a way to add alarms on the same topic.
  */
-export function addAlarms(scope: Construct, targets: AlarmTargets): void {
+export function addAlarms(scope: Construct, targets: AlarmTargets): AlarmOn {
   const { stage, httpApi, sendMessageFn, sendMessageLogs, onConnectFn, createConversationLogs, accessLogs } = targets
   const topic = new sns.Topic(scope, 'AlarmTopic')
 
@@ -56,7 +60,7 @@ export function addAlarms(scope: Construct, targets: AlarmTargets): void {
   topic.addSubscription(new LambdaSubscription(notifyDiscordFn))
 
   // Traffic is low enough that one failure is worth knowing about.
-  const alarmOn = (id: string, description: string, metric: cloudwatch.Metric, threshold = 1) => {
+  const alarmOn: AlarmOn = (id, description, metric, threshold = 1) => {
     const alarm = new cloudwatch.Alarm(scope, id, {
       metric,
       alarmDescription: description,
@@ -103,4 +107,5 @@ export function addAlarms(scope: Construct, targets: AlarmTargets): void {
   }
 
   new CfnOutput(scope, 'AlarmTopicArn', { value: topic.topicArn })
+  return alarmOn
 }

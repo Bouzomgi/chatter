@@ -15,6 +15,7 @@ import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs'
 import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations'
 import { addAlarms } from './alarms.js'
+import { addHealthCheck } from './health-check.js'
 import { expiringLogGroup } from './logs.js'
 import { addUsageMetrics } from './metrics.js'
 
@@ -417,7 +418,7 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
     })
 
-    addAlarms(this, {
+    const alarmOn = addAlarms(this, {
       stage,
       httpApi,
       sendMessageFn,
@@ -560,6 +561,11 @@ export class ChatterStack extends Stack {
       const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(distribution))
       new route53.ARecord(this, 'ClientAliasA', { zone, recordName: props.domainName, target })
       new route53.AaaaRecord(this, 'ClientAliasAAAA', { zone, recordName: props.domainName, target })
+    }
+
+    // Added after the usage metrics, so its cold starts aren't counted with users'.
+    if (stage === 'prod') {
+      addHealthCheck(this, `https://${props.domainName ?? distribution.distributionDomainName}`, alarmOn)
     }
 
     // --- Outputs ---
