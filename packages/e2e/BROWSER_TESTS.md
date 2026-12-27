@@ -41,7 +41,8 @@ Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', .
 
 | Test | What it checks |
 |---|---|
-| The header and forms fit a phone screen | At an iPhone SE's size, login, settings and the avatar picker are fully on screen with no sideways scrolling. Chat isn't covered: it still needs a 650px wide screen. |
+| The header and forms fit a phone screen | At an iPhone SE's size, login, settings and the avatar picker are fully on screen with no sideways scrolling. |
+| A conversation fits a phone screen | At the same size, a sent message and the message box are fully on screen. |
 
 ## `settings.spec.ts`
 

@@ -23,8 +23,7 @@ function ProtectedLayout() {
   if (!user) return <Navigate to="/login" replace />
   return (
     <>
-      {/* The chat's two columns don't fit a phone yet, so it scrolls sideways there. */}
-      <div style={{ display: pathname === '/' ? 'flex' : 'none', height: '100%', minWidth: 650 }}>
+      <div style={{ display: pathname === '/' ? 'flex' : 'none', height: '100%' }}>
         <Chat />
       </div>
       {pathname === '/settings' && <Settings />}
@@ -40,7 +39,7 @@ export default function App() {
           <ErrorBoundary>
             <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
               <Header />
-              <div style={{ flex: 1, overflowX: 'auto', overflowY: 'hidden' }}>
+              <div style={{ flex: 1, overflow: 'hidden' }}>
                 <Routes>
                   <Route element={<GuestRoute />}>
                     <Route path="/login" element={<Login />} />

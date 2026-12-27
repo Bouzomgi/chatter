@@ -41,7 +41,7 @@ export default function ConversationItem({ conversation, isActive, onClick }: Pr
       aria-label={`Conversation with ${displayName}${unread ? ', unread' : ''}`}
       onClick={onClick}
       onKeyDown={handleKeyDown}
-      className="relative flex items-center gap-3 pl-8 pr-4 py-3 cursor-pointer hover:bg-[#e0d0c1cc] overflow-hidden"
+      className="relative flex items-center gap-2 py-3 pr-2 pl-5 md:gap-3 md:pr-4 md:pl-8 cursor-pointer hover:bg-[#e0d0c1cc] overflow-hidden"
     >
       {(unread || isAnimating) && (
         <div className="absolute left-2 top-1/2 -translate-y-1/2">
@@ -96,7 +96,7 @@ export default function ConversationItem({ conversation, isActive, onClick }: Pr
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-bold text-[16px] truncate">{displayName}</span>
           {latestMessage && (
-            <span className="text-[11px] text-gray-400 shrink-0">
+            <span className="hidden shrink-0 text-[11px] text-gray-400 md:inline">
               {formatConversationTime(latestMessage.createdAt)}
             </span>
           )}
