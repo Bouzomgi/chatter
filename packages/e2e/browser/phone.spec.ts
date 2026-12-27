@@ -1,5 +1,13 @@
 import { test, expect, devices, type Page } from '@playwright/test'
-import { createSessions, newUser, register, startConversation, threadMessage } from './helpers.js'
+import {
+  conversationWith,
+  createSessions,
+  newUser,
+  register,
+  reloadAndReconnect,
+  startConversation,
+  threadMessage,
+} from './helpers.js'
 
 test.use({ viewport: devices['iPhone SE'].viewport })
 
@@ -23,11 +31,23 @@ test('the header and forms fit a phone screen', async ({ page }) => {
   await expect(page.getByTestId('avatar-selection-modal')).toBeInViewport({ ratio: 1 })
 })
 
-test('a conversation fits a phone screen', async ({ browser }) => {
+test('a phone shows the list or a conversation, and Back returns to the list', async ({ browser }) => {
   const [a, b] = await createSessions(browser, 'a', 'b')
+  const input = a.page.getByTestId('message-input')
+  const list = a.page.getByTestId('sidebar')
 
   await startConversation(a.page, b.user, 'hello from a phone')
-
   await expect(threadMessage(a.page, 'hello from a phone')).toBeInViewport({ ratio: 1 })
-  await expect(a.page.getByTestId('message-input')).toBeInViewport({ ratio: 1 })
+  await expect(input).toBeInViewport({ ratio: 1 })
+  await expect(list).toBeHidden()
+
+  await a.page.getByRole('button', { name: 'Back' }).click()
+  await expect(list).toBeVisible()
+  await expect(input).toBeHidden()
+
+  // A reload starts on the list, not inside the newest conversation.
+  await reloadAndReconnect(a.page)
+  await expect(input).toBeHidden()
+  await conversationWith(a.page, b.user).click()
+  await expect(threadMessage(a.page, 'hello from a phone')).toBeVisible()
 })

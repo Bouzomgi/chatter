@@ -24,7 +24,7 @@ export default function UserItem({ user, selected, onClick }: Props) {
       onClick={onClick}
       onKeyDown={handleKeyDown}
       data-testid="user-item"
-      className={`flex items-center gap-2 px-2 py-3 md:gap-3 md:px-4 cursor-pointer hover:bg-[#e0d0c1cc] border-b-2 border-white${selected ? ' bg-[#e0d0c1cc]' : ''}`}
+      className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-[#e0d0c1cc] border-b-2 border-white${selected ? ' bg-[#e0d0c1cc]' : ''}`}
     >
       <div className="relative shrink-0">
         <img src={getAvatarSrc(user.avatarIndex)} alt={user.username} className="h-12 w-12 rounded-full" />

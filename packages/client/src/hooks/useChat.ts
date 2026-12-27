@@ -4,6 +4,7 @@ import { useAuth } from '../context/auth.js'
 import { useSocket } from '../context/socket.js'
 import { api } from '../lib/api.js'
 import { socket } from '../lib/socket.js'
+import { useIsWide } from '../lib/useIsWide.js'
 
 interface State {
   conversations: Conversation[]
@@ -36,6 +37,7 @@ type Action =
   | { type: 'SET_ACTIVE'; conversationId: string }
   | { type: 'UPSERT_CONVERSATION'; conversation: Conversation }
   | { type: 'TOGGLE_USER_LIST' }
+  | { type: 'CLOSE_CONVERSATION' }
   | { type: 'TOGGLE_PENDING_USER'; user: UserSummary }
   | { type: 'PREVIEW_CONVERSATION'; conversationId: string | null }
   | { type: 'CLEAR_PENDING_USERS' }
@@ -180,6 +182,8 @@ function reducer(state: State, action: Action): State {
           savedConversationId: null,
         }
       }
+    case 'CLOSE_CONVERSATION':
+      return { ...state, activeConversationId: null }
     case 'TOGGLE_PENDING_USER': {
       const exists = state.pendingUsers.some((u) => u.id === action.user.id)
       return {
@@ -230,6 +234,7 @@ export function useChat() {
   const [state, dispatch] = useReducer(reducer, initialState)
   const activeConvRef = useRef<string | null>(null)
   const hasAutoSelectedRef = useRef(false)
+  const isWide = useIsWide()
   const userRef = useRef(user)
   // Readable from the socket handler below, which is set up once and would see a stale list.
   const knownConversationIdsRef = useRef(new Set<string>())
@@ -243,13 +248,19 @@ export function useChat() {
   }, [user])
 
   // Auto-select the first conversation once; the ref stops it re-selecting after the user navigates away.
+  // Not on a phone, where that would skip past the list.
   useEffect(() => {
-    if (!hasAutoSelectedRef.current && state.conversations.length > 0 && state.activeConversationId === null) {
+    if (
+      isWide &&
+      !hasAutoSelectedRef.current &&
+      state.conversations.length > 0 &&
+      state.activeConversationId === null
+    ) {
       hasAutoSelectedRef.current = true
       selectConversation(state.conversations[0].id)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.conversations])
+  }, [state.conversations, isWide])
 
   useEffect(() => {
     function fetchFirstPage() {
@@ -319,6 +330,12 @@ export function useChat() {
     if (!state.messages[id]) {
       await loadHistory(id)
     }
+  }
+
+  function closeConversation() {
+    dispatch({ type: 'CLOSE_CONVERSATION' })
+    activeConvRef.current = null
+    setActiveConversationId(null)
   }
 
   async function loadHistory(id: string) {
@@ -462,6 +479,7 @@ export function useChat() {
     loadMore,
     togglePendingUser,
     handleToggleUserList,
+    closeConversation,
     sendMessage,
     loadMoreConversations,
     loadMoreUsers,

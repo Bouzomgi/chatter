@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { formatParticipantNames } from '../lib/formatParticipantNames.js'
 import { useAuth } from '../context/auth.js'
 import { useSocket } from '../context/socket.js'
@@ -23,10 +24,17 @@ export default function Chat() {
     loadMore,
     togglePendingUser,
     handleToggleUserList,
+    closeConversation,
     sendMessage,
     loadMoreConversations,
     loadMoreUsers,
   } = useChat()
+
+  // Phones show the list or the conversation, not both. `composing` is the step
+  // from picking people to writing to them.
+  const [composingChosen, setComposing] = useState(false)
+  const composing = composingChosen && state.showUserList && pendingUsers.length > 0
+  const paneOpen = composing || (!state.showUserList && state.activeConversationId !== null)
 
   const participants = activeConversation?.participants ?? pendingUsers
   const displayName = formatParticipantNames(participants.map((p) => p.username))
@@ -44,20 +52,33 @@ export default function Chat() {
         onTogglePendingUser={togglePendingUser}
         hasMoreConversations={state.conversationsCursor !== null}
         hasMoreUsers={state.usersCursor !== null}
-        onToggleUserList={handleToggleUserList}
+        onToggleUserList={() => {
+          setComposing(false)
+          handleToggleUserList()
+        }}
+        onStartMessage={() => setComposing(true)}
+        hiddenOnPhone={paneOpen}
         onLoadMoreConversations={loadMoreConversations}
         onLoadMoreUsers={loadMoreUsers}
       />
 
-      <div className="flex flex-col flex-1 overflow-hidden">
+      <div className={`${paneOpen ? 'flex' : 'hidden md:flex'} flex-1 flex-col overflow-hidden`}>
         {state.showUserList && pendingUsers.length === 0 ? (
           <div className="flex-1 flex items-center justify-center px-4 text-center text-balance text-gray-400 text-[15px]">
             Select one or more people to start a conversation
           </div>
         ) : participants.length > 0 ? (
           <>
-            <div className="h-[60px] shrink-0 flex items-center justify-between px-6 border-b-2 border-gray-300 w-[93%] mx-auto">
-              <span className="text-[18px] font-semibold">{displayName}</span>
+            <div className="h-[60px] shrink-0 flex items-center gap-2 px-1 md:px-6 border-b-2 border-gray-300 w-[93%] mx-auto">
+              <button
+                type="button"
+                aria-label="Back"
+                onClick={() => (composing ? setComposing(false) : closeConversation())}
+                className="h-11 w-11 shrink-0 cursor-pointer text-[32px] leading-none md:hidden"
+              >
+                ‹
+              </button>
+              <span className="min-w-0 flex-1 truncate text-[18px] font-semibold">{displayName}</span>
               {activeConversation && !state.showUserList && anyOnline && (
                 <span className="text-[13px] text-[#00a676]">Online</span>
               )}

@@ -15,6 +15,8 @@ interface Props {
   onSelectConversation: (id: string) => void
   onTogglePendingUser: (user: UserSummary) => void
   onToggleUserList: () => void
+  onStartMessage: () => void
+  hiddenOnPhone: boolean
   onLoadMoreConversations: () => void
   onLoadMoreUsers: () => void
 }
@@ -30,6 +32,8 @@ export default function Sidebar({
   onSelectConversation,
   onTogglePendingUser,
   onToggleUserList,
+  onStartMessage,
+  hiddenOnPhone,
   onLoadMoreConversations,
   onLoadMoreUsers,
 }: Props) {
@@ -45,7 +49,7 @@ export default function Sidebar({
   return (
     <div
       data-testid="sidebar"
-      className="flex w-[38%] max-w-[350px] shrink-0 flex-col bg-[#e0d0c180] border-r border-white"
+      className={`${hiddenOnPhone ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-white bg-[#e0d0c180] md:w-[38%] md:max-w-[350px]`}
     >
       <div ref={listRef} className="flex-1 overflow-y-auto overflow-x-hidden">
         {showUserList && (
@@ -76,14 +80,25 @@ export default function Sidebar({
               <LoadMoreSentinel loaded={conversations.length} onVisible={onLoadMoreConversations} />
             )}
       </div>
-      <button
-        data-testid="sidebar-toggle"
-        aria-label={showUserList ? 'Back to conversations' : 'Start a new chat'}
-        onClick={onToggleUserList}
-        className="h-[63px] shrink-0 text-[22px] font-normal hover:bg-[#e0d0c1cc] border-t border-white cursor-pointer bg-transparent"
-      >
-        {showUserList ? 'back' : 'chat!'}
-      </button>
+      <div className="flex h-[63px] shrink-0 border-t border-white">
+        <button
+          data-testid="sidebar-toggle"
+          aria-label={showUserList ? 'Back to conversations' : 'Start a new chat'}
+          onClick={onToggleUserList}
+          className="flex-1 text-[22px] font-normal hover:bg-[#e0d0c1cc] cursor-pointer bg-transparent"
+        >
+          {showUserList ? 'back' : 'chat!'}
+        </button>
+        {/* Phones don't show the message box beside the list, so there's a step to reach it. */}
+        {showUserList && pendingUserIds.size > 0 && (
+          <button
+            onClick={onStartMessage}
+            className="flex-1 cursor-pointer bg-[#00a676] text-[22px] text-white md:hidden"
+          >
+            next
+          </button>
+        )}
+      </div>
     </div>
   )
 }

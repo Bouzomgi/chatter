@@ -37,8 +37,14 @@ vi.mock('../components/chat/Sidebar.js', () => ({
   default: ({
     onToggleUserList,
     onTogglePendingUser,
+    onSelectConversation,
+    onStartMessage,
+    hiddenOnPhone,
     users,
   }: {
+    onSelectConversation: (id: string) => void
+    onStartMessage: () => void
+    hiddenOnPhone: boolean
     onToggleUserList: () => void
     onTogglePendingUser: (u: unknown) => void
     users: unknown[]
@@ -46,6 +52,9 @@ vi.mock('../components/chat/Sidebar.js', () => ({
     <div>
       <button onClick={onToggleUserList}>toggle list</button>
       <button onClick={() => users[0] && onTogglePendingUser(users[0])}>pick first user</button>
+      <button onClick={() => onSelectConversation('c1')}>open c1</button>
+      <button onClick={onStartMessage}>next</button>
+      {hiddenOnPhone && <span>list hidden on phones</span>}
     </div>
   ),
 }))
@@ -172,5 +181,45 @@ describe('Chat page', () => {
     expect(await screen.findByText('carol')).toBeDefined()
     expect(screen.getByTestId('input')).toBeDefined()
     expect(screen.queryByText('Online')).toBeNull() // only shown for an existing conversation
+  })
+})
+
+describe('Chat page on a phone', () => {
+  const click = (name: string) => act(async () => fireEvent.click(screen.getByRole('button', { name })))
+  const listHidden = () => screen.queryByText('list hidden on phones') !== null
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('stays on the list until a conversation is picked, and Back returns to it', async () => {
+    respondWith([conversation])
+    render(<Chat />)
+    await waitFor(() => expect(mockApi.get).toHaveBeenCalledWith('/conversations'))
+    expect(screen.queryByTestId('thread')).toBeNull()
+    expect(listHidden()).toBe(false)
+
+    await click('open c1')
+    expect(await screen.findByTestId('thread')).toBeDefined()
+    expect(listHidden()).toBe(true)
+
+    await click('Back')
+    expect(screen.queryByTestId('thread')).toBeNull()
+    expect(listHidden()).toBe(false)
+  })
+
+  it('keeps the people list up while picking, until Next', async () => {
+    respondWith([])
+    render(<Chat />)
+    await click('toggle list')
+    await click('pick first user')
+    expect(listHidden()).toBe(false)
+
+    await click('next')
+    expect(listHidden()).toBe(true)
+
+    await click('Back')
+    expect(listHidden()).toBe(false)
   })
 })
