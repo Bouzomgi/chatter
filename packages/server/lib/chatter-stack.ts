@@ -426,14 +426,16 @@ export class ChatterStack extends Stack {
       createConversationLogs: createConversationFn.logGroup,
       accessLogs,
     })
-    // After addAlarms, so that every function exists.
-    const functions = this.node.findAll().filter((c) => c instanceof NodejsFunction)
-    addUsageMetrics(
-      this,
-      stage,
-      accessLogs,
-      functions.map((fn) => fn.logGroup)
-    )
+    if (stage === 'prod') {
+      // After addAlarms, so that every function exists.
+      const functions = this.node.findAll().filter((c) => c instanceof NodejsFunction)
+      addUsageMetrics(
+        this,
+        stage,
+        accessLogs,
+        functions.map((fn) => fn.logGroup)
+      )
+    }
 
     // --- Static client hosting ---
     // CDK only provisions these; the deploy workflow syncs the build in and invalidates.

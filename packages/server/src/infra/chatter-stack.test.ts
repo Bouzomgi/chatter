@@ -407,19 +407,18 @@ describe('ChatterStack table-name outputs', () => {
 })
 
 describe('ChatterStack alarms', () => {
-  it.each(['prod', 'staging'])('notifies the topic on any failure in %s', (stage) => {
+  const everyStage = ['5xx', 'Errors', 'Errors']
+  const prodOnly = ['DeliveryFailures', 'SocketJoinFailures', 'ThrottledRequests']
+
+  it.each([
+    ['prod', [...everyStage, ...prodOnly]],
+    ['staging', everyStage],
+  ])('notifies the topic from the alarms in %s', (stage, expected) => {
     const template = synth({ stage })
     const [topicId] = Object.keys(template.findResources('AWS::SNS::Topic'))
     const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm'))
 
-    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual([
-      '5xx',
-      'DeliveryFailures',
-      'Errors',
-      'Errors',
-      'SocketJoinFailures',
-      'ThrottledRequests',
-    ])
+    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual([...expected].sort())
     for (const { Properties } of alarms) {
       expect(Properties).toMatchObject({
         Statistic: 'Sum',
@@ -432,12 +431,16 @@ describe('ChatterStack alarms', () => {
     }
   })
 
-  it('counts the delivery failures sendMessage logs, per stage', () => {
-    synth({ stage: 'staging' }).hasResourceProperties('AWS::Logs::MetricFilter', {
+  it('counts the delivery failures sendMessage logs', () => {
+    synth({}).hasResourceProperties('AWS::Logs::MetricFilter', {
       FilterPattern: `"${DELIVERY_FAILED}"`,
       LogGroupName: { Ref: Match.stringLikeRegexp('^SendMessageFnLogs') },
-      MetricTransformations: [Match.objectLike({ MetricNamespace: 'Chatter/staging' })],
+      MetricTransformations: [Match.objectLike({ MetricNamespace: 'Chatter/prod' })],
     })
+  })
+
+  it('counts nothing from logs outside prod', () => {
+    synth({ stage: 'staging' }).resourceCountIs('AWS::Logs::MetricFilter', 0)
   })
 
   it('counts failed logins, registrations and cold starts', () => {
