@@ -71,7 +71,7 @@ export default function Login() {
           <div className="flex justify-between items-center">
             <Link
               to="/register"
-              className="text-[22px] hover:drop-shadow-[1px_1px_1px_#00a676] cursor-pointer no-underline text-inherit"
+              className="text-[22px] hover:text-[#00a676] focus-visible:text-[#00a676] cursor-pointer no-underline text-inherit"
             >
               register?
             </Link>
