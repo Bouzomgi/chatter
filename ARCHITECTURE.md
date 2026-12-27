@@ -51,6 +51,8 @@ flowchart LR
 | `packages/shared` | TypeScript types only, consumed via workspace protocol. |
 | `packages/server` | CDK app (`lib/chatter-stack.ts`) and Lambda source: `src/http/*` (REST), `src/ws/*` (WebSocket), `src/lib/*` (DynamoDB access and auth helpers), plus `bin/cleanup-e2e.ts` (removes the E2E test users from staging). |
 
+The URL says what's open in the chat, so reload and the browser's back button work: `/chat/:id` is a conversation, `/new` the people picker, and `/new/message` the first message to the people picked (phones only). From Tailwind's `md` width (768px) the list and the conversation sit side by side, and `/` opens the last or newest conversation; narrower screens show one at a time, and `/` is the list.
+
 ## Routes
 
 **HTTP API**

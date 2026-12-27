@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import Chat from './Chat.js'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
+import ChatPage from './Chat.js'
 
 // The page's own rendering: which header, empty state or loading state it
 // shows for a given conversation state. The sidebar, thread and input are
@@ -37,8 +38,12 @@ vi.mock('../components/chat/Sidebar.js', () => ({
   default: ({
     onToggleUserList,
     onTogglePendingUser,
+    onSelectConversation,
+    onStartMessage,
     users,
   }: {
+    onSelectConversation: (id: string) => void
+    onStartMessage: () => void
     onToggleUserList: () => void
     onTogglePendingUser: (u: unknown) => void
     users: unknown[]
@@ -46,11 +51,19 @@ vi.mock('../components/chat/Sidebar.js', () => ({
     <div>
       <button onClick={onToggleUserList}>toggle list</button>
       <button onClick={() => users[0] && onTogglePendingUser(users[0])}>pick first user</button>
+      <button onClick={() => onSelectConversation('c1')}>open c1</button>
+      <button onClick={onStartMessage}>next</button>
     </div>
   ),
 }))
 vi.mock('../components/chat/MessageThread.js', () => ({ default: () => <div data-testid="thread" /> }))
-vi.mock('../components/chat/MessageInput.js', () => ({ default: () => <div data-testid="input" /> }))
+vi.mock('../components/chat/MessageInput.js', () => ({
+  default: ({ onSend }: { onSend: (body: string) => void }) => (
+    <div data-testid="input">
+      <button onClick={() => onSend('hello')}>send</button>
+    </div>
+  ),
+}))
 
 function respondWith(conversations: unknown[], messages: unknown = { messages: [], hasMore: false }) {
   mockApi.get.mockImplementation((path: string) => {
@@ -69,6 +82,12 @@ afterEach(() => {
   mockApi.get.mockReset()
   mockApi.patch.mockReset()
 })
+
+const Chat = () => (
+  <MemoryRouter>
+    <ChatPage />
+  </MemoryRouter>
+)
 
 describe('Chat page', () => {
   it('prompts to select a conversation when there are none', async () => {
@@ -172,5 +191,111 @@ describe('Chat page', () => {
     expect(await screen.findByText('carol')).toBeDefined()
     expect(screen.getByTestId('input')).toBeDefined()
     expect(screen.queryByText('Online')).toBeNull() // only shown for an existing conversation
+  })
+})
+
+describe('Chat page URLs', () => {
+  function Location() {
+    const navigate = useNavigate()
+    return (
+      <>
+        <output>{useLocation().pathname}</output>
+        <button onClick={() => navigate(-1)}>browser back</button>
+      </>
+    )
+  }
+
+  const renderAt = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <ChatPage />
+        <Location />
+      </MemoryRouter>
+    )
+  const path = () => screen.getByRole('status').textContent
+  const click = (name: string) => act(async () => fireEvent.click(screen.getByRole('button', { name })))
+
+  const onPhone = () =>
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens the first conversation on a wide screen', async () => {
+    respondWith([conversation])
+    renderAt('/')
+
+    await waitFor(() => expect(path()).toBe('/chat/c1'))
+    expect(await screen.findByTestId('thread')).toBeDefined()
+  })
+
+  it('stays on the list on a phone, until a conversation is picked; back returns to it', async () => {
+    onPhone()
+    respondWith([conversation])
+    renderAt('/')
+    await waitFor(() => expect(mockApi.get).toHaveBeenCalledWith('/conversations'))
+    expect(path()).toBe('/')
+
+    await click('open c1')
+    expect(path()).toBe('/chat/c1')
+    expect(await screen.findByTestId('thread')).toBeDefined()
+
+    await click('Back')
+    expect(path()).toBe('/')
+    expect(screen.queryByTestId('thread')).toBeNull()
+  })
+
+  it("follows the browser's back button", async () => {
+    onPhone()
+    respondWith([conversation])
+    renderAt('/')
+
+    await click('toggle list')
+    expect(path()).toBe('/new')
+    await click('browser back')
+
+    expect(path()).toBe('/')
+    expect(screen.queryByText('Select one or more people to start a conversation')).toBeNull()
+  })
+
+  it('opens the conversation named in the URL', async () => {
+    onPhone()
+    respondWith([conversation])
+    renderAt('/chat/c1')
+
+    expect(await screen.findByTestId('thread')).toBeDefined()
+    await click('Back') // nothing of ours behind it, so this goes to the list rather than off the site
+    expect(path()).toBe('/')
+  })
+
+  it('goes to the list from a URL naming a conversation the user does not have', async () => {
+    onPhone()
+    respondWith([conversation])
+    renderAt('/chat/nope')
+
+    await waitFor(() => expect(path()).toBe('/'))
+  })
+
+  it('writes a first message on its own screen, then shows the conversation', async () => {
+    onPhone()
+    respondWith([])
+    mockApi.post.mockResolvedValue({ status: 201, json: () => Promise.resolve({ ...conversation, id: 'c9' }) })
+    renderAt('/')
+    await click('toggle list')
+    await click('pick first user')
+    await click('next')
+    expect(path()).toBe('/new/message')
+
+    await click('send')
+    await waitFor(() => expect(path()).toBe('/chat/c9'))
+
+    await click('browser back')
+    expect(path()).toBe('/')
+  })
+
+  it('returns to the people picker on a reload of the message screen', async () => {
+    onPhone()
+    respondWith([])
+    renderAt('/new/message')
+
+    await waitFor(() => expect(path()).toBe('/new'))
   })
 })

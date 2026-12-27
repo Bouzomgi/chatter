@@ -44,6 +44,8 @@ const baseProps = {
   onSelectConversation: vi.fn(),
   onTogglePendingUser: vi.fn(),
   onToggleUserList: vi.fn(),
+  onStartMessage: vi.fn(),
+  hiddenOnPhone: false,
 }
 
 // jsdom has no IntersectionObserver: this one reports every element as on screen.

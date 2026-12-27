@@ -52,6 +52,9 @@ async function findUserInList(page: Page, other: TestUser) {
 export async function startConversation(page: Page, other: TestUser, firstMessage: string) {
   await page.getByTestId('sidebar-toggle').click()
   await (await findUserInList(page, other)).click()
+  // Phones have a step between picking people and writing to them.
+  const next = page.getByRole('button', { name: 'next', exact: true })
+  if (await next.isVisible()) await next.click()
   await send(page, firstMessage)
   await expectSent(page, firstMessage)
 }

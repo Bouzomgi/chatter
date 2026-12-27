@@ -18,7 +18,6 @@ interface State {
   users: UserSummary[]
   usersCursor: string | null
   activeConversationId: string | null
-  savedConversationId: string | null
   pendingUsers: UserSummary[]
   showUserList: boolean
   loaded: boolean
@@ -35,10 +34,10 @@ type Action =
   | { type: 'APPEND_USERS'; users: UserSummary[]; nextCursor: string | null }
   | { type: 'SET_ACTIVE'; conversationId: string }
   | { type: 'UPSERT_CONVERSATION'; conversation: Conversation }
-  | { type: 'TOGGLE_USER_LIST' }
+  | { type: 'OPEN_USER_LIST' }
+  | { type: 'CLOSE_CONVERSATION' }
   | { type: 'TOGGLE_PENDING_USER'; user: UserSummary }
   | { type: 'PREVIEW_CONVERSATION'; conversationId: string | null }
-  | { type: 'CLEAR_PENDING_USERS' }
   | { type: 'MARK_UNREAD'; conversationId: string }
   | { type: 'MARK_READ'; conversationId: string }
 
@@ -146,7 +145,6 @@ function reducer(state: State, action: Action): State {
         activeConversationId: action.conversationId,
         showUserList: false,
         pendingUsers: [],
-        savedConversationId: null,
       }
     case 'UPSERT_CONVERSATION': {
       const exists = state.conversations.some((c) => c.id === action.conversation.id)
@@ -159,27 +157,12 @@ function reducer(state: State, action: Action): State {
         activeConversationId: action.conversation.id,
         showUserList: false,
         pendingUsers: [],
-        savedConversationId: null,
       }
     }
-    case 'TOGGLE_USER_LIST':
-      if (!state.showUserList) {
-        return {
-          ...state,
-          showUserList: true,
-          pendingUsers: [],
-          savedConversationId: state.activeConversationId,
-          activeConversationId: null,
-        }
-      } else {
-        return {
-          ...state,
-          showUserList: false,
-          pendingUsers: [],
-          activeConversationId: state.savedConversationId,
-          savedConversationId: null,
-        }
-      }
+    case 'OPEN_USER_LIST':
+      return { ...state, showUserList: true, pendingUsers: [], activeConversationId: null }
+    case 'CLOSE_CONVERSATION':
+      return { ...state, showUserList: false, pendingUsers: [], activeConversationId: null }
     case 'TOGGLE_PENDING_USER': {
       const exists = state.pendingUsers.some((u) => u.id === action.user.id)
       return {
@@ -191,8 +174,6 @@ function reducer(state: State, action: Action): State {
     }
     case 'PREVIEW_CONVERSATION':
       return { ...state, activeConversationId: action.conversationId }
-    case 'CLEAR_PENDING_USERS':
-      return { ...state, pendingUsers: [] }
     case 'MARK_UNREAD':
       return {
         ...state,
@@ -218,7 +199,6 @@ const initialState: State = {
   users: [],
   usersCursor: null,
   activeConversationId: null,
-  savedConversationId: null,
   pendingUsers: [],
   showUserList: false,
   loaded: false,
@@ -229,7 +209,6 @@ export function useChat() {
   const { setActiveConversationId } = useSocket()
   const [state, dispatch] = useReducer(reducer, initialState)
   const activeConvRef = useRef<string | null>(null)
-  const hasAutoSelectedRef = useRef(false)
   const userRef = useRef(user)
   // Readable from the socket handler below, which is set up once and would see a stale list.
   const knownConversationIdsRef = useRef(new Set<string>())
@@ -241,15 +220,6 @@ export function useChat() {
   useEffect(() => {
     userRef.current = user
   }, [user])
-
-  // Auto-select the first conversation once; the ref stops it re-selecting after the user navigates away.
-  useEffect(() => {
-    if (!hasAutoSelectedRef.current && state.conversations.length > 0 && state.activeConversationId === null) {
-      hasAutoSelectedRef.current = true
-      selectConversation(state.conversations[0].id)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.conversations])
 
   useEffect(() => {
     function fetchFirstPage() {
@@ -319,6 +289,12 @@ export function useChat() {
     if (!state.messages[id]) {
       await loadHistory(id)
     }
+  }
+
+  function closeConversation() {
+    dispatch({ type: 'CLOSE_CONVERSATION' })
+    activeConvRef.current = null
+    setActiveConversationId(null)
   }
 
   async function loadHistory(id: string) {
@@ -406,14 +382,17 @@ export function useChat() {
     }
   }
 
-  async function handleToggleUserList() {
-    if (!state.showUserList && state.users.length === 0) {
+  async function openUserList() {
+    dispatch({ type: 'OPEN_USER_LIST' })
+    activeConvRef.current = null
+    setActiveConversationId(null)
+    if (state.users.length === 0) {
       const page: UserPage = await api.get('/users').then((r) => r.json())
       dispatch({ type: 'SET_USERS', users: page.users, nextCursor: page.nextCursor })
     }
-    dispatch({ type: 'TOGGLE_USER_LIST' })
   }
 
+  // Resolves to the conversation's id when this message started one.
   async function sendMessage(body: string) {
     if (state.pendingUsers.length > 0) {
       const res = await api.post('/conversations', { participantIds: state.pendingUsers.map((u) => u.id) })
@@ -433,7 +412,7 @@ export function useChat() {
       setActiveConversationId(conversation.id)
       // The server echoes the sender's own message back, so it arrives via message:new.
       socket.sendMessage(conversation.id, body)
-      return
+      return conversation.id
     }
     const id = state.activeConversationId
     if (!id) return
@@ -461,7 +440,8 @@ export function useChat() {
     retryHistory,
     loadMore,
     togglePendingUser,
-    handleToggleUserList,
+    openUserList,
+    closeConversation,
     sendMessage,
     loadMoreConversations,
     loadMoreUsers,
