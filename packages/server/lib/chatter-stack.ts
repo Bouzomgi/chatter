@@ -428,16 +428,14 @@ export class ChatterStack extends Stack {
       createConversationLogs: createConversationFn.logGroup,
       accessLogs,
     })
-    if (stage === 'prod') {
-      // After addAlarms, so that every function exists.
-      const functions = this.node.findAll().filter((c) => c instanceof NodejsFunction)
-      addUsageMetrics(
-        this,
-        stage,
-        accessLogs,
-        functions.map((fn) => fn.logGroup)
-      )
-    }
+    // After addAlarms, so that every function exists.
+    const functions = this.node.findAll().filter((c) => c instanceof NodejsFunction)
+    addUsageMetrics(
+      this,
+      stage,
+      accessLogs,
+      functions.map((fn) => fn.logGroup)
+    )
 
     // --- Static client hosting ---
     // CDK only provisions these; the deploy workflow syncs the build in and invalidates.
@@ -567,9 +565,9 @@ export class ChatterStack extends Stack {
     // Added after the usage metrics, so its cold starts aren't counted with users'.
     if (stage === 'prod') {
       addHealthCheck(this, `https://${props.domainName ?? distribution.distributionDomainName}`, alarmOn)
-      // Last, so that it lists every alarm.
-      addDashboard(this, { stage, alarms, httpApi, sendMessageFn })
     }
+    // After the health check, so that it lists every alarm.
+    addDashboard(this, { stage, alarms, httpApi, sendMessageFn })
 
     // --- Outputs ---
     // The deploy workflow and smoke tests read these.

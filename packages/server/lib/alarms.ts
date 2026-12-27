@@ -30,8 +30,8 @@ interface AlarmTargets {
 }
 
 /**
- * Alarms for "people can't log in, register, send or receive". The ones on AWS's own metrics
- * exist in every stage, so a PR's staging deploy proves they work. A stage posts to Discord only once its
+ * Alarms for "people can't log in, register, send or receive". Every stage gets them, so a
+ * PR's staging deploy proves they work. A stage posts to Discord only once its
  * webhook URL is in SSM; the URL is a secret, so it never lives in the repo.
  *
  * Returns a way to add alarms on the same topic, and the list of those added.
@@ -80,33 +80,29 @@ export function addAlarms(scope: Construct, targets: AlarmTargets): { alarmOn: A
   alarmOn('SendMessageErrorsAlarm', 'sendMessage failed', sendMessageFn.metricErrors({ period }))
   alarmOn('OnConnectErrorsAlarm', 'Opening a WebSocket failed', onConnectFn.metricErrors({ period }))
 
-  // Custom metrics and alarms cost money past CloudWatch's free 10 of each, so
-  // the ones counted from logs exist only where someone is told about them.
-  if (stage === 'prod') {
-    // These two are logged and skipped rather than erroring, so count their log lines.
-    const logged = (id: string, name: string, logGroup: ILogGroup, line: string) =>
-      countLines(scope, id, stage, name, logGroup, FilterPattern.literal(`"${line}"`))
-    alarmOn(
-      'DeliveryFailuresAlarm',
-      'A message was saved but not delivered live',
-      logged('DeliveryFailureFilter', 'DeliveryFailures', sendMessageLogs, DELIVERY_FAILED)
-    )
-    alarmOn(
-      'SocketJoinFailuresAlarm',
-      'A new conversation will not update live until reload',
-      logged('SocketJoinFailureFilter', 'SocketJoinFailures', createConversationLogs, SOCKET_JOIN_FAILED)
-    )
+  // These two are logged and skipped rather than erroring, so count their log lines.
+  const logged = (id: string, name: string, logGroup: ILogGroup, line: string) =>
+    countLines(scope, id, stage, name, logGroup, FilterPattern.literal(`"${line}"`))
+  alarmOn(
+    'DeliveryFailuresAlarm',
+    'A message was saved but not delivered live',
+    logged('DeliveryFailureFilter', 'DeliveryFailures', sendMessageLogs, DELIVERY_FAILED)
+  )
+  alarmOn(
+    'SocketJoinFailuresAlarm',
+    'A new conversation will not update live until reload',
+    logged('SocketJoinFailureFilter', 'SocketJoinFailures', createConversationLogs, SOCKET_JOIN_FAILED)
+  )
 
-    // Throttles are shared by everyone, so a flood can lock out real users. One
-    // rejected request isn't worth a message; a run of them is.
-    const throttled = FilterPattern.stringValue('$.status', '=', '429')
-    alarmOn(
-      'ThrottledRequestsAlarm',
-      'Requests are being rate limited (429)',
-      countLines(scope, 'ThrottledRequestFilter', stage, 'ThrottledRequests', accessLogs, throttled),
-      10
-    )
-  }
+  // Throttles are shared by everyone, so a flood can lock out real users. One
+  // rejected request isn't worth a message; a run of them is.
+  const throttled = FilterPattern.stringValue('$.status', '=', '429')
+  alarmOn(
+    'ThrottledRequestsAlarm',
+    'Requests are being rate limited (429)',
+    countLines(scope, 'ThrottledRequestFilter', stage, 'ThrottledRequests', accessLogs, throttled),
+    10
+  )
 
   new CfnOutput(scope, 'AlarmTopicArn', { value: topic.topicArn })
   return { alarmOn, alarms }

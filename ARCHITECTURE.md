@@ -186,15 +186,15 @@ Each Lambda logs to its own group, and the HTTP API writes one access log line p
 
 ## Metrics
 
-Besides what AWS counts by itself, prod counts log lines into `Chatter/prod` (`lib/metrics.ts`): `DeliveryFailures`, `SocketJoinFailures`, `ThrottledRequests`, `SuccessfulLogins`, `FailedLogins`, `Registrations` and `ColdStarts` (all functions together). The last four have no alarm. Staging has none of these, or their alarms: that keeps the account within CloudWatch's free 10 custom metrics and 10 alarms. A change to them is checked by the unit tests; to try one on staging, enable it there for that PR.
+Besides what AWS counts by itself, log lines are counted into `Chatter/<stage>` (`lib/metrics.ts`): `DeliveryFailures`, `SocketJoinFailures`, `ThrottledRequests`, `SuccessfulLogins`, `FailedLogins`, `Registrations` and `ColdStarts` (all functions together). The last four have no alarm. Both stages have them, which puts the account past CloudWatch's free 10 custom metrics and 10 alarms: up to about $1.50 a month.
 
 ## Dashboard
 
-Prod has one CloudWatch dashboard, `Chatter-prod` (`lib/dashboard.ts`): alarm status, logins, new accounts, REST traffic and latency, messages, and rate limits and cold starts, over the last 7 days by default.
+Each stage has a CloudWatch dashboard, `Chatter-<stage>` (`lib/dashboard.ts`), showing alarm status, logins, new accounts, REST traffic and latency, messages, and rate limits and cold starts, over the last 7 days by default.
 
 ## Alarms
 
-`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, an `$connect` error, a message that was saved but couldn't be delivered live, or open sockets that couldn't join a new conversation (the last two counted from the functions' logs). Ten rate-limited (429) requests in 5 minutes also raise one. Those two and the 429 alarm exist only in prod (see Metrics), as does the health check's. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
+`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, an `$connect` error, a message that was saved but couldn't be delivered live, or open sockets that couldn't join a new conversation (the last two counted from the functions' logs). Ten rate-limited (429) requests in 5 minutes also raise one. The health check's alarm (below) is prod only. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
 
 A Lambda subscribed to the topic (`src/alarms/notifyDiscord.ts`) posts each alarm to a Discord webhook. It reads the URL from the SSM SecureString `/chatter/<stage>/discord-webhook`, and does nothing if there isn't one, so only prod has it. The URL lets anyone post to the channel, so it's created by hand and never committed: `aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/prod/discord-webhook --value <url>`. No redeploy is needed after creating or changing it. If Discord is down the alarm is retried twice and then dropped; nothing watches this function itself.
 
