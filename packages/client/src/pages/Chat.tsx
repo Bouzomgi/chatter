@@ -51,7 +51,7 @@ export default function Chat() {
 
       <div className="flex flex-col flex-1 overflow-hidden">
         {state.showUserList && pendingUsers.length === 0 ? (
-          <div className="flex-1 flex items-center justify-center text-gray-400 text-[15px]">
+          <div className="flex-1 flex items-center justify-center px-4 text-center text-balance text-gray-400 text-[15px]">
             Select one or more people to start a conversation
           </div>
         ) : participants.length > 0 ? (
@@ -67,7 +67,7 @@ export default function Chat() {
                 <div
                   data-testid="messages-error"
                   role="alert"
-                  className="flex-1 flex flex-col items-center justify-center gap-3 text-[18px]"
+                  className="flex-1 flex flex-col items-center justify-center gap-3 px-4 text-center text-[18px]"
                 >
                   <span>Could not load messages</span>
                   <button
@@ -97,7 +97,9 @@ export default function Chat() {
             <MessageInput onSend={sendMessage} />
           </>
         ) : state.loaded ? (
-          <div className="flex-1 flex items-center justify-center text-gray-400 text-[18px]">select a conversation</div>
+          <div className="flex-1 flex items-center justify-center px-4 text-center text-balance text-gray-400 text-[18px]">
+            select a conversation
+          </div>
         ) : null}
       </div>
     </div>
