@@ -91,6 +91,44 @@ describe('sendMessage handler', () => {
     expect(byUser['user-2'].ExpressionAttributeValues![':message']).toMatchObject({ body: 'hello', senderId: 'user-1' })
   })
 
+  // A client that gets a message for a conversation it doesn't know refetches
+  // its list at once, so the conversation has to be listable by then.
+  it('records the message on the conversation before pushing it to anyone', async () => {
+    const events: string[] = []
+    ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
+    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: {} })
+    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [] })
+    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Items: [{ userId: 'user-1' }] })
+    ddbMock.on(PutCommand).resolves({})
+    ddbMock.on(UpdateCommand).callsFake(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      events.push('recorded')
+      return {}
+    })
+    apiGwMock.on(PostToConnectionCommand).callsFake(() => {
+      events.push('pushed')
+      return {}
+    })
+
+    await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
+
+    expect(events).toEqual(['recorded', 'pushed'])
+  })
+
+  it('still pushes the saved message when recording it fails, then reports the failure', async () => {
+    ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
+    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: {} })
+    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [] })
+    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).rejects(new Error('boom'))
+    ddbMock.on(PutCommand).resolves({})
+    apiGwMock.on(PostToConnectionCommand).resolves({})
+
+    await expect(
+      handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
+    ).rejects.toThrow('boom')
+    expect(apiGwMock.commandCalls(PostToConnectionCommand)).toHaveLength(1)
+  })
+
   it('drops a stale connection that has gone away', async () => {
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
     ddbMock

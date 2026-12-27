@@ -37,7 +37,9 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   const connectionId = event.requestContext.connectionId
 
   const senderId = await getConnectionUser(connectionId)
+  // The client gets no reply to a refused send, so log why it went unanswered.
   if (!senderId) {
+    console.warn('refused message: unknown connection', connectionId)
     return { statusCode: 401, body: 'Unauthorized' }
   }
 
@@ -48,14 +50,19 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   const { conversationId, body } = parsed.data
 
   if (!(await isParticipant(conversationId, senderId))) {
+    console.warn('refused message: not a participant', connectionId)
     return { statusCode: 403, body: 'not a participant' }
   }
 
   const message = await createMessage(conversationId, senderId, body)
-  await Promise.all([
-    recordMessage(message),
-    broadcast(managementClientFor(event), conversationId, connectionId, message),
-  ])
+  // Recorded first: a client that doesn't know this conversation refetches its
+  // list as soon as the push arrives, and the list only has recorded ones. A
+  // failure to record still pushes, since the message itself is saved.
+  try {
+    await recordMessage(message)
+  } finally {
+    await broadcast(managementClientFor(event), conversationId, connectionId, message)
+  }
 
   return { statusCode: 200, body: 'sent' }
 }
@@ -85,6 +92,7 @@ async function broadcast(
       await client.send(new PostToConnectionCommand({ ConnectionId: connectionId, Data: data }))
     } catch (err) {
       if (err instanceof GoneException) {
+        console.warn('dropped a closed connection', connectionId, { isSender: connectionId === senderConnectionId })
         await Promise.all([leaveConversation(conversationId, connectionId), forgetConnectionUser(connectionId)])
         return
       }

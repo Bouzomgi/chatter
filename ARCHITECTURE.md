@@ -146,20 +146,18 @@ sequenceDiagram
     L->>D: ConnectionUsers: connectionId → senderId
     L->>D: Participants: is sender a member?
     L->>D: Messages: put
-    par
-        L->>D: Participants: mark unread for everyone else
-    and
-        L->>D: Connections: query listeners for conversation
-        L->>W: postToConnection (each listener + sender)
-        W-->>A: message:new
-        W-->>B: message:new
-    end
+    L->>D: Participants: record latest message, mark unread for everyone else
+    L->>D: Connections: query listeners for conversation
+    L->>W: postToConnection (each listener + sender)
+    W-->>A: message:new
+    W-->>B: message:new
     Note over L,D: A 410 (stale connection) deletes that<br/>connection from Connections and ConnectionUsers
 ```
 
 Details worth knowing:
 
 - Input is validated with zod: `body` is 1–4000 characters after trimming.
+- The message is recorded on the conversation before it's pushed. The conversation list only has recorded conversations, and a client that receives a message for one it doesn't know refetches that list at once.
 - The sender's own connection is always included in the fan-out. `$connect` only joins conversations that existed when the socket opened, so a brand-new conversation has no `Connections` rows yet.
 - Connections that closed without a clean `$disconnect` are discovered lazily, when `postToConnection` returns `GoneException`, and cleaned up then. Any other delivery error for one recipient is logged and skipped, so one bad connection never blocks the rest.
 - The management API client is built per invocation because the domain and stage are only known from the event.
