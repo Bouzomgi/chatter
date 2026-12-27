@@ -489,8 +489,8 @@ describe('ChatterStack alarms', () => {
   })
 })
 
-describe('ChatterStack connection table expiry', () => {
-  it.each(['ConnectionsTable', 'ConnectionUsersTable', 'UserConnectionsTable'])(
+describe('ChatterStack table expiry', () => {
+  it.each(['ConnectionsTable', 'ConnectionUsersTable', 'UserConnectionsTable', 'LoginAttemptsTable'])(
     'sweeps expired rows from %s',
     (prefix) => {
       const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(([id]) =>
@@ -504,7 +504,7 @@ describe('ChatterStack connection table expiry', () => {
 
   it('does not expire the data tables', () => {
     const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(
-      ([id]) => !id.startsWith('Connection') && !id.startsWith('UserConnections')
+      ([id]) => !/^(Connection|UserConnections|LoginAttempts)/.test(id)
     )
 
     expect(tables.length).toBeGreaterThan(0)

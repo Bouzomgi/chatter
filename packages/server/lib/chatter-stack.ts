@@ -88,6 +88,13 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'username', type: dynamodb.AttributeType.STRING },
     })
 
+    // Wrong-password counts per username (src/lib/loginAttempts.ts), gone within minutes.
+    const loginAttemptsTable = new dynamodb.Table(this, 'LoginAttemptsTable', {
+      ...ephemeralDefaults,
+      partitionKey: { name: 'username', type: dynamodb.AttributeType.STRING },
+      timeToLiveAttribute: 'expiresAt',
+    })
+
     const participantsTable = new dynamodb.Table(this, 'ParticipantsTable', {
       ...tableDefaults,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
@@ -230,6 +237,8 @@ export class ChatterStack extends Stack {
 
     usersTable.grantReadData(loginFn)
     usersByUsernameTable.grantReadData(loginFn)
+    loginFn.addEnvironment('LOGIN_ATTEMPTS_TABLE', loginAttemptsTable.tableName)
+    loginAttemptsTable.grantWriteData(loginFn)
 
     usersTable.grantReadData(meFn)
     // wsTicketFn only signs a token, so needs no table access.
