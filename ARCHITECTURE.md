@@ -186,7 +186,7 @@ Each Lambda logs to its own group, and the HTTP API writes one access log line p
 
 ## Metrics
 
-Besides what AWS counts by itself, prod counts log lines into `Chatter/prod` (`lib/metrics.ts`): `DeliveryFailures`, `SocketJoinFailures`, `ThrottledRequests`, `FailedLogins`, `Registrations` and `ColdStarts` (all functions together). The last three have no alarm. Staging has none of these, or their alarms: that keeps the account within CloudWatch's free 10 custom metrics and 10 alarms. A change to them is checked by the unit tests; to try one on staging, enable it there for that PR.
+Besides what AWS counts by itself, prod counts log lines into `Chatter/prod` (`lib/metrics.ts`): `DeliveryFailures`, `SocketJoinFailures`, `ThrottledRequests`, `SuccessfulLogins`, `FailedLogins`, `Registrations` and `ColdStarts` (all functions together). The last four have no alarm. Staging has none of these, or their alarms: that keeps the account within CloudWatch's free 10 custom metrics and 10 alarms. A change to them is checked by the unit tests; to try one on staging, enable it there for that PR.
 
 ## Alarms
 

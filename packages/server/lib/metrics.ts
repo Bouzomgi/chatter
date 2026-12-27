@@ -34,6 +34,7 @@ export function addUsageMetrics(
       FilterPattern.stringValue('$.status', '=', status)
     )
 
+  countLines(scope, 'SuccessfulLoginFilter', stage, 'SuccessfulLogins', accessLogs, request('POST /auth/login', '200'))
   countLines(scope, 'FailedLoginFilter', stage, 'FailedLogins', accessLogs, request('POST /auth/login', '401'))
   countLines(scope, 'RegistrationFilter', stage, 'Registrations', accessLogs, request('POST /auth/register', '201'))
 
