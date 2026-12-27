@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
 import bcrypt from 'bcryptjs'
-import { GetCommand } from '@aws-sdk/lib-dynamodb'
+import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb'
+import { DeleteCommand, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { ddb } from '../../lib/dynamo.js'
 import { fakeEvent } from '../../test/fakeEvent.js'
 import { handler } from './login.js'
@@ -59,6 +60,28 @@ describe('login handler', () => {
 
     expect(unknown).toMatchObject({ statusCode: 401 })
     expect(unknown).toEqual(wrong)
+  })
+
+  it('clears the count of attempts on success, but not on a wrong password', async () => {
+    ddbMock.on(GetCommand, { TableName: 'UsersByUsernameTableTest' }).resolves({ Item: { userId: USER.userId } })
+    ddbMock.on(GetCommand, { TableName: 'UsersTableTest' }).resolves({ Item: USER })
+
+    await login({ username: 'alice', password: 'wrong' })
+    expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(0)
+
+    await login({ username: 'alice', password: 'hunter2' })
+    expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(1)
+  })
+
+  it('refuses a locked username with 429, even with the right password', async () => {
+    const locked = new ConditionalCheckFailedException({ message: 'no', $metadata: {} })
+    ddbMock.on(UpdateCommand).rejects(locked)
+    ddbMock.on(PutCommand).rejects(locked)
+
+    const result = await login({ username: 'alice', password: 'hunter2' })
+
+    expect(result).toMatchObject({ statusCode: 429 })
+    expect(ddbMock.commandCalls(GetCommand)).toHaveLength(0)
   })
 
   it('does not accept an email as the username', async () => {

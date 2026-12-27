@@ -94,12 +94,12 @@ export function addAlarms(scope: Construct, targets: AlarmTargets): { alarmOn: A
     logged('SocketJoinFailureFilter', 'SocketJoinFailures', createConversationLogs, SOCKET_JOIN_FAILED)
   )
 
-  // Throttles are shared by everyone, so a flood can lock out real users. One
-  // rejected request isn't worth a message; a run of them is.
+  // A 429 is an API throttle, which is shared by everyone and so can lock out
+  // real users, or a locked username. One isn't worth a message; a run of them is.
   const throttled = FilterPattern.stringValue('$.status', '=', '429')
   alarmOn(
     'ThrottledRequestsAlarm',
-    'Requests are being rate limited (429)',
+    'Requests are being rate limited, or a login is locked (429)',
     countLines(scope, 'ThrottledRequestFilter', stage, 'ThrottledRequests', accessLogs, throttled),
     10
   )

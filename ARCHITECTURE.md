@@ -105,18 +105,20 @@ sequenceDiagram
 
 - **Session:** a 7-day HS256 JWT in an httpOnly cookie, verified by `withAuth` on every protected REST route. Logout only clears the cookie in that browser; the server keeps no session list, so a copied token stays valid until it expires (a deliberate tradeoff for now). The client can't read the cookie, so it keeps a `chatter:session` flag in `localStorage` while logged in; without the flag, the login and register pages render without waiting for `/auth/me`.
 - **WebSocket ticket:** a 60-second JWT fetched immediately before connecting and passed as a query param. It's short-lived because URLs end up in logs and history. It carries `aud: 'ws'`, so it can't be used as a session token, and a session token can't open a socket. It isn't single-use: it can be replayed until it expires.
+- **Login lockout:** 10 wrong passwords for one username lock it for 15 minutes (429), even against the right password. A successful login resets the count, and usernames with no account are counted the same way. The catch: anyone who knows a username can lock its owner out on purpose.
 - **Per-message auth:** after `$connect`, the socket has no token. `sendMessage` identifies the sender by looking up `connectionId` in `ConnectionUsers`.
 - Both JWTs are signed with the same secret, kept in an SSM SecureString per stage (`/chatter/<stage>/jwt-secret`). Lambdas get only the parameter's name and read the value once at cold start (top-level await, so the functions are bundled as ES modules); it never appears in the CloudFormation template or function config.
 
 ## Data model
 
-Ten tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
+Eleven tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
 
 | Table | Key | Purpose |
 |---|---|---|
 | `Users` | `userId` | User records. GSI `ByUsernameIndex` (`listKey` + `usernameLower`) lists every user alphabetically: all rows share one `listKey`, which is fine for a list this small written only at registration |
 | `UsersByEmail` | `email` | Uniqueness guard. Written in the same transaction as `Users`. |
 | `UsersByUsername` | `username` | Uniqueness guard and login lookup (login is by username). |
+| `LoginAttempts` | `username` | Wrong-password count per username, expiring 15 minutes after the last one (TTL) |
 | `Conversations` | `conversationId` | Conversation metadata |
 | `ConversationsByKey` | `participantSetKey` | Uniqueness guard: "does a conversation with exactly this set of people already exist?" |
 | `Participants` | `conversationId` + `userId` | Membership and unread state, plus a copy of the conversation's latest message (`latestMessage`, `lastActivityAt`) and its creation time. GSI `ByUserIndex` (`userId` + `conversationId`, keys only) answers "which conversations is this user in?"; GSI `ByActivityIndex` (`userId` + `lastActivityAt`) lists a user's conversations newest first, and leaves out conversations with no messages |

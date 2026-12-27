@@ -3,11 +3,13 @@ import { z } from 'zod'
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
 import { issueToken, tokenCookie } from '../../lib/auth.js'
 import { json, parseJsonBody } from '../../lib/http.js'
+import { clearLoginAttempts, recordLoginAttempt } from '../../lib/loginAttempts.js'
 import { getUserByUsername, toPublicUser } from '../../lib/users.js'
 
 const loginSchema = z.object({
   // Usernames are unique case-insensitively, so any casing finds the account.
-  username: z.string().trim().min(1),
+  // The maximum is only there to keep the value usable as a DynamoDB key.
+  username: z.string().trim().min(1).max(256),
   password: z.string().min(1),
 })
 
@@ -18,6 +20,10 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   }
   const { username, password } = parsed.data
 
+  if (!(await recordLoginAttempt(username))) {
+    return json(429, { error: 'Too many attempts, try again in 15 minutes' })
+  }
+
   // Same answer whether the account is missing or the password is wrong, so
   // login can't be used to find out which usernames exist.
   const user = await getUserByUsername(username)
@@ -25,5 +31,6 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     return json(401, { error: 'Invalid credentials' })
   }
 
+  await clearLoginAttempts(username)
   return json(200, toPublicUser(user), [tokenCookie(issueToken(user.userId))])
 }
