@@ -52,8 +52,8 @@ export default function Register() {
   }
 
   return (
-    <div className="flex items-center justify-center h-full" style={{ width: '100vw' }}>
-      <div className="bg-[#e0d0c180] rounded-3xl w-[30%] min-w-[320px] flex flex-col justify-between gap-4 px-[3%] py-[2%]">
+    <div className="flex h-full w-full overflow-y-auto p-4">
+      <div className="m-auto flex w-full max-w-[420px] flex-col justify-between gap-4 rounded-3xl bg-[#e0d0c180] px-6 py-4 lg:w-[30%] lg:max-w-none lg:min-w-[320px] lg:px-[3%] lg:py-[2%]">
         <h1 className="text-[50px] font-normal text-center m-0">sign up</h1>
         <form
           className="flex flex-col gap-4"

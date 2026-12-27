@@ -79,13 +79,13 @@ describe('Header', () => {
     mockPathname = '/settings'
     render(<Header />)
     const link = screen.getByText('settings') as HTMLElement
-    expect(link.style.color).toBe('white')
+    expect(link.classList).toContain('text-white')
   })
 
-  it('settings link has no color override when not on /settings', () => {
+  it('settings link is black when not on /settings', () => {
     mockPathname = '/'
     render(<Header />)
     const link = screen.getByText('settings') as HTMLElement
-    expect(link.style.color).toBe('')
+    expect(link.classList).toContain('text-black')
   })
 })

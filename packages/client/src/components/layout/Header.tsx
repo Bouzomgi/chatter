@@ -3,6 +3,8 @@ import { useAuth } from '../../context/auth.js'
 import { API_BASE_URL } from '../../lib/config.js'
 import BuildLabel from './BuildLabel.js'
 
+const ACTION = 'cursor-pointer no-underline hover:text-white'
+
 export default function Header() {
   const { user, setUser } = useAuth()
   const navigate = useNavigate()
@@ -17,19 +19,7 @@ export default function Header() {
   }
 
   return (
-    <header
-      style={{
-        backgroundColor: '#00a676',
-        width: '100%',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: '0 25px',
-        boxSizing: 'border-box',
-        flexShrink: 0,
-        position: 'relative',
-      }}
-    >
+    <header className="relative flex w-full shrink-0 items-center justify-between bg-[#00a676] px-4 md:px-[25px]">
       <h1
         role="button"
         tabIndex={0}
@@ -41,25 +31,16 @@ export default function Header() {
             navigate('/')
           }
         }}
-        style={{
-          color: 'white',
-          fontSize: '75px',
-          fontWeight: 400,
-          cursor: 'pointer',
-          margin: 0,
-          lineHeight: '65%',
-          paddingTop: '35px',
-          paddingBottom: '10px',
-        }}
+        className="m-0 cursor-pointer pt-[22px] pb-2 text-[40px] leading-[0.65] font-normal text-white md:pt-[35px] md:pb-[10px] md:text-[75px]"
       >
         chatter
       </h1>
       {user && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-          <Link to="/settings" className="header-action" style={{ color: onSettings ? 'white' : undefined }}>
+        <div className="flex items-center gap-3 text-[20px] md:gap-6 md:text-[30px]">
+          <Link to="/settings" className={`${ACTION} ${onSettings ? 'text-white' : 'text-black'}`}>
             settings
           </Link>
-          <button className="header-action" onClick={logout}>
+          <button className={`${ACTION} text-black`} onClick={logout}>
             log out
           </button>
         </div>
