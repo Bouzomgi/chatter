@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { App } from 'aws-cdk-lib'
 import { Match, Template } from 'aws-cdk-lib/assertions'
 import { ChatterStack } from '../../lib/chatter-stack.js'
+import { DELIVERY_FAILED } from '../lib/logMessages.js'
 
 // Skip esbuild bundling of the Lambda handlers: slow, and irrelevant here.
 function synth(props: { domainName?: string; zoneName?: string; stage?: string; region?: string }) {
@@ -406,22 +407,51 @@ describe('ChatterStack table-name outputs', () => {
 })
 
 describe('ChatterStack alarms', () => {
-  it.each(['prod', 'staging'])('notifies the topic on any failure in %s', (stage) => {
+  const everyStage = ['5xx', 'Errors', 'Errors']
+  const prodOnly = ['DeliveryFailures', 'SocketJoinFailures', 'ThrottledRequests']
+
+  it.each([
+    ['prod', [...everyStage, ...prodOnly]],
+    ['staging', everyStage],
+  ])('notifies the topic from the alarms in %s', (stage, expected) => {
     const template = synth({ stage })
     const [topicId] = Object.keys(template.findResources('AWS::SNS::Topic'))
     const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm'))
 
-    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual(['5xx', 'Errors', 'Errors'])
+    expect(alarms.map((a) => a.Properties.MetricName).sort()).toEqual([...expected].sort())
     for (const { Properties } of alarms) {
       expect(Properties).toMatchObject({
         Statistic: 'Sum',
         Period: 300,
-        Threshold: 1,
+        Threshold: Properties.MetricName === 'ThrottledRequests' ? 10 : 1,
         EvaluationPeriods: 1,
         TreatMissingData: 'notBreaching',
         AlarmActions: [{ Ref: topicId }],
       })
     }
+  })
+
+  it('counts the delivery failures sendMessage logs', () => {
+    synth({}).hasResourceProperties('AWS::Logs::MetricFilter', {
+      FilterPattern: `"${DELIVERY_FAILED}"`,
+      LogGroupName: { Ref: Match.stringLikeRegexp('^SendMessageFnLogs') },
+      MetricTransformations: [Match.objectLike({ MetricNamespace: 'Chatter/prod' })],
+    })
+  })
+
+  it('counts nothing from logs outside prod', () => {
+    synth({ stage: 'staging' }).resourceCountIs('AWS::Logs::MetricFilter', 0)
+  })
+
+  it('counts failed logins, registrations and cold starts', () => {
+    const template = synth({})
+    const names = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
+      (f) => f.Properties.MetricTransformations[0].MetricName
+    )
+    const functions = template.findResources('AWS::Lambda::Function', { Properties: { Architectures: ['arm64'] } })
+
+    expect(names).toEqual(expect.arrayContaining(['FailedLogins', 'Registrations']))
+    expect(names.filter((n) => n === 'ColdStarts')).toHaveLength(Object.keys(functions).length)
   })
 
   it.each(['prod', 'staging'])("posts to Discord using %s's own webhook parameter", (stage) => {

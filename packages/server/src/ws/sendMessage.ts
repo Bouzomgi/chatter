@@ -13,6 +13,7 @@ import {
 } from '../lib/connections.js'
 import { forEachLimited } from '../lib/dynamo.js'
 import { parseJsonBody } from '../lib/http.js'
+import { DELIVERY_FAILED } from '../lib/logMessages.js'
 import { createMessage } from '../lib/messages.js'
 import { isParticipant, recordMessage } from '../lib/participants.js'
 
@@ -87,7 +88,7 @@ async function broadcast(
         await Promise.all([leaveConversation(conversationId, connectionId), forgetConnectionUser(connectionId)])
         return
       }
-      console.error('could not deliver message to connection', connectionId, err)
+      console.error(DELIVERY_FAILED, connectionId, err)
     }
   })
 }

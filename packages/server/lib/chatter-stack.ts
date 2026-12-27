@@ -16,6 +16,7 @@ import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations'
 import { addAlarms } from './alarms.js'
 import { expiringLogGroup } from './logs.js'
+import { addUsageMetrics } from './metrics.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -270,10 +271,11 @@ export class ChatterStack extends Stack {
       'POST /auth/register': { ThrottlingRateLimit: 2, ThrottlingBurstLimit: 10 },
     }
 
+    const accessLogs = expiringLogGroup(this, 'HttpApiAccessLogs')
     // One line per request, to find which route failed or was slow. Only the route
     // pattern is logged: no paths, query strings, IP addresses or user details.
     stageSettings.accessLogSettings = {
-      destinationArn: expiringLogGroup(this, 'HttpApiAccessLogs').logGroupArn,
+      destinationArn: accessLogs.logGroupArn,
       format: JSON.stringify({
         time: '$context.requestTime',
         requestId: '$context.requestId',
@@ -415,7 +417,25 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
     })
 
-    addAlarms(this, { stage, httpApi, sendMessageFn, onConnectFn })
+    addAlarms(this, {
+      stage,
+      httpApi,
+      sendMessageFn,
+      sendMessageLogs: sendMessageFn.logGroup,
+      onConnectFn,
+      createConversationLogs: createConversationFn.logGroup,
+      accessLogs,
+    })
+    if (stage === 'prod') {
+      // After addAlarms, so that every function exists.
+      const functions = this.node.findAll().filter((c) => c instanceof NodejsFunction)
+      addUsageMetrics(
+        this,
+        stage,
+        accessLogs,
+        functions.map((fn) => fn.logGroup)
+      )
+    }
 
     // --- Static client hosting ---
     // CDK only provisions these; the deploy workflow syncs the build in and invalidates.

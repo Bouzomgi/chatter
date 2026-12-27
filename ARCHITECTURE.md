@@ -184,15 +184,19 @@ flowchart LR
 
 Each Lambda logs to its own group, and the HTTP API writes one access log line per request (route, status, latency, and the Lambda request ID to find the matching function log). All of these expire after 30 days (`lib/logs.ts`). The access log holds no paths, query strings, IP addresses or user details. The WebSocket API has no access log: that needs the account-wide API Gateway CloudWatch role, which this stack doesn't manage.
 
+## Metrics
+
+Besides what AWS counts by itself, prod counts log lines into `Chatter/prod` (`lib/metrics.ts`): `DeliveryFailures`, `SocketJoinFailures`, `ThrottledRequests`, `FailedLogins`, `Registrations` and `ColdStarts` (all functions together). The last three have no alarm. Staging has none of these, or their alarms: that keeps the account within CloudWatch's free 10 custom metrics and 10 alarms. A change to them is checked by the unit tests; to try one on staging, enable it there for that PR.
+
 ## Alarms
 
-`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, or an `$connect` error. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
+`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, an `$connect` error, a message that was saved but couldn't be delivered live, or open sockets that couldn't join a new conversation (the last two counted from the functions' logs). Ten rate-limited (429) requests in 5 minutes also raise one. Those two and the 429 alarm exist only in prod (see Metrics). Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
 
 A Lambda subscribed to the topic (`src/alarms/notifyDiscord.ts`) posts each alarm to a Discord webhook. It reads the URL from the SSM SecureString `/chatter/<stage>/discord-webhook`, and does nothing if there isn't one, so only prod has it. The URL lets anyone post to the channel, so it's created by hand and never committed: `aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/prod/discord-webhook --value <url>`. No redeploy is needed after creating or changing it. If Discord is down the alarm is retried twice and then dropped; nothing watches this function itself.
 
 Other subscribers, such as email, can be added by hand to the topic (the `AlarmTopicArn` stack output).
 
-They only see real requests (nothing probes the site when it's quiet), and not message delivery errors, which `sendMessage` logs and skips.
+They only see real requests (nothing probes the site when it's quiet).
 
 ## Cost profile
 
