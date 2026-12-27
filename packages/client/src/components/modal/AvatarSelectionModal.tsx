@@ -10,12 +10,12 @@ const AVATAR_COUNT = 9
 export default function AvatarSelectionModal({ onSelect, onClose }: AvatarSelectionModalProps) {
   return (
     <div
-      className="fixed inset-0 flex items-center justify-center z-50"
+      className="fixed inset-0 z-50 flex overflow-y-auto p-4"
       style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
       onClick={onClose}
     >
       <div
-        className="bg-[#e0d0c1] rounded-3xl p-8 flex flex-col gap-6 w-[420px]"
+        className="m-auto flex w-full max-w-[420px] flex-col gap-6 rounded-3xl bg-[#e0d0c1] p-5 sm:p-8"
         onClick={(e) => e.stopPropagation()}
         data-testid="avatar-selection-modal"
       >

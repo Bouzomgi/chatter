@@ -8,10 +8,10 @@ export default function BuildLabel() {
     <span
       data-testid="build-label"
       title={`Deployed commit ${sha}`}
+      // Hangs below the header on phones, where the header has no spare room.
+      className="absolute top-full z-10 mt-1 md:top-1 md:mt-0"
       style={{
-        position: 'absolute',
         right: '25px',
-        top: '4px',
         fontSize: '11px',
         lineHeight: 1,
         color: '#fff',

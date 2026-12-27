@@ -2,7 +2,7 @@
 
 Playwright tests in `browser/` that drive real Chromium against a **deployed non-prod stack** (staging). Each test registers its own throwaway users (`e2e-<label>-<unique id>`), so they can be run any number of times and never touch existing accounts. See `README.md` for how to run them.
 
-These cover journeys that cross client, API, database and WebSocket. UI details (validation, formatting, layout) belong in the client's unit tests, not here.
+These cover journeys that cross client, API, database and WebSocket. UI details (validation, formatting) belong in the client's unit tests, not here. The exception is whether a page fits a phone screen, which needs a real browser to measure.
 
 Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', ...)` registers several users, each in its own browser context. The new-chat list loads a page of people at a time, so `startConversation` scrolls it until the person is loaded.
 
@@ -36,6 +36,12 @@ Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', .
 | Unread message and tab title | While B views another conversation, A's message sets the tab title to `chatter!!!` and marks A's conversation unread. Opening it clears both, and stays cleared after a reload (saved on the server). |
 | Reconnect after a dropped connection | B's WebSocket is closed by the test (via a pass-through proxy, so it still talks to the real server). The client reconnects on its own, and a message sent afterward arrives live. |
 | Group conversation | A starts a chat with B and C. After reloading, a message from A reaches both, and a reply from B reaches A and C. |
+
+## `phone.spec.ts`
+
+| Test | What it checks |
+|---|---|
+| The header and forms fit a phone screen | At an iPhone SE's size, login, settings and the avatar picker are fully on screen with no sideways scrolling. Chat isn't covered: it still needs a 650px wide screen. |
 
 ## `settings.spec.ts`
 
