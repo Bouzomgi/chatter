@@ -443,14 +443,14 @@ describe('ChatterStack alarms', () => {
     synth({ stage: 'staging' }).resourceCountIs('AWS::Logs::MetricFilter', 0)
   })
 
-  it('counts failed logins, registrations and cold starts', () => {
+  it('counts logins, registrations and cold starts', () => {
     const template = synth({})
     const names = Object.values(template.findResources('AWS::Logs::MetricFilter')).map(
       (f) => f.Properties.MetricTransformations[0].MetricName
     )
     const functions = template.findResources('AWS::Lambda::Function', { Properties: { Architectures: ['arm64'] } })
 
-    expect(names).toEqual(expect.arrayContaining(['FailedLogins', 'Registrations']))
+    expect(names).toEqual(expect.arrayContaining(['SuccessfulLogins', 'FailedLogins', 'Registrations']))
     expect(names.filter((n) => n === 'ColdStarts')).toHaveLength(Object.keys(functions).length)
   })
 
