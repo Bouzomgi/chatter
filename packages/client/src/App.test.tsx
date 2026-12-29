@@ -22,7 +22,7 @@ describe('login page while /auth/me is unanswered', () => {
   })
 
   it('waits when there is a session hint', () => {
-    setSessionHint(true)
+    setSessionHint('u1')
     render(<App />)
     expect(screen.queryByPlaceholderText('username')).toBeNull()
   })

@@ -53,7 +53,7 @@ describe('AuthProvider', () => {
     [401, false],
     [500, true],
   ])('after /auth/me answers %i, keeps the hint: %s', async (status, kept) => {
-    setSessionHint(true)
+    setSessionHint('u1')
     fetchMock.mockResolvedValueOnce({ ok: false, status })
     renderAuth()
     await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('done'))
@@ -61,7 +61,7 @@ describe('AuthProvider', () => {
   })
 
   it('keeps the hint when /auth/me gets no answer', async () => {
-    setSessionHint(true)
+    setSessionHint('u1')
     fetchMock.mockRejectedValueOnce(new TypeError('Network error'))
     renderAuth()
     await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('done'))
@@ -126,5 +126,20 @@ describe('AuthProvider', () => {
       screen.getByRole('button', { name: 'clear user' }).click()
     })
     expect(screen.getByTestId('user').textContent).toBe('none')
+  })
+})
+
+describe('AuthProvider across tabs', () => {
+  it('reloads when another tab logs out or in, and not for other storage', () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { reload })
+    fetchMock.mockReturnValue(new Promise(() => {}))
+    renderAuth()
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'something-else' }))
+    expect(reload).not.toHaveBeenCalled()
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'chatter:session' }))
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })
