@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { json, parseJsonBody } from './http.js'
+import { json, parseJsonBody, conversationIdFrom } from './http.js'
 
 describe('parseJsonBody', () => {
   it('parses a JSON body', () => {
@@ -28,5 +28,14 @@ describe('json', () => {
   it('includes cookies only when given', () => {
     expect(json(200, {}, ['a=b'])).toMatchObject({ cookies: ['a=b'] })
     expect(json(200, {})).not.toHaveProperty('cookies')
+  })
+})
+
+describe('conversationIdFrom', () => {
+  it('ignores an id too long to be one', () => {
+    const event = (id: string) => ({ pathParameters: { id } }) as never
+
+    expect(conversationIdFrom(event('x'.repeat(64)))).toHaveLength(64)
+    expect(conversationIdFrom(event('x'.repeat(65)))).toBeUndefined()
   })
 })
