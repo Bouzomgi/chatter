@@ -62,9 +62,15 @@ export default function Register() {
             submit()
           }}
         >
-          <FormField fieldName="email" value={form.email} onChange={handleChange} />
-          <FormField fieldName="username" value={form.username} onChange={handleChange} />
-          <FormField fieldName="password" value={form.password} onChange={handleChange} isPassword />
+          <FormField fieldName="email" autoComplete="email" value={form.email} onChange={handleChange} />
+          <FormField fieldName="username" autoComplete="username" value={form.username} onChange={handleChange} />
+          <FormField
+            fieldName="password"
+            autoComplete="new-password"
+            value={form.password}
+            onChange={handleChange}
+            isPassword
+          />
           <button type="submit" className="hidden" />
         </form>
         <div className="flex flex-col gap-2">

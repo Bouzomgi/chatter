@@ -39,6 +39,21 @@ export default function MessageThread({ messages, currentUserId, participants, h
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [loadMoreFailed, setLoadMoreFailed] = useState(false)
 
+  // Read out a message from someone else as it arrives. Only one appended to
+  // what was already shown: not history, and not another conversation's.
+  const [announcement, setAnnouncement] = useState('')
+  const lastShownRef = useRef<Message | undefined>(undefined)
+
+  useEffect(() => {
+    const previous = lastShownRef.current
+    const last = messages[messages.length - 1]
+    lastShownRef.current = last
+    if (!previous || !last || last.id === previous.id || last.senderId === currentUserId) return
+    if (!messages.some((m) => m.id === previous.id)) return
+    const sender = participants?.find((p) => p.id === last.senderId)?.username
+    setAnnouncement(sender ? `${sender}: ${last.body}` : last.body)
+  }, [messages, currentUserId, participants])
+
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
@@ -95,6 +110,9 @@ export default function MessageThread({ messages, currentUserId, participants, h
       className="flex-1 overflow-y-auto py-4"
       onScroll={handleScroll}
     >
+      <div aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
       <div className="w-[93%] mx-auto flex flex-col gap-1">
         {isLoadingMore && (
           <div data-testid="load-more-spinner" className="flex justify-center py-2">
@@ -122,7 +140,7 @@ export default function MessageThread({ messages, currentUserId, participants, h
           return (
             <div key={msg.id}>
               {showTs && (
-                <div className={`text-center text-[12px] text-gray-400 mb-2 ${i === 0 ? 'mt-1' : 'mt-2'}`}>
+                <div className={`text-center text-[12px] text-gray-500 mb-2 ${i === 0 ? 'mt-1' : 'mt-2'}`}>
                   {formatMessageTimestamp(msg.createdAt)}
                 </div>
               )}

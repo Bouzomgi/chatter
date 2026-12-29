@@ -192,3 +192,31 @@ describe('MessageThread older messages', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+describe('MessageThread announcements', () => {
+  const message = (id: string, senderId: string, body: string): Message => ({
+    id,
+    conversationId: 'c1',
+    senderId,
+    body,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    cursor: id,
+  })
+
+  it('announces a new message from someone else, but not history, my own, or a switch', () => {
+    const history = [message('m1', 'u2', 'old')]
+    const view = render(<MessageThread messages={history} currentUserId="u1" />)
+    const live = () => view.container.querySelector('[aria-live="polite"]')!.textContent
+    expect(live()).toBe('')
+
+    const mine = [...history, message('m2', 'u1', 'mine')]
+    view.rerender(<MessageThread messages={mine} currentUserId="u1" />)
+    expect(live()).toBe('')
+
+    view.rerender(<MessageThread messages={[...mine, message('m3', 'u2', 'fresh')]} currentUserId="u1" />)
+    expect(live()).toBe('fresh')
+
+    view.rerender(<MessageThread messages={[message('x1', 'u3', 'elsewhere')]} currentUserId="u1" />)
+    expect(live()).toBe('fresh')
+  })
+})

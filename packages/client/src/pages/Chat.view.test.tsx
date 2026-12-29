@@ -52,7 +52,9 @@ vi.mock('../components/chat/Sidebar.js', () => ({
     <div>
       <button onClick={onToggleUserList}>toggle list</button>
       <button onClick={() => users[0] && onTogglePendingUser(users[0])}>pick first user</button>
-      <button onClick={() => onSelectConversation('c1')}>open c1</button>
+      <button data-conversation-id="c1" onClick={() => onSelectConversation('c1')}>
+        open c1
+      </button>
       <button onClick={onStartMessage}>next</button>
       {hiddenOnPhone && <span>list hidden on phones</span>}
     </div>
@@ -226,9 +228,12 @@ describe('Chat page on a phone', () => {
     expect(await screen.findByTestId('thread')).toBeDefined()
     expect(listHidden()).toBe(true)
 
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back' }))
+
     await click('Back')
     expect(screen.queryByTestId('thread')).toBeNull()
     expect(listHidden()).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'open c1' }))
   })
 
   it('keeps the people list up while picking, until Next', async () => {

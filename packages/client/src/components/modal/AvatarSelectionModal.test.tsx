@@ -14,7 +14,8 @@ describe('AvatarSelectionModal', () => {
 
     const options = screen.getAllByTestId(/^avatar-option-/)
     expect(options).toHaveLength(9)
-    expect((options[4] as HTMLImageElement).src).toContain('/avatars/4.png')
+    expect(screen.getByRole('button', { name: 'avatar 5' })).toBe(options[4])
+    expect((screen.getByAltText('avatar 5') as HTMLImageElement).src).toContain('/avatars/4.png')
   })
 
   it('reports the index of the avatar that was clicked', () => {
@@ -44,5 +45,35 @@ describe('AvatarSelectionModal', () => {
 
     fireEvent.click(screen.getByTestId('avatar-selection-modal').parentElement!)
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('is a dialog that takes focus, closes on Escape, and gives focus back', () => {
+    const opener = document.body.appendChild(document.createElement('button'))
+    opener.focus()
+    const onClose = vi.fn()
+    const view = render(<AvatarSelectionModal onSelect={vi.fn()} onClose={onClose} />)
+
+    expect(screen.getByRole('dialog', { name: 'choose an avatar' })).toBeDefined()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'avatar 1' }))
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledOnce()
+
+    view.unmount()
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
+  it('keeps Tab inside the dialog', () => {
+    render(<AvatarSelectionModal onSelect={vi.fn()} onClose={vi.fn()} />)
+    const close = screen.getByRole('button', { name: 'close' })
+    const last = screen.getByRole('button', { name: 'avatar 9' })
+
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(close)
+
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
   })
 })

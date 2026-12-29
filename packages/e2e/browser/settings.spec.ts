@@ -12,7 +12,7 @@ test('a changed avatar is saved, survives a reload, and other users see it', asy
 
   // Pick an avatar that differs from the current one.
   await avatar.click()
-  const options = a.page.locator('[data-testid^="avatar-option-"]')
+  const options = a.page.locator('[data-testid^="avatar-option-"] img')
   const count = await options.count()
   let chosenSrc: string | null = null
   for (let i = 0; i < count; i++) {
