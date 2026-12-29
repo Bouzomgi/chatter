@@ -490,21 +490,24 @@ describe('ChatterStack alarms', () => {
 })
 
 describe('ChatterStack table expiry', () => {
-  it.each(['ConnectionsTable', 'ConnectionUsersTable', 'UserConnectionsTable', 'LoginAttemptsTable'])(
-    'sweeps expired rows from %s',
-    (prefix) => {
-      const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(([id]) =>
-        id.startsWith(prefix)
-      )
+  it.each([
+    'ConnectionsTable',
+    'ConnectionUsersTable',
+    'UserConnectionsTable',
+    'LoginAttemptsTable',
+    'MessageCountsTable',
+  ])('sweeps expired rows from %s', (prefix) => {
+    const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(([id]) =>
+      id.startsWith(prefix)
+    )
 
-      expect(tables).toHaveLength(1)
-      expect(tables[0][1].Properties.TimeToLiveSpecification).toEqual({ AttributeName: 'expiresAt', Enabled: true })
-    }
-  )
+    expect(tables).toHaveLength(1)
+    expect(tables[0][1].Properties.TimeToLiveSpecification).toEqual({ AttributeName: 'expiresAt', Enabled: true })
+  })
 
   it('does not expire the data tables', () => {
     const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(
-      ([id]) => !/^(Connection|UserConnections|LoginAttempts)/.test(id)
+      ([id]) => !/^(Connection|UserConnections|LoginAttempts|MessageCounts)/.test(id)
     )
 
     expect(tables.length).toBeGreaterThan(0)
@@ -532,5 +535,19 @@ describe('ChatterStack logging', () => {
       StageName: '$default',
       AccessLogSettings: { DestinationArn: Match.anyValue(), Format: Match.stringLikeRegexp('routeKey') },
     })
+  })
+})
+
+describe('ChatterStack abuse limits', () => {
+  it('throttles the WebSocket stage', () => {
+    synth({}).hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      StageName: 'prod',
+      DefaultRouteSettings: { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40 },
+    })
+  })
+
+  it('budgets the account from prod only', () => {
+    synth({}).resourceCountIs('AWS::Budgets::Budget', 1)
+    synth({ stage: 'staging' }).resourceCountIs('AWS::Budgets::Budget', 0)
   })
 })

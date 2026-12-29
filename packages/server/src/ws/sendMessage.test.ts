@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
+import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb'
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import {
   ApiGatewayManagementApiClient,
@@ -40,6 +41,16 @@ describe('sendMessage handler', () => {
     const result = await handler(fakeEvent({ conversationId: 'convo-1' }), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 400 })
+  })
+
+  it('refuses a sender over the per-minute limit with 429, saving nothing', async () => {
+    ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
+    ddbMock.on(UpdateCommand).rejects(new ConditionalCheckFailedException({ $metadata: {}, message: 'full' }))
+
+    const result = await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
+
+    expect(result).toMatchObject({ statusCode: 429 })
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(0)
   })
 
   it('rejects a non-participant with 403', async () => {
@@ -83,7 +94,10 @@ describe('sendMessage handler', () => {
     expect(apiGwMock.commandCalls(PostToConnectionCommand)).toHaveLength(2)
 
     // every participant's row gets the message; only the other one is marked unread
-    const updates = ddbMock.commandCalls(UpdateCommand).map((c) => c.args[0].input)
+    const updates = ddbMock
+      .commandCalls(UpdateCommand)
+      .map((c) => c.args[0].input)
+      .filter((u) => u.TableName === 'ParticipantsTableTest')
     expect(updates).toHaveLength(2)
     const byUser = Object.fromEntries(updates.map((u) => [u.Key!.userId, u]))
     expect(byUser['user-1'].ExpressionAttributeValues).not.toHaveProperty(':seen')
@@ -100,7 +114,8 @@ describe('sendMessage handler', () => {
     ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [] })
     ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Items: [{ userId: 'user-1' }] })
     ddbMock.on(PutCommand).resolves({})
-    ddbMock.on(UpdateCommand).callsFake(async () => {
+    ddbMock.on(UpdateCommand).resolves({})
+    ddbMock.on(UpdateCommand, { TableName: 'ParticipantsTableTest' }).callsFake(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
       events.push('recorded')
       return {}
