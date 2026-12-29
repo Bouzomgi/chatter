@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, act, cleanup } from '@testing-library/react'
 import { SocketProvider, useSocket } from './socket.js'
 
-const { socketHandlers, mockSocket } = vi.hoisted(() => {
+const { socketHandlers, mockSocket, auth } = vi.hoisted(() => {
+  const auth = { user: { id: 'user-1', username: 'alice', email: 'a', avatarIndex: 0 } }
   const socketHandlers: Record<string, ((...args: unknown[]) => void)[]> = {}
   const mockSocket = {
     connect: vi.fn(),
@@ -15,13 +16,13 @@ const { socketHandlers, mockSocket } = vi.hoisted(() => {
       delete socketHandlers[event]
     }),
   }
-  return { socketHandlers, mockSocket }
+  return { socketHandlers, mockSocket, auth }
 })
 
 vi.mock('../lib/socket.js', () => ({ socket: mockSocket }))
 
 vi.mock('./auth.js', () => ({
-  useAuth: () => ({ user: { id: 'user-1', username: 'alice', email: 'a', avatarIndex: 0 } }),
+  useAuth: () => auth,
 }))
 
 function emit(event: string, payload: unknown) {
@@ -101,5 +102,23 @@ describe('SocketContext tab title', () => {
       emit('message:new', MSG_ACTIVE)
     })
     expect(document.title).toBe('chatter!!!')
+  })
+})
+
+describe('SocketContext connection', () => {
+  afterEach(cleanup)
+
+  it('keeps the same socket when the user is updated', () => {
+    mockSocket.connect.mockClear()
+    const view = renderProvider()
+
+    auth.user = { ...auth.user, avatarIndex: 3 }
+    view.rerender(
+      <SocketProvider>
+        <Consumer />
+      </SocketProvider>
+    )
+
+    expect(mockSocket.connect).toHaveBeenCalledTimes(1)
   })
 })

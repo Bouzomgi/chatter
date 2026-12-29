@@ -14,6 +14,8 @@ const SocketContext = createContext<SocketState>({
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth()
+  // The id, not the user object: editing the profile must not reopen the socket.
+  const userId = user?.id
   const [socketConnected, setSocketConnected] = useState(false)
   const activeConversationIdRef = useRef<string | null>(null)
 
@@ -23,7 +25,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    if (!user) return
+    if (!userId) return
 
     socket.connect()
     function onConnect() {
@@ -49,7 +51,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       socket.disconnect()
       setSocketConnected(false)
     }
-  }, [user])
+  }, [userId])
 
   return (
     <SocketContext.Provider value={{ socketConnected, setActiveConversationId }}>{children}</SocketContext.Provider>

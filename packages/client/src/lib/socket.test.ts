@@ -255,3 +255,46 @@ describe('socket reconnect', () => {
     expect(FakeWebSocket.instances).toHaveLength(1)
   })
 })
+
+describe('socket replacement', () => {
+  it('opens one socket when disconnected and reconnected while fetching a ticket', async () => {
+    const socket = await loadSocket()
+
+    socket.connect()
+    socket.disconnect()
+    socket.connect()
+    await flush()
+
+    expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+
+  it('opens no socket when disconnected while fetching a ticket', async () => {
+    const socket = await loadSocket()
+
+    socket.connect()
+    socket.disconnect()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(FakeWebSocket.instances).toHaveLength(0)
+  })
+
+  it('ignores late events from a socket that has been replaced', async () => {
+    const socket = await loadSocket()
+    socket.connect()
+    await flush()
+    const old = latest()
+    socket.disconnect()
+    socket.connect()
+    await flush()
+
+    const listener = vi.fn()
+    socket.on('disconnect', listener)
+    socket.on('message:new', listener)
+    old.receive(JSON.stringify({ type: 'message:new', message: {} }))
+    old.close()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(listener).not.toHaveBeenCalled()
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+})
