@@ -1113,3 +1113,93 @@ describe('useChat — failures', () => {
     expect(result.current.activeMessages).toHaveLength(1)
   })
 })
+
+describe('useChat — reconnect catch-up', () => {
+  const msg = (n: number, conversationId = 'conv-1') =>
+    makeMsg({ id: `m${n}`, conversationId, cursor: `2024-01-01T10:00:${String(n).padStart(2, '0')}Z#m${n}` })
+
+  let histories: Record<string, { messages: Message[]; hasMore: boolean } | Error>
+
+  beforeEach(() => {
+    histories = { 'conv-1': { messages: [msg(1), msg(2)], hasMore: false } }
+    mockApi.patch.mockClear()
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
+      const history = histories[path.split('/')[2]]
+      if (history instanceof Error) return Promise.reject(history)
+      return Promise.resolve({ json: () => Promise.resolve(history) })
+    })
+  })
+
+  async function open() {
+    const view = renderHook(() => useChat())
+    await waitFor(() => expect(view.result.current.activeMessages).toHaveLength(2))
+    return view
+  }
+
+  const ids = (messages: Message[] | null) => messages?.map((m) => m.id)
+
+  it('shows messages sent while disconnected in the open conversation', async () => {
+    const { result } = await open()
+    histories['conv-1'] = { messages: [msg(2), msg(3)], hasMore: true }
+
+    await act(async () => emitSocket('reconnect', undefined))
+
+    expect(ids(result.current.activeMessages)).toEqual(['m1', 'm2', 'm3'])
+    expect(result.current.activeHasMore).toBe(false)
+  })
+
+  it('drops older messages when more than a page was missed, so there is no hole', async () => {
+    const { result } = await open()
+    histories['conv-1'] = { messages: [msg(8), msg(9)], hasMore: true }
+
+    await act(async () => emitSocket('reconnect', undefined))
+
+    expect(ids(result.current.activeMessages)).toEqual(['m8', 'm9'])
+    expect(result.current.activeHasMore).toBe(true)
+  })
+
+  it('drops other cached histories, so reopening one fetches it again', async () => {
+    histories['conv-2'] = { messages: [msg(1, 'conv-2')], hasMore: false }
+    const { result } = await open()
+    await act(async () => result.current.selectConversation('conv-2'))
+    await act(async () => result.current.selectConversation('conv-1'))
+
+    await act(async () => emitSocket('reconnect', undefined))
+    histories['conv-2'] = { messages: [msg(1, 'conv-2'), msg(4, 'conv-2')], hasMore: false }
+    await act(async () => result.current.selectConversation('conv-2'))
+
+    expect(ids(result.current.activeMessages)).toEqual(['m1', 'm4'])
+  })
+
+  it('offers a retry when the open history cannot be refetched', async () => {
+    const { result } = await open()
+    histories['conv-1'] = new Error('offline')
+
+    await act(async () => emitSocket('reconnect', undefined))
+
+    expect(result.current.activeMessages).toBeNull()
+    expect(result.current.activeHistoryFailed).toBe(true)
+  })
+
+  it('marks the open conversation read if it got messages meanwhile', async () => {
+    const { result } = await open()
+    mockApi.get.mockImplementation((path: string) =>
+      Promise.resolve({
+        json: () =>
+          Promise.resolve(
+            path === '/conversations'
+              ? { conversations: [{ ...conv1, unread: true }], nextCursor: null }
+              : histories['conv-1']
+          ),
+      })
+    )
+    mockApi.patch.mockClear()
+
+    await act(async () => emitSocket('reconnect', undefined))
+
+    expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read')
+    expect(result.current.state.conversations[0].unread).toBe(false)
+  })
+})

@@ -51,7 +51,13 @@ test('a user whose connection drops keeps receiving messages after it reconnects
   let dropB: () => void = () => {
     throw new Error("B's socket was never opened through the proxy")
   }
+  // While `offline`, B's reconnect attempts are refused, leaving a gap to send into.
+  let offline = false
   await b.page.routeWebSocket(/execute-api/, (ws) => {
+    if (offline) {
+      void ws.close()
+      return
+    }
     ws.connectToServer()
     dropB = () => ws.close()
   })
@@ -61,11 +67,18 @@ test('a user whose connection drops keeps receiving messages after it reconnects
   await openConversationWith(b.page, a.user)
   await expect(threadMessage(b.page, 'before the drop')).toBeVisible()
 
+  offline = true
   dropB()
   await expect(b.page.locator('[data-socket-connected="false"]')).toBeVisible()
-  await waitForSocket(b.page)
+  await send(a.page, 'sent during the drop')
+  await expect(threadMessage(a.page, 'sent during the drop')).toBeVisible()
 
-  // After reconnecting, new messages arrive live again.
+  offline = false
+  await waitForSocket(b.page)
+  // The open conversation catches up on what it missed...
+  await expect(threadMessage(b.page, 'sent during the drop')).toBeVisible()
+
+  // ...and new messages arrive live again.
   await send(a.page, 'sent after the reconnect')
   await expect(threadMessage(b.page, 'sent after the reconnect')).toBeVisible()
 })

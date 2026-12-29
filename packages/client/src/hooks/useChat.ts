@@ -37,6 +37,8 @@ type Action =
   | { type: 'SET_MESSAGES'; conversationId: string; messages: Message[]; hasMore: boolean }
   | { type: 'PREPEND_MESSAGES'; conversationId: string; messages: Message[]; hasMore: boolean }
   | { type: 'APPEND_MESSAGE'; message: Message }
+  | { type: 'DROP_HISTORIES'; keep: string[] }
+  | { type: 'REFRESH_MESSAGES'; conversationId: string; messages: Message[]; hasMore: boolean; seen: Set<string> }
   | { type: 'HISTORY_FAILED'; conversationId: string; failed: boolean }
   | { type: 'LIST_FAILED'; failed: boolean }
   | { type: 'USERS_LOADING' }
@@ -65,6 +67,10 @@ function byLatestMessage(a: Conversation, b: Conversation) {
   const aTime = a.latestMessage?.createdAt ?? a.createdAt
   const bTime = b.latestMessage?.createdAt ?? b.createdAt
   return new Date(bTime).getTime() - new Date(aTime).getTime()
+}
+
+function only<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => keys.includes(key)))
 }
 
 function reducer(state: State, action: Action): State {
@@ -111,6 +117,31 @@ function reducer(state: State, action: Action): State {
         messages: { ...state.messages, [action.conversationId]: merged },
         buffered: stillBuffered,
         hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
+      }
+    }
+    // After a reconnect: a cached history may be missing messages, and is only
+    // fetched again if it isn't cached.
+    case 'DROP_HISTORIES':
+      return { ...state, messages: only(state.messages, action.keep), hasMore: only(state.hasMore, action.keep) }
+    // The newest page, refetched after a reconnect. `seen` is what was cached
+    // before it: if the page reaches none of that, more than a page was missed, so
+    // keeping the older messages would leave a hole in the middle.
+    case 'REFRESH_MESSAGES': {
+      const id = action.conversationId
+      const fetched = new Set(action.messages.map((m) => m.id))
+      const newest = action.messages[action.messages.length - 1]
+      const overlaps = action.messages.some((m) => action.seen.has(m.id))
+      const cached = [...(state.messages[id] ?? []), ...(state.buffered[id] ?? [])].filter(
+        (m) => !fetched.has(m.id) && (overlaps || !action.hasMore || byCursor(m, newest) > 0)
+      )
+      const { [id]: _drained, ...stillBuffered } = state.buffered
+      return {
+        ...state,
+        messages: { ...state.messages, [id]: [...cached, ...action.messages].sort(byCursor) },
+        buffered: stillBuffered,
+        // Older pages already loaded stay, and with them what we knew about older ones.
+        hasMore: { ...state.hasMore, [id]: overlaps ? (state.hasMore[id] ?? action.hasMore) : action.hasMore },
+        historyFailed: { ...state.historyFailed, [id]: false },
       }
     }
     case 'HISTORY_FAILED':
@@ -274,6 +305,14 @@ export function useChat() {
   const userRef = useRef(user)
   // Readable from the socket handler below, which is set up once and would see a stale list.
   const knownConversationIdsRef = useRef(new Set<string>())
+  // Likewise. The shown one differs from activeConvRef while the people list previews a conversation.
+  const messagesRef = useRef(state.messages)
+  const shownConvRef = useRef(state.activeConversationId)
+
+  useEffect(() => {
+    messagesRef.current = state.messages
+    shownConvRef.current = state.activeConversationId
+  }, [state.messages, state.activeConversationId])
 
   useEffect(() => {
     knownConversationIdsRef.current = new Set(state.conversations.map((c) => c.id))
@@ -305,6 +344,7 @@ export function useChat() {
         .then((r) => r.json())
         .then((page: ConversationPage) => {
           dispatch({ type: 'SET_CONVERSATIONS', conversations: page.conversations, nextCursor: page.nextCursor })
+          return page
         })
     }
 
@@ -316,12 +356,34 @@ export function useChat() {
     loadFirstPageRef.current = loadFirstPage
     loadFirstPage()
 
-    function refetchConversations() {
-      fetchFirstPage()
+    async function refreshHistory(id: string) {
+      const seen = new Set((messagesRef.current[id] ?? []).map((m) => m.id))
+      try {
+        const data: { messages: Message[]; hasMore: boolean } = await api
+          .get(`/conversations/${id}/messages`)
+          .then((r) => r.json())
+        dispatch({ type: 'REFRESH_MESSAGES', conversationId: id, ...data, seen })
+      } catch {
+        // Drop the stale copy, so the page offers a retry instead of hiding the gap.
+        dispatch({ type: 'DROP_HISTORIES', keep: Object.keys(messagesRef.current).filter((key) => key !== id) })
+        dispatch({ type: 'HISTORY_FAILED', conversationId: id, failed: true })
+      }
     }
 
-    // Conversations created while disconnected only show up on a refetch.
-    socket.on('reconnect', refetchConversations)
+    // Nothing sent while disconnected was pushed to us, so fetch it.
+    async function catchUp() {
+      const open = [...new Set([activeConvRef.current, shownConvRef.current])].filter((id) => id !== null)
+      dispatch({ type: 'DROP_HISTORIES', keep: open })
+      // A list that can't be refetched is left as it was.
+      const [page] = await Promise.all([fetchFirstPage().catch(() => null), ...open.map(refreshHistory)])
+      const id = activeConvRef.current
+      if (id && id === shownConvRef.current && page?.conversations.find((c) => c.id === id)?.unread) {
+        dispatch({ type: 'MARK_READ', conversationId: id })
+        api.patch(`/conversations/${id}/read`)
+      }
+    }
+
+    socket.on('reconnect', catchUp)
 
     function onMessageNew(message: Message) {
       // A conversation started after we loaded: the server joined this socket to
@@ -346,7 +408,7 @@ export function useChat() {
 
     return () => {
       socket.off('message:new', onMessageNew)
-      socket.off('reconnect', refetchConversations)
+      socket.off('reconnect', catchUp)
       setActiveConversationId(null)
     }
     // Runs once on mount
