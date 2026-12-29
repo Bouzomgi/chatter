@@ -36,7 +36,7 @@ describe('login handler', () => {
     expect(result).toMatchObject({ statusCode: 200 })
     const body = JSON.parse((result as { body: string }).body)
     expect(body).toMatchObject({ username: 'alice', avatarIndex: 3 })
-    expect((result as { cookies: string[] }).cookies[0]).toMatch(/^token=/)
+    expect((result as { cookies: string[] }).cookies[0]).toMatch(/^__Host-token=/)
   })
 
   it('finds the account whatever the casing or spacing of the username', async () => {

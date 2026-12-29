@@ -14,7 +14,7 @@ import { fakeEvent } from '../test/fakeEvent.js'
 describe('verifyRequest (session cookie parsing)', () => {
   it('finds the token among other cookies', () => {
     const token = issueToken('user-1')
-    const event = fakeEvent({ cookies: ['theme=dark', `token=${token}`, 'other=1'] })
+    const event = fakeEvent({ cookies: ['theme=dark', `__Host-token=${token}`, 'other=1'] })
 
     expect(verifyRequest(event)).toMatchObject({ userId: 'user-1' })
   })
@@ -26,12 +26,12 @@ describe('verifyRequest (session cookie parsing)', () => {
   })
 
   it('returns null for an empty token', () => {
-    expect(verifyRequest(fakeEvent({ cookies: ['token='] }))).toBeNull()
+    expect(verifyRequest(fakeEvent({ cookies: ['__Host-token='] }))).toBeNull()
   })
 
   it('returns null for a tampered or expired token', () => {
     const token = issueToken('user-1')
-    expect(verifyRequest(fakeEvent({ cookies: [`token=${token}x`] }))).toBeNull()
+    expect(verifyRequest(fakeEvent({ cookies: [`__Host-token=${token}x`] }))).toBeNull()
     expect(verifyToken(issueToken('user-1', '-1s'))).toBeNull()
   })
 })
@@ -74,7 +74,7 @@ describe('WebSocket tickets', () => {
     const ticket = issueWsTicket('user-1')
 
     expect(verifyToken(ticket)).toBeNull()
-    expect(verifyRequest(fakeEvent({ cookies: [`token=${ticket}`] }))).toBeNull()
+    expect(verifyRequest(fakeEvent({ cookies: [`__Host-token=${ticket}`] }))).toBeNull()
   })
 
   it('cannot be forged from a session token', () => {
@@ -91,7 +91,7 @@ describe('WebSocket tickets', () => {
 describe('session cookies', () => {
   it('are HttpOnly, Secure and SameSite=Strict', () => {
     const cookie = tokenCookie('abc')
-    expect(cookie).toMatch(/^token=abc;/)
+    expect(cookie).toMatch(/^__Host-token=abc;/)
     expect(cookie).toContain('HttpOnly')
     expect(cookie).toContain('Secure')
     expect(cookie).toContain('SameSite=Strict')
@@ -100,7 +100,7 @@ describe('session cookies', () => {
 
   it('are cleared with an immediate expiry and the same attributes', () => {
     const cookie = clearTokenCookie()
-    expect(cookie).toMatch(/^token=;/)
+    expect(cookie).toMatch(/^__Host-token=;/)
     expect(cookie).toContain('Max-Age=0')
     expect(cookie).toContain('Secure')
     expect(cookie).toContain('SameSite=Strict')

@@ -10,7 +10,11 @@ import { handler } from './getUsers.js'
 const ddbMock = mockClient(ddb)
 const token = issueToken('caller')
 const call = (queryStringParameters?: Record<string, string>) =>
-  handler(fakeEvent({ cookies: [`token=${token}`], queryStringParameters }), {} as never, () => undefined) as Promise<{
+  handler(
+    fakeEvent({ cookies: [`__Host-token=${token}`], queryStringParameters }),
+    {} as never,
+    () => undefined
+  ) as Promise<{
     statusCode: number
     body: string
   }>

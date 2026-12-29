@@ -26,7 +26,7 @@ describe('register handler', () => {
     const body = JSON.parse((result as { body: string }).body)
     expect(body).toMatchObject({ username: 'alice', email: 'alice@example.com' })
     expect(body.passwordHash).toBeUndefined()
-    expect((result as { cookies: string[] }).cookies[0]).toMatch(/^token=/)
+    expect((result as { cookies: string[] }).cookies[0]).toMatch(/^__Host-token=/)
   })
 
   it('rejects a taken username or email with 409', async () => {
