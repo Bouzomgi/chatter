@@ -30,6 +30,7 @@ export default defineConfig({
       USER_CONNECTIONS_TABLE: 'UserConnectionsTableTest',
       CONVERSATIONS_TABLE: 'ConversationsTableTest',
       CONVERSATIONS_BY_KEY_TABLE: 'ConversationsByKeyTableTest',
+      CONVERSATION_COUNTS_TABLE: 'ConversationCountsTableTest',
     },
   },
 })

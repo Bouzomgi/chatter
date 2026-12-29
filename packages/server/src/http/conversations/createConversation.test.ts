@@ -269,4 +269,43 @@ describe('createConversation handler', () => {
       )
     ).rejects.toThrow('failed to create or locate conversation')
   })
+
+  describe('daily limit', () => {
+    const cancelled = () =>
+      new TransactionCanceledException({
+        $metadata: {},
+        message: 'cancelled',
+        CancellationReasons: [{ Code: 'ConditionalCheckFailed' }],
+      })
+    const create = () =>
+      handler(
+        fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+        {} as never,
+        () => undefined
+      )
+
+    beforeEach(() => {
+      ddbMock
+        .on(BatchGetCommand)
+        .resolves({ Responses: { UsersTableTest: [{ userId: 'user-2', username: 'bob', avatarIndex: 1 }] } })
+      ddbMock.on(TransactWriteCommand).rejects(cancelled())
+    })
+
+    it('answers 429 once the creator has used it up', async () => {
+      ddbMock.on(GetCommand).resolves({})
+
+      expect(await create()).toMatchObject({ statusCode: 429 })
+    })
+
+    it('still returns a conversation that already exists', async () => {
+      ddbMock
+        .on(GetCommand, { TableName: 'ConversationsByKeyTableTest' })
+        .resolves({ Item: { conversationId: 'convo-1' } })
+      ddbMock
+        .on(GetCommand, { TableName: 'ConversationsTableTest' })
+        .resolves({ Item: { conversationId: 'convo-1', createdAt: '2026-01-01T00:00:00.000Z' } })
+
+      expect(await create()).toMatchObject({ statusCode: 200 })
+    })
+  })
 })

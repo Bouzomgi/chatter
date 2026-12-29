@@ -21,6 +21,7 @@ export const TableNames = {
   userConnections: process.env.USER_CONNECTIONS_TABLE!,
   conversations: process.env.CONVERSATIONS_TABLE!,
   conversationsByKey: process.env.CONVERSATIONS_BY_KEY_TABLE!,
+  conversationCounts: process.env.CONVERSATION_COUNTS_TABLE!,
 }
 
 export const IndexNames = {

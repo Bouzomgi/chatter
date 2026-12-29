@@ -146,6 +146,13 @@ export class ChatterStack extends Stack {
       partitionKey: { name: 'participantSetKey', type: dynamodb.AttributeType.STRING },
     })
 
+    // New conversations per user per day (src/lib/conversations.ts).
+    const conversationCountsTable = new dynamodb.Table(this, 'ConversationCountsTable', {
+      ...ephemeralDefaults,
+      partitionKey: { name: 'userDay', type: dynamodb.AttributeType.STRING },
+      timeToLiveAttribute: 'expiresAt',
+    })
+
     const connectionsTable = new dynamodb.Table(this, 'ConnectionsTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
@@ -393,6 +400,8 @@ export class ChatterStack extends Stack {
     participantsTable.grantReadWriteData(createConversationFn)
     conversationsTable.grantReadWriteData(createConversationFn)
     conversationsByKeyTable.grantReadWriteData(createConversationFn)
+    createConversationFn.addEnvironment('CONVERSATION_COUNTS_TABLE', conversationCountsTable.tableName)
+    conversationCountsTable.grantWriteData(createConversationFn)
     // Joins the participants' open sockets to the new conversation.
     createConversationFn.addEnvironment('CONNECTIONS_TABLE', connectionsTable.tableName)
     createConversationFn.addEnvironment('USER_CONNECTIONS_TABLE', userConnectionsTable.tableName)

@@ -25,7 +25,7 @@ flowchart LR
         WsFns["WS handlers<br/>onConnect, onDisconnect, sendMessage"]
     end
 
-    DDB[("DynamoDB<br/>12 on-demand tables")]
+    DDB[("DynamoDB<br/>13 on-demand tables")]
 
     Browser -->|HTML/JS/CSS| CF --> S3
     Browser -->|fetch + cookie| HTTP --> RestFns --> DDB
@@ -111,7 +111,7 @@ sequenceDiagram
 
 ## Data model
 
-Twelve tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
+Thirteen tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
 
 | Table | Key | Purpose |
 |---|---|---|
@@ -122,6 +122,7 @@ Twelve tables (plus three GSIs), all on-demand. DynamoDB has no unique constrain
 | `MessageCounts` | `userId#minute` | Messages each user sent in a minute, expiring shortly after (TTL) |
 | `Conversations` | `conversationId` | Conversation metadata |
 | `ConversationsByKey` | `participantSetKey` | Uniqueness guard: "does a conversation with exactly this set of people already exist?" |
+| `ConversationCounts` | `userId#day` | New conversations each user started in a UTC day, capped at 50, expiring afterwards (TTL) |
 | `Participants` | `conversationId` + `userId` | Membership and unread state, plus a copy of the conversation's latest message (`latestMessage`, `lastActivityAt`) and its creation time. GSI `ByUserIndex` (`userId` + `conversationId`, keys only) answers "which conversations is this user in?"; GSI `ByActivityIndex` (`userId` + `lastActivityAt`) lists a user's conversations newest first, and leaves out conversations with no messages |
 | `Messages` | `conversationId` + `sortKey` (`createdAt#messageId`) | Message history, naturally time-ordered per conversation |
 | `Connections` | `conversationId` + `connectionId` | Who is listening to a conversation right now. This is the room-membership table for fan-out. |
