@@ -46,6 +46,12 @@ const baseProps = {
   onToggleUserList: vi.fn(),
   onStartMessage: vi.fn(),
   hiddenOnPhone: false,
+  loaded: true,
+  listFailed: false,
+  onRetryConversations: vi.fn(),
+  usersLoading: false,
+  usersFailed: false,
+  onRetryUsers: vi.fn(),
 }
 
 // jsdom has no IntersectionObserver: this one reports every element as on screen.
@@ -145,5 +151,30 @@ describe('Sidebar', () => {
     render(<Sidebar {...baseProps} showUserList={true} onTogglePendingUser={onTogglePendingUser} />)
     fireEvent.click(screen.getAllByTestId('user-item')[0])
     expect(onTogglePendingUser).toHaveBeenCalledWith(users[0])
+  })
+})
+
+describe('Sidebar states', () => {
+  it('tells a new user how to start', () => {
+    render(<Sidebar {...baseProps} conversations={[]} />)
+    expect(screen.getByText('No conversations yet. Press chat! to start one.')).toBeDefined()
+  })
+
+  it('shows loading rather than an empty list before the first page', () => {
+    render(<Sidebar {...baseProps} conversations={[]} loaded={false} />)
+    expect(screen.getByText('Loading…')).toBeDefined()
+  })
+
+  it('offers a retry when conversations or people fail to load', () => {
+    const onRetryConversations = vi.fn()
+    const onRetryUsers = vi.fn()
+    const props = { ...baseProps, conversations: [], users: [], onRetryConversations, onRetryUsers }
+    const view = render(<Sidebar {...props} loaded={false} listFailed />)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onRetryConversations).toHaveBeenCalled()
+
+    view.rerender(<Sidebar {...props} showUserList usersFailed />)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onRetryUsers).toHaveBeenCalled()
   })
 })

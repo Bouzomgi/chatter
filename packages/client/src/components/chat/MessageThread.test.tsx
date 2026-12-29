@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, cleanup } from '@testing-library/react'
+import { render, cleanup, screen, fireEvent, act } from '@testing-library/react'
 import MessageThread from './MessageThread.js'
 import type { Message, UserSummary } from '@chatter/shared'
 
@@ -170,5 +170,25 @@ describe('MessageThread group sender names', () => {
     const messages = [msg('1', 'u2', '2026-05-24T10:00:00.000Z')]
     const { queryByText } = render(<MessageThread messages={messages} currentUserId="u1" />)
     expect(queryByText('bob')).toBeNull()
+  })
+})
+
+describe('MessageThread older messages', () => {
+  it('stops the spinner when loading them fails, and retries on request', async () => {
+    const onLoadMore = vi.fn().mockRejectedValueOnce(new Error('HTTP 500')).mockResolvedValue(undefined)
+    render(<MessageThread messages={[]} currentUserId="u1" hasMore onLoadMore={onLoadMore} />)
+
+    await act(async () => {
+      fireEvent.scroll(screen.getByTestId('message-thread'))
+    })
+    expect(screen.queryByTestId('load-more-spinner')).toBeNull()
+    fireEvent.scroll(screen.getByTestId('message-thread'))
+    expect(onLoadMore).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    })
+    expect(onLoadMore).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
