@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useAuth } from '../../context/auth.js'
 import { API_BASE_URL } from '../../lib/config.js'
@@ -12,8 +13,18 @@ export default function Header() {
 
   const onSettings = location.pathname === '/settings'
 
+  // Only the response clears the cookie, so without one we're still logged in.
+  const [logoutFailed, setLogoutFailed] = useState(false)
+
   async function logout() {
-    await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'include' })
+    setLogoutFailed(false)
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'include' })
+      if (!res.ok) throw new Error(`logout failed: ${res.status}`)
+    } catch {
+      setLogoutFailed(true)
+      return
+    }
     setUser(null)
     navigate('/login')
   }
@@ -41,7 +52,7 @@ export default function Header() {
             settings
           </Link>
           <button className={`${ACTION} text-black`} onClick={logout}>
-            log out
+            {logoutFailed ? <span role="alert">retry log out</span> : 'log out'}
           </button>
         </div>
       )}

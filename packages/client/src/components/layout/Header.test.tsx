@@ -75,6 +75,22 @@ describe('Header', () => {
     })
   })
 
+  it.each([
+    ['is refused', () => fetchMock.mockResolvedValue({ ok: false, status: 500 })],
+    ['never arrives', () => fetchMock.mockRejectedValue(new Error('offline'))],
+  ])('stays logged in and offers a retry when the logout %s', async (_name, arrange) => {
+    arrange()
+    render(<Header />)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'log out' }))
+    })
+
+    expect(screen.getByRole('button', { name: 'retry log out' })).toBeDefined()
+    expect(mockSetUser).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
   it('settings link is white when on /settings', () => {
     mockPathname = '/settings'
     render(<Header />)

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { User } from '@chatter/shared'
 import { API_BASE_URL } from '../lib/config.js'
-import { setSessionHint } from '../lib/sessionHint.js'
+import { onSessionChangedElsewhere, setSessionHint } from '../lib/sessionHint.js'
 
 interface AuthState {
   user: User | null
@@ -20,10 +20,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const setUser = useCallback((next: User | null) => {
     superseded.current = true
-    setSessionHint(next !== null)
+    setSessionHint(next?.id ?? null)
     setUserState(next)
     setLoading(false)
   }, [])
+
+  // Every tab shares the cookie, so start over when another one changes it.
+  useEffect(() => onSessionChangedElsewhere(() => window.location.reload()), [])
 
   useEffect(() => {
     fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' })
@@ -32,7 +35,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (superseded.current) return
         setUserState(data)
         // Other failures say nothing about the session, so they leave the hint.
-        if (res.ok || res.status === 401) setSessionHint(res.ok)
+        if (res.ok || res.status === 401) setSessionHint(data?.id ?? null)
       })
       .catch(() => {})
       .finally(() => setLoading(false))
