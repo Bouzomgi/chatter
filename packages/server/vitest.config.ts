@@ -23,6 +23,8 @@ export default defineConfig({
       USERS_BY_USERNAME_TABLE: 'UsersByUsernameTableTest',
       LOGIN_ATTEMPTS_TABLE: 'LoginAttemptsTableTest',
       MESSAGE_COUNTS_TABLE: 'MessageCountsTableTest',
+      SIGNUP_COUNTS_TABLE: 'SignupCountsTableTest',
+      SIGNUPS_PER_DAY: '50',
       PARTICIPANTS_TABLE: 'ParticipantsTableTest',
       MESSAGES_TABLE: 'MessagesTableTest',
       CONNECTIONS_TABLE: 'ConnectionsTableTest',

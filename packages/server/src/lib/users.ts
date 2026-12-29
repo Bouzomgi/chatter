@@ -32,6 +32,7 @@ export function toPublicUser(user: User): PublicUser {
 export const USER_LIST_KEY = 'USERS'
 
 export class UsernameOrEmailTakenError extends Error {}
+export class SignupsClosedError extends Error {}
 
 // DynamoDB has no unique constraints beyond primary keys, so uniqueness is
 // enforced by two reverse-lookup tables written in one transaction. The
@@ -44,6 +45,7 @@ export async function createUser(input: {
   passwordHash: string
   avatarIndex: number
 }): Promise<User> {
+  const day = Math.floor(Date.now() / 86_400_000)
   const user: User = {
     userId: randomUUID(),
     username: input.username,
@@ -77,11 +79,29 @@ export async function createUser(input: {
               Item: { ...user, listKey: USER_LIST_KEY, usernameLower: user.username.toLowerCase() },
             },
           },
+          // How many accounts may be created in a day, by everyone together. Last,
+          // which is where its failure is looked for below.
+          {
+            Update: {
+              TableName: TableNames.signupCounts,
+              Key: { day: String(day) },
+              UpdateExpression: 'ADD signups :one SET expiresAt = :expiresAt',
+              ConditionExpression: 'attribute_not_exists(signups) OR signups < :max',
+              ExpressionAttributeValues: {
+                ':one': 1,
+                ':max': Number(process.env.SIGNUPS_PER_DAY),
+                ':expiresAt': (day + 2) * 86_400,
+              },
+            },
+          },
         ],
       })
     )
   } catch (err) {
     if (err instanceof TransactionCanceledException) {
+      if (err.CancellationReasons?.[3]?.Code === 'ConditionalCheckFailed') {
+        throw new SignupsClosedError('too many signups today')
+      }
       throw new UsernameOrEmailTakenError('username or email taken')
     }
     throw err

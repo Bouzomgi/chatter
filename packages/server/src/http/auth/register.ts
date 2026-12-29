@@ -5,7 +5,7 @@ import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
 import { issueToken, tokenCookie } from '../../lib/auth.js'
 import { emailSchema, newPasswordSchema, usernameSchema } from '../../lib/credentials.js'
 import { isJsonRequest, json, notJson, parseJsonBody } from '../../lib/http.js'
-import { createUser, toPublicUser, UsernameOrEmailTakenError } from '../../lib/users.js'
+import { createUser, toPublicUser, SignupsClosedError, UsernameOrEmailTakenError } from '../../lib/users.js'
 
 const registerSchema = z.object({
   username: usernameSchema,
@@ -34,6 +34,9 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   } catch (err) {
     if (err instanceof UsernameOrEmailTakenError) {
       return json(409, { error: 'username or email taken' })
+    }
+    if (err instanceof SignupsClosedError) {
+      return json(429, { error: 'no more sign-ups today, try again tomorrow' })
     }
     throw err
   }
