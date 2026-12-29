@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { joinUsersConnectionsToConversation } from '../../lib/connections.js'
 import { findOrCreateConversation } from '../../lib/conversations.js'
-import { json, parseJsonBody } from '../../lib/http.js'
+import { isJsonRequest, json, notJson, parseJsonBody } from '../../lib/http.js'
 import { getUsersByIds } from '../../lib/users.js'
 import { withAuth } from '../../lib/withAuth.js'
 import { SOCKET_JOIN_FAILED } from '../../lib/logMessages.js'
@@ -15,6 +15,8 @@ const createConversationSchema = z.object({
 })
 
 export const handler = withAuth(async (event, auth) => {
+  if (!isJsonRequest(event)) return notJson()
+
   const parsed = createConversationSchema.safeParse(parseJsonBody(event.body))
   if (!parsed.success) {
     const tooMany = parsed.error.issues.some((i) => i.code === 'too_big')

@@ -103,6 +103,7 @@ sequenceDiagram
     W->>D: store connectionId → userId, join conversations
 ```
 
+- **JSON only:** every `POST` must be `application/json`, or it gets a 415. A form on another site can't send that.
 - **Session:** a 7-day HS256 JWT in an httpOnly cookie, verified by `withAuth` on every protected REST route. Logout only clears the cookie in that browser; the server keeps no session list, so a copied token stays valid until it expires (a deliberate tradeoff for now). The client can't read the cookie, so it keeps the user's id under `chatter:session` in `localStorage` while logged in; without it, the login and register pages render without waiting for `/auth/me`. Other open tabs reload when it changes, so logging out or switching accounts applies to all of them.
 - **WebSocket ticket:** a 60-second JWT fetched immediately before connecting and passed as a query param. It's short-lived because URLs end up in logs and history. It carries `aud: 'ws'`, so it can't be used as a session token, and a session token can't open a socket. It isn't single-use: it can be replayed until it expires.
 - **Login lockout:** 10 wrong passwords for one username lock it for 15 minutes (429), even against the right password. A successful login resets the count, and usernames with no account are counted the same way. The catch: anyone who knows a username can lock its owner out on purpose.
