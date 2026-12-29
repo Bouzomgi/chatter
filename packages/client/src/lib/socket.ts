@@ -14,6 +14,8 @@ class ManagedSocket {
   private manualDisconnect = false
   private hasConnectedOnce = false
   private reconnectAttempt = 0
+  // Bumped by connect and disconnect, so an open() still waiting for its ticket knows it was superseded.
+  private generation = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
   on(event: string, handler: Listener): void {
@@ -30,11 +32,14 @@ class ManagedSocket {
 
   connect(): void {
     this.manualDisconnect = false
+    this.generation += 1
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
     void this.open()
   }
 
   disconnect(): void {
     this.manualDisconnect = true
+    this.generation += 1
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
     this.ws?.close()
     this.ws = null
@@ -48,6 +53,7 @@ class ManagedSocket {
   // query param since a WS handshake can't carry the cookie or custom headers.
   // The response also gives the URL: the WebSocket API isn't on our origin.
   private async open(): Promise<void> {
+    const generation = this.generation
     let token: string
     let url: string
     try {
@@ -56,14 +62,17 @@ class ManagedSocket {
       ;({ token, url } = (await res.json()) as { token: string; url: string })
       if (!url) throw new Error('ws-ticket response had no url')
     } catch {
-      this.scheduleReconnect()
+      if (generation === this.generation) this.scheduleReconnect()
       return
     }
+    if (generation !== this.generation) return
 
     const ws = new WebSocket(`${url}?token=${encodeURIComponent(token)}`)
     this.ws = ws
 
+    // A closing socket can still fire events after another has replaced it.
     ws.onopen = () => {
+      if (ws !== this.ws) return
       this.reconnectAttempt = 0
       this.emit('connect')
       if (this.hasConnectedOnce) this.emit('reconnect')
@@ -71,6 +80,7 @@ class ManagedSocket {
     }
 
     ws.onclose = () => {
+      if (ws !== this.ws) return
       this.emit('disconnect')
       if (!this.manualDisconnect) this.scheduleReconnect()
     }
@@ -80,6 +90,7 @@ class ManagedSocket {
     }
 
     ws.onmessage = (event: MessageEvent<string>) => {
+      if (ws !== this.ws) return
       let parsed: { type?: string; message?: unknown }
       try {
         parsed = JSON.parse(event.data)
