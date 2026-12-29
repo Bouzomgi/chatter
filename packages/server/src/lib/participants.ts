@@ -11,7 +11,10 @@ interface Participant {
 }
 
 export async function isParticipant(conversationId: string, userId: string): Promise<boolean> {
-  const result = await ddb.send(new GetCommand({ TableName: TableNames.participants, Key: { conversationId, userId } }))
+  // Consistent: a conversation is often written to just after it's created.
+  const result = await ddb.send(
+    new GetCommand({ TableName: TableNames.participants, Key: { conversationId, userId }, ConsistentRead: true })
+  )
   return result.Item !== undefined
 }
 

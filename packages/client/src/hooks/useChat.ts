@@ -58,6 +58,7 @@ type Action =
 
 const CREATE_FAILED = "Couldn't start the conversation. Press Enter to retry."
 const TOO_MANY_CONVERSATIONS = "You've started too many new conversations today."
+const LIST_RETRY_MS = 1000
 
 function byCursor(a: Message, b: Message) {
   return a.cursor < b.cursor ? -1 : a.cursor > b.cursor ? 1 : 0
@@ -168,7 +169,7 @@ function reducer(state: State, action: Action): State {
       const pending = state.buffered[action.message.conversationId] ?? []
       if ((loaded ?? pending).some((m) => m.id === action.message.id)) return state
       const updated = state.conversations.map((c) =>
-        c.id === action.message.conversationId
+        c.id === action.message.conversationId && (c.latestMessage?.createdAt ?? '') <= action.message.createdAt
           ? {
               ...c,
               latestMessage: {
@@ -182,7 +183,8 @@ function reducer(state: State, action: Action): State {
       return {
         ...state,
         messages: loaded
-          ? { ...state.messages, [action.message.conversationId]: [...loaded, action.message] }
+          ? // Two sends close together can be pushed out of order.
+            { ...state.messages, [action.message.conversationId]: [...loaded, action.message].sort(byCursor) }
           : state.messages,
         buffered: loaded
           ? state.buffered
@@ -305,7 +307,8 @@ export function useChat() {
   const userRef = useRef(user)
   // Readable from the socket handler below, which is set up once and would see a stale list.
   const knownConversationIdsRef = useRef(new Set<string>())
-  // Likewise. The shown one differs from activeConvRef while the people list previews a conversation.
+  // Likewise. The shown one is what's on screen: unlike activeConvRef, it follows the people
+  // list's preview, and is nothing while that list is open with nobody picked.
   const messagesRef = useRef(state.messages)
   const shownConvRef = useRef(state.activeConversationId)
 
@@ -389,15 +392,21 @@ export function useChat() {
       // A conversation started after we loaded: the server joined this socket to
       // it, so its messages arrive live, but it isn't in our list yet.
       if (!knownConversationIdsRef.current.has(message.conversationId)) {
-        fetchFirstPage().then(() => {
-          if (message.senderId !== userRef.current!.id && message.conversationId !== activeConvRef.current) {
+        const listed = (page: ConversationPage) => page.conversations.some((c) => c.id === message.conversationId)
+        // The list is read from an index that can lag the push, so look twice.
+        fetchFirstPage().then(async (page) => {
+          if (!listed(page)) {
+            await new Promise((resolve) => setTimeout(resolve, LIST_RETRY_MS))
+            await fetchFirstPage()
+          }
+          if (message.senderId !== userRef.current!.id && message.conversationId !== shownConvRef.current) {
             dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
           }
         })
         return
       }
       dispatch({ type: 'APPEND_MESSAGE', message })
-      if (message.conversationId === activeConvRef.current) {
+      if (message.conversationId === shownConvRef.current) {
         api.patch(`/conversations/${message.conversationId}/read`)
       } else if (message.senderId !== userRef.current!.id) {
         dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
@@ -537,6 +546,12 @@ export function useChat() {
   async function handleToggleUserList() {
     const opening = !state.showUserList
     dispatch({ type: 'TOGGLE_USER_LIST' })
+    // Coming back to a conversation that got messages while the list was up.
+    const id = state.savedConversationId
+    if (!opening && id && state.conversations.find((c) => c.id === id)?.unread) {
+      dispatch({ type: 'MARK_READ', conversationId: id })
+      api.patch(`/conversations/${id}/read`)
+    }
     if (opening && state.users.length === 0 && !state.usersLoading) await loadUsers()
   }
 
