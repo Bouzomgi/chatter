@@ -65,8 +65,9 @@ jobs:
       stage: staging
       # Dependabot PRs never get deploy credentials (third-party code, and no
       # secrets anyway), so the deploy job is skipped. They still run the other
-      # checks; deploy.yml deploys them once merged.
-      skip: ${{ github.actor == 'dependabot[bot]' }}
+      # checks; deploy.yml deploys them once merged. By the PR's author, so that
+      # someone else re-running or updating the PR doesn't change that.
+      skip: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     secrets:
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
       STAGING_LOGIN_PASSWORD: ${{ secrets.STAGING_LOGIN_PASSWORD }}
