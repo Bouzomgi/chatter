@@ -22,6 +22,7 @@ export default defineConfig({
       USERS_BY_EMAIL_TABLE: 'UsersByEmailTableTest',
       USERS_BY_USERNAME_TABLE: 'UsersByUsernameTableTest',
       LOGIN_ATTEMPTS_TABLE: 'LoginAttemptsTableTest',
+      MESSAGE_COUNTS_TABLE: 'MessageCountsTableTest',
       PARTICIPANTS_TABLE: 'ParticipantsTableTest',
       MESSAGES_TABLE: 'MessagesTableTest',
       CONNECTIONS_TABLE: 'ConnectionsTableTest',

@@ -13,6 +13,7 @@ export const TableNames = {
   usersByEmail: process.env.USERS_BY_EMAIL_TABLE!,
   usersByUsername: process.env.USERS_BY_USERNAME_TABLE!,
   loginAttempts: process.env.LOGIN_ATTEMPTS_TABLE!,
+  messageCounts: process.env.MESSAGE_COUNTS_TABLE!,
   participants: process.env.PARTICIPANTS_TABLE!,
   messages: process.env.MESSAGES_TABLE!,
   connections: process.env.CONNECTIONS_TABLE!,

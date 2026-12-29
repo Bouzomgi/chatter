@@ -14,6 +14,7 @@ import {
 import { forEachLimited } from '../lib/dynamo.js'
 import { parseJsonBody } from '../lib/http.js'
 import { DELIVERY_FAILED } from '../lib/logMessages.js'
+import { countMessage } from '../lib/messageLimit.js'
 import { createMessage } from '../lib/messages.js'
 import { isParticipant, recordMessage } from '../lib/participants.js'
 
@@ -41,6 +42,12 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   if (!senderId) {
     console.warn('refused message: unknown connection', connectionId)
     return { statusCode: 401, body: 'Unauthorized' }
+  }
+
+  // Before validation, so that invalid messages count too.
+  if (!(await countMessage(senderId))) {
+    console.warn('refused message: over the per-minute limit', connectionId)
+    return { statusCode: 429, body: 'too many messages' }
   }
 
   const parsed = sendMessageSchema.safeParse(parseJsonBody(event.body))

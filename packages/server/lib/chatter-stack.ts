@@ -15,6 +15,7 @@ import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs'
 import { CfnStage, HttpApi, HttpMethod, WebSocketApi, WebSocketStage } from 'aws-cdk-lib/aws-apigatewayv2'
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations'
 import { addAlarms } from './alarms.js'
+import { addBudget } from './budget.js'
 import { addDashboard } from './dashboard.js'
 import { addHealthCheck } from './health-check.js'
 import { expiringLogGroup } from './logs.js'
@@ -92,6 +93,13 @@ export class ChatterStack extends Stack {
     const loginAttemptsTable = new dynamodb.Table(this, 'LoginAttemptsTable', {
       ...ephemeralDefaults,
       partitionKey: { name: 'username', type: dynamodb.AttributeType.STRING },
+      timeToLiveAttribute: 'expiresAt',
+    })
+
+    // Messages per user per minute (src/lib/messageLimit.ts).
+    const messageCountsTable = new dynamodb.Table(this, 'MessageCountsTable', {
+      ...ephemeralDefaults,
+      partitionKey: { name: 'userMinute', type: dynamodb.AttributeType.STRING },
       timeToLiveAttribute: 'expiresAt',
     })
 
@@ -326,6 +334,8 @@ export class ChatterStack extends Stack {
     userConnectionsTable.grantWriteData(onDisconnectFn)
 
     const sendMessageFn = wsFn('SendMessageFn', '../src/ws/sendMessage.ts')
+    sendMessageFn.addEnvironment('MESSAGE_COUNTS_TABLE', messageCountsTable.tableName)
+    messageCountsTable.grantWriteData(sendMessageFn)
     participantsTable.grantReadWriteData(sendMessageFn) // read to check membership, write for recordMessage
     messagesTable.grantWriteData(sendMessageFn)
     connectionsTable.grantReadWriteData(sendMessageFn) // read to fan out, write to drop stale connections
@@ -346,6 +356,8 @@ export class ChatterStack extends Stack {
       webSocketApi,
       stageName: stage,
       autoDeploy: true,
+      // For all clients together, over every route: a cap on cost, like the HTTP API's.
+      throttle: { rateLimit: 20, burstLimit: 40 },
     })
 
     // postToConnection is a management API call, not a DynamoDB permission.
@@ -428,7 +440,7 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('MarkReadIntegration', markReadFn),
     })
 
-    const { alarmOn, alarms } = addAlarms(this, {
+    const { alarmOn, alarms, notifyFn } = addAlarms(this, {
       stage,
       httpApi,
       sendMessageFn,
@@ -445,6 +457,9 @@ export class ChatterStack extends Stack {
       accessLogs,
       functions.map((fn) => fn.logGroup)
     )
+
+    // The budget covers the whole account, so only one stack declares it.
+    if (stage === 'prod') addBudget(this, notifyFn)
 
     // --- Static client hosting ---
     // CDK only provisions these; the deploy workflow syncs the build in and invalidates.

@@ -25,7 +25,7 @@ flowchart LR
         WsFns["WS handlers<br/>onConnect, onDisconnect, sendMessage"]
     end
 
-    DDB[("DynamoDB<br/>10 on-demand tables")]
+    DDB[("DynamoDB<br/>12 on-demand tables")]
 
     Browser -->|HTML/JS/CSS| CF --> S3
     Browser -->|fetch + cookie| HTTP --> RestFns --> DDB
@@ -111,7 +111,7 @@ sequenceDiagram
 
 ## Data model
 
-Eleven tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
+Twelve tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
 
 | Table | Key | Purpose |
 |---|---|---|
@@ -119,6 +119,7 @@ Eleven tables (plus three GSIs), all on-demand. DynamoDB has no unique constrain
 | `UsersByEmail` | `email` | Uniqueness guard. Written in the same transaction as `Users`. |
 | `UsersByUsername` | `username` | Uniqueness guard and login lookup (login is by username). |
 | `LoginAttempts` | `username` | Wrong-password count per username, expiring 15 minutes after the last one (TTL) |
+| `MessageCounts` | `userId#minute` | Messages each user sent in a minute, expiring shortly after (TTL) |
 | `Conversations` | `conversationId` | Conversation metadata |
 | `ConversationsByKey` | `participantSetKey` | Uniqueness guard: "does a conversation with exactly this set of people already exist?" |
 | `Participants` | `conversationId` + `userId` | Membership and unread state, plus a copy of the conversation's latest message (`latestMessage`, `lastActivityAt`) and its creation time. GSI `ByUserIndex` (`userId` + `conversationId`, keys only) answers "which conversations is this user in?"; GSI `ByActivityIndex` (`userId` + `lastActivityAt`) lists a user's conversations newest first, and leaves out conversations with no messages |
@@ -156,6 +157,7 @@ sequenceDiagram
 
 Details worth knowing:
 
+- Each user may send 60 messages a minute. The WebSocket stage as a whole is throttled to 20 requests a second (bursts of 40), shared by all users. A send over either limit is dropped, and the sender isn't told.
 - Input is validated with zod: `body` is 1–4000 characters after trimming.
 - The message is recorded on the conversation before it's pushed. The conversation list only has recorded conversations, and a client that receives a message for one it doesn't know refetches that list at once.
 - Pushes aren't replayed. After a reconnect the client refetches the conversation list and the open conversation, and drops its other cached histories so they're fetched again when opened.
@@ -205,6 +207,8 @@ Those only see real requests, so prod also has a health check (`lib/health-check
 
 ## Cost profile
 
+An AWS Budget on the whole account (declared by the prod stack, `lib/budget.ts`) posts to Discord when the month's spend passes $5 and $10. It only warns.
+
 No real fixed costs: no NAT gateway, VPC, WAF, or Secrets Manager. The one standing charge is the Route 53 hosted zone for the custom domain (about $0.50 a month). At about 100 messages a day the bill is effectively $0; around 1,000 daily active users it's roughly $10–15/month, dominated by API Gateway and DynamoDB writes. These are estimates, not measurements.
 
 ## Known gaps
@@ -213,5 +217,5 @@ Things that are deliberately unfinished or worth knowing before real users:
 
 - **Logout doesn't revoke.** Tokens are valid for their 7 days wherever they were copied. Adding a per-user token version would fix it; we decided it isn't worth it yet (see the closed ticket #68).
 - **Scaling limits.** The user list is a single partition of one index (every user shares one key), and each page of conversations makes one participants query per conversation. Both are fine at personal scale; see #69.
-- **Limited monitoring.** Only the alarms above: nothing alerts on latency or cost.
+- **Limited monitoring.** Only the alarms above: nothing alerts on latency, and cost only through the budget.
 - **No video signaling yet.** Roadmap step 8 (`call:*` WebSocket routes) is not built.

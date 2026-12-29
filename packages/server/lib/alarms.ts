@@ -34,9 +34,13 @@ interface AlarmTargets {
  * PR's staging deploy proves they work. A stage posts to Discord only once its
  * webhook URL is in SSM; the URL is a secret, so it never lives in the repo.
  *
- * Returns a way to add alarms on the same topic, and the list of those added.
+ * Returns a way to add alarms on the same topic, the list of those added, and the
+ * function that posts to Discord.
  */
-export function addAlarms(scope: Construct, targets: AlarmTargets): { alarmOn: AlarmOn; alarms: cloudwatch.IAlarm[] } {
+export function addAlarms(
+  scope: Construct,
+  targets: AlarmTargets
+): { alarmOn: AlarmOn; alarms: cloudwatch.IAlarm[]; notifyFn: IFunction } {
   const { stage, httpApi, sendMessageFn, sendMessageLogs, onConnectFn, createConversationLogs, accessLogs } = targets
   const topic = new sns.Topic(scope, 'AlarmTopic')
 
@@ -105,5 +109,5 @@ export function addAlarms(scope: Construct, targets: AlarmTargets): { alarmOn: A
   )
 
   new CfnOutput(scope, 'AlarmTopicArn', { value: topic.topicArn })
-  return { alarmOn, alarms }
+  return { alarmOn, alarms, notifyFn: notifyDiscordFn }
 }
