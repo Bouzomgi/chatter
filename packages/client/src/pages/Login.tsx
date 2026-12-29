@@ -65,7 +65,7 @@ export default function Login() {
           <button type="submit" className="hidden" />
         </form>
         <div className="flex flex-col gap-2">
-          <div className="flex justify-center text-[24px] h-[32px] overflow-hidden">
+          <div role="alert" className="flex justify-center min-h-[32px] text-center text-[18px] text-balance">
             <span className="text-red-900">{error}</span>
           </div>
           <div className="flex justify-between items-center">
