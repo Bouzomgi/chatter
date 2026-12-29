@@ -32,6 +32,27 @@ describe('ChatterStack custom domain', () => {
     template.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: Match.objectLike({ Aliases: ['chitchatter.link'] }),
     })
+    template.hasResourceProperties('AWS::Route53::RecordSet', { Type: 'A' })
+    template.hasResourceProperties('AWS::Route53::RecordSet', { Type: 'AAAA' })
+  })
+
+  it('says the domain sends no mail and only Amazon issues its certificates', () => {
+    const template = synth({ domainName: 'chitchatter.link' })
+
+    template.hasResourceProperties('AWS::Route53::RecordSet', { Type: 'TXT', ResourceRecords: ['"v=spf1 -all"'] })
+    template.hasResourceProperties('AWS::Route53::RecordSet', {
+      Type: 'TXT',
+      ResourceRecords: [Match.stringLikeRegexp('v=DMARC1; p=reject')],
+    })
+    template.hasResourceProperties('AWS::Route53::RecordSet', {
+      Type: 'CAA',
+      ResourceRecords: ['0 issue "amazon.com"'],
+    })
+  })
+
+  it('leaves the apex records to the stack that owns the apex', () => {
+    const template = synth({ stage: 'staging', domainName: 'staging.chitchatter.link', zoneName: 'chitchatter.link' })
+
     template.resourceCountIs('AWS::Route53::RecordSet', 2)
   })
 
