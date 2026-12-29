@@ -36,7 +36,11 @@ export const handler = withAuth(async (event, auth) => {
     return json(404, { error: 'User not found' })
   }
 
-  const { conversation, isNew } = await findOrCreateConversation([auth.userId, ...participantIds])
+  const result = await findOrCreateConversation(auth.userId, [auth.userId, ...participantIds])
+  if (!result) {
+    return json(429, { error: 'too many new conversations today' })
+  }
+  const { conversation, isNew } = result
 
   // Open sockets only joined conversations that existed when they connected, so
   // join them to this new one. Best effort: a failure must not fail a request

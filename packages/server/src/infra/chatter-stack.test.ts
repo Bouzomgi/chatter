@@ -517,6 +517,7 @@ describe('ChatterStack table expiry', () => {
     'UserConnectionsTable',
     'LoginAttemptsTable',
     'MessageCountsTable',
+    'ConversationCountsTable',
   ])('sweeps expired rows from %s', (prefix) => {
     const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(([id]) =>
       id.startsWith(prefix)
@@ -528,7 +529,7 @@ describe('ChatterStack table expiry', () => {
 
   it('does not expire the data tables', () => {
     const tables = Object.entries(synth({}).findResources('AWS::DynamoDB::Table')).filter(
-      ([id]) => !/^(Connection|UserConnections|LoginAttempts|MessageCounts)/.test(id)
+      ([id]) => !/^(Connection|UserConnections|LoginAttempts|MessageCounts|ConversationCounts)/.test(id)
     )
 
     expect(tables.length).toBeGreaterThan(0)
