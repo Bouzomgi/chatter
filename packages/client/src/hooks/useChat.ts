@@ -23,6 +23,12 @@ interface State {
   pendingUsers: UserSummary[]
   showUserList: boolean
   loaded: boolean
+  // The first page of the list, or of people, couldn't be fetched.
+  listFailed: boolean
+  usersLoading: boolean
+  usersFailed: boolean
+  // Why the last message to picked people couldn't start a conversation.
+  createError: string | null
 }
 
 type Action =
@@ -32,6 +38,10 @@ type Action =
   | { type: 'PREPEND_MESSAGES'; conversationId: string; messages: Message[]; hasMore: boolean }
   | { type: 'APPEND_MESSAGE'; message: Message }
   | { type: 'HISTORY_FAILED'; conversationId: string; failed: boolean }
+  | { type: 'LIST_FAILED'; failed: boolean }
+  | { type: 'USERS_LOADING' }
+  | { type: 'USERS_FAILED' }
+  | { type: 'CREATE_FAILED'; error: string | null }
   | { type: 'SET_USERS'; users: UserSummary[]; nextCursor: string | null }
   | { type: 'APPEND_USERS'; users: UserSummary[]; nextCursor: string | null }
   | { type: 'SET_ACTIVE'; conversationId: string }
@@ -43,6 +53,9 @@ type Action =
   | { type: 'CLEAR_PENDING_USERS' }
   | { type: 'MARK_UNREAD'; conversationId: string }
   | { type: 'MARK_READ'; conversationId: string }
+
+const CREATE_FAILED = "Couldn't start the conversation. Press Enter to retry."
+const TOO_MANY_CONVERSATIONS = "You've started too many new conversations today."
 
 function byCursor(a: Message, b: Message) {
   return a.cursor < b.cursor ? -1 : a.cursor > b.cursor ? 1 : 0
@@ -67,8 +80,17 @@ function reducer(state: State, action: Action): State {
         conversations: [...action.conversations, ...older].sort(byLatestMessage),
         conversationsCursor: state.loaded ? state.conversationsCursor : action.nextCursor,
         loaded: true,
+        listFailed: false,
       }
     }
+    case 'LIST_FAILED':
+      return { ...state, listFailed: action.failed }
+    case 'USERS_LOADING':
+      return { ...state, usersLoading: true, usersFailed: false }
+    case 'USERS_FAILED':
+      return { ...state, usersLoading: false, usersFailed: true }
+    case 'CREATE_FAILED':
+      return { ...state, createError: action.error }
     case 'APPEND_CONVERSATIONS': {
       const known = new Set(state.conversations.map((c) => c.id))
       return {
@@ -98,7 +120,12 @@ function reducer(state: State, action: Action): State {
         ...state,
         messages: {
           ...state.messages,
-          [action.conversationId]: [...action.messages, ...(state.messages[action.conversationId] ?? [])],
+          [action.conversationId]: [
+            ...action.messages.filter(
+              (m) => !state.messages[action.conversationId]?.some((known) => known.id === m.id)
+            ),
+            ...(state.messages[action.conversationId] ?? []),
+          ],
         },
         hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
       }
@@ -133,7 +160,7 @@ function reducer(state: State, action: Action): State {
       }
     }
     case 'SET_USERS':
-      return { ...state, users: action.users, usersCursor: action.nextCursor }
+      return { ...state, users: action.users, usersCursor: action.nextCursor, usersLoading: false }
     case 'APPEND_USERS': {
       const known = new Set(state.users.map((u) => u.id))
       return {
@@ -149,6 +176,7 @@ function reducer(state: State, action: Action): State {
         showUserList: false,
         pendingUsers: [],
         savedConversationId: null,
+        createError: null,
       }
     case 'UPSERT_CONVERSATION': {
       const exists = state.conversations.some((c) => c.id === action.conversation.id)
@@ -162,6 +190,7 @@ function reducer(state: State, action: Action): State {
         showUserList: false,
         pendingUsers: [],
         savedConversationId: null,
+        createError: null,
       }
     }
     case 'TOGGLE_USER_LIST':
@@ -169,6 +198,7 @@ function reducer(state: State, action: Action): State {
         return {
           ...state,
           showUserList: true,
+          createError: null,
           pendingUsers: [],
           savedConversationId: state.activeConversationId,
           activeConversationId: null,
@@ -177,6 +207,7 @@ function reducer(state: State, action: Action): State {
         return {
           ...state,
           showUserList: false,
+          createError: null,
           pendingUsers: [],
           activeConversationId: state.savedConversationId,
           savedConversationId: null,
@@ -188,6 +219,7 @@ function reducer(state: State, action: Action): State {
       const exists = state.pendingUsers.some((u) => u.id === action.user.id)
       return {
         ...state,
+        createError: null,
         pendingUsers: exists
           ? state.pendingUsers.filter((u) => u.id !== action.user.id)
           : [...state.pendingUsers, action.user],
@@ -226,6 +258,10 @@ const initialState: State = {
   pendingUsers: [],
   showUserList: false,
   loaded: false,
+  listFailed: false,
+  usersLoading: false,
+  usersFailed: false,
+  createError: null,
 }
 
 export function useChat() {
@@ -272,7 +308,13 @@ export function useChat() {
         })
     }
 
-    fetchFirstPage()
+    // Later refetches can fail quietly, since the list is already there.
+    function loadFirstPage() {
+      dispatch({ type: 'LIST_FAILED', failed: false })
+      fetchFirstPage().catch(() => dispatch({ type: 'LIST_FAILED', failed: true }))
+    }
+    loadFirstPageRef.current = loadFirstPage
+    loadFirstPage()
 
     function refetchConversations() {
       fetchFirstPage()
@@ -310,6 +352,8 @@ export function useChat() {
     // Runs once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const loadFirstPageRef = useRef(() => {})
 
   async function fetchMessages(id: string) {
     const data: { messages: Message[]; hasMore: boolean } = await api
@@ -381,12 +425,7 @@ export function useChat() {
 
     dispatch({ type: 'PREVIEW_CONVERSATION', conversationId: match?.id ?? null })
 
-    if (match && !state.messages[match.id]) {
-      const data: { messages: Message[]; hasMore: boolean } = await api
-        .get(`/conversations/${match.id}/messages`)
-        .then((r) => r.json())
-      dispatch({ type: 'SET_MESSAGES', conversationId: match.id, messages: data.messages, hasMore: data.hasMore })
-    }
+    if (match && !state.messages[match.id]) await loadHistory(match.id)
   }
 
   // One request per list at a time. A failed page request is dropped: the
@@ -423,12 +462,20 @@ export function useChat() {
     }
   }
 
-  async function handleToggleUserList() {
-    if (!state.showUserList && state.users.length === 0) {
+  async function loadUsers() {
+    dispatch({ type: 'USERS_LOADING' })
+    try {
       const page: UserPage = await api.get('/users').then((r) => r.json())
       dispatch({ type: 'SET_USERS', users: page.users, nextCursor: page.nextCursor })
+    } catch {
+      dispatch({ type: 'USERS_FAILED' })
     }
+  }
+
+  async function handleToggleUserList() {
+    const opening = !state.showUserList
     dispatch({ type: 'TOGGLE_USER_LIST' })
+    if (opening && state.users.length === 0 && !state.usersLoading) await loadUsers()
   }
 
   // Resolves to whether the message was sent, so the input can keep it if not.
@@ -437,12 +484,15 @@ export function useChat() {
     if (state.pendingUsers.length > 0) {
       // Don't create a conversation we couldn't then write to.
       if (!socket.isOpen()) return false
+      dispatch({ type: 'CREATE_FAILED', error: null })
       let conversation: Conversation
       let res: Response
       try {
         res = await api.post('/conversations', { participantIds: state.pendingUsers.map((u) => u.id) })
         conversation = await res.json()
-      } catch {
+      } catch (err) {
+        const limited = err instanceof Error && err.message === 'HTTP 429'
+        dispatch({ type: 'CREATE_FAILED', error: limited ? TOO_MANY_CONVERSATIONS : CREATE_FAILED })
         return false
       }
       knownConversationIdsRef.current.add(conversation.id)
@@ -452,7 +502,12 @@ export function useChat() {
           dispatch({ type: 'SET_MESSAGES', conversationId: conversation.id, messages: [], hasMore: false })
         } else {
           // Already existed, but this client hadn't loaded its history.
-          await fetchMessages(conversation.id)
+          try {
+            await fetchMessages(conversation.id)
+          } catch {
+            dispatch({ type: 'CREATE_FAILED', error: CREATE_FAILED })
+            return false
+          }
         }
       }
       dispatch({ type: 'UPSERT_CONVERSATION', conversation })
@@ -493,5 +548,7 @@ export function useChat() {
     sendMessage,
     loadMoreConversations,
     loadMoreUsers,
+    retryConversations: () => loadFirstPageRef.current(),
+    retryUsers: loadUsers,
   }
 }

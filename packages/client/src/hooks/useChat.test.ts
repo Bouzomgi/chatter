@@ -1053,3 +1053,63 @@ describe('useChat — unsent messages', () => {
     expect(result.current.pendingUsers).toEqual([carol])
   })
 })
+
+describe('useChat — failures', () => {
+  it('reports a list that could not be loaded, and loads it on retry', async () => {
+    const serve = mockApi.get.getMockImplementation()!
+    mockApi.get.mockImplementation(() => Promise.reject(new Error('HTTP 500')))
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.listFailed).toBe(true))
+
+    mockApi.get.mockImplementation(serve)
+    await act(async () => result.current.retryConversations())
+
+    expect(result.current.state.listFailed).toBe(false)
+    expect(result.current.state.conversations).toHaveLength(1)
+  })
+
+  it('opens the people list even when it cannot be loaded', async () => {
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    mockApi.get.mockImplementationOnce(() => Promise.reject(new Error('HTTP 500')))
+
+    await act(async () => result.current.handleToggleUserList())
+    expect(result.current.state.showUserList).toBe(true)
+    expect(result.current.state.usersFailed).toBe(true)
+
+    await act(async () => result.current.retryUsers())
+    expect(result.current.state.users).toHaveLength(2)
+  })
+
+  it.each([
+    ['HTTP 429', "You've started too many new conversations today."],
+    ['HTTP 500', "Couldn't start the conversation. Press Enter to retry."],
+  ])('says why a conversation could not be started (%s)', async (failure, shown) => {
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    await act(async () => result.current.handleToggleUserList())
+    await act(async () => result.current.togglePendingUser(carol))
+    mockApi.post.mockRejectedValueOnce(new Error(failure))
+
+    await act(async () => expect(await result.current.sendMessage('hi')).toBe(false))
+    expect(result.current.state.createError).toBe(shown)
+
+    await act(async () => result.current.togglePendingUser(bob))
+    expect(result.current.state.createError).toBeNull()
+  })
+
+  it('does not repeat messages an older page overlaps', async () => {
+    const serve = mockApi.get.getMockImplementation()!
+    mockApi.get.mockImplementation((path: string) =>
+      path.startsWith('/conversations/conv-1/messages')
+        ? Promise.resolve({ json: () => Promise.resolve(someMsgs) })
+        : serve(path)
+    )
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.activeMessages).toHaveLength(1))
+
+    await act(async () => result.current.loadMore('conv-1'))
+
+    expect(result.current.activeMessages).toHaveLength(1)
+  })
+})

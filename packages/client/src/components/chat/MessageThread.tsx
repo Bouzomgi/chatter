@@ -8,7 +8,7 @@ interface Props {
   currentUserId: string
   participants?: UserSummary[]
   hasMore?: boolean
-  onLoadMore?: () => void
+  onLoadMore?: () => void | Promise<void>
 }
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000
@@ -37,6 +37,7 @@ export default function MessageThread({ messages, currentUserId, participants, h
   const prevScrollHeightRef = useRef<number | null>(null)
   const isLoadingMoreRef = useRef(false)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false)
 
   useEffect(() => {
     const el = containerRef.current
@@ -44,11 +45,11 @@ export default function MessageThread({ messages, currentUserId, participants, h
 
     const firstId = messages[0]?.id
 
-    if (prevScrollHeightRef.current !== null) {
+    // Older messages arrived: stay where the reader was. A live message
+    // leaves the first one unchanged, and is handled below.
+    if (prevScrollHeightRef.current !== null && firstId !== firstMsgIdRef.current) {
       el.scrollTop = el.scrollHeight - prevScrollHeightRef.current
       prevScrollHeightRef.current = null
-      isLoadingMoreRef.current = false
-      setIsLoadingMore(false)
       firstMsgIdRef.current = firstId
       return
     }
@@ -63,15 +64,28 @@ export default function MessageThread({ messages, currentUserId, participants, h
     }
   }, [messages])
 
+  async function loadOlder() {
+    const el = containerRef.current
+    if (!el || !onLoadMore || isLoadingMoreRef.current) return
+    isLoadingMoreRef.current = true
+    prevScrollHeightRef.current = el.scrollHeight
+    setIsLoadingMore(true)
+    setLoadMoreFailed(false)
+    try {
+      await onLoadMore()
+    } catch {
+      prevScrollHeightRef.current = null
+      setLoadMoreFailed(true)
+    } finally {
+      isLoadingMoreRef.current = false
+      setIsLoadingMore(false)
+    }
+  }
+
   function handleScroll() {
     const el = containerRef.current
-    if (!el || !hasMore || !onLoadMore || isLoadingMoreRef.current) return
-    if (el.scrollTop < 100) {
-      isLoadingMoreRef.current = true
-      prevScrollHeightRef.current = el.scrollHeight
-      setIsLoadingMore(true)
-      onLoadMore()
-    }
+    // After a failure it takes the button, rather than every scroll asking again.
+    if (el && hasMore && !loadMoreFailed && el.scrollTop < 100) void loadOlder()
   }
 
   return (
@@ -85,6 +99,14 @@ export default function MessageThread({ messages, currentUserId, participants, h
         {isLoadingMore && (
           <div data-testid="load-more-spinner" className="flex justify-center py-2">
             <div className="w-5 h-5 rounded-full border-2 border-gray-300 border-t-[#00a676] animate-spin" />
+          </div>
+        )}
+        {loadMoreFailed && (
+          <div role="alert" className="flex justify-center gap-2 py-2 text-[13px] text-red-900">
+            <span>Could not load older messages</span>
+            <button type="button" onClick={loadOlder} className="cursor-pointer underline">
+              Retry
+            </button>
           </div>
         )}
         {messages.map((msg, i) => {

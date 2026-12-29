@@ -19,6 +19,12 @@ interface Props {
   hiddenOnPhone: boolean
   onLoadMoreConversations: () => void
   onLoadMoreUsers: () => void
+  loaded: boolean
+  listFailed: boolean
+  onRetryConversations: () => void
+  usersLoading: boolean
+  usersFailed: boolean
+  onRetryUsers: () => void
 }
 
 export default function Sidebar({
@@ -36,15 +42,24 @@ export default function Sidebar({
   hiddenOnPhone,
   onLoadMoreConversations,
   onLoadMoreUsers,
+  loaded,
+  listFailed,
+  onRetryConversations,
+  usersLoading,
+  usersFailed,
+  onRetryUsers,
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null)
+
+  // People may arrive after the list opens.
+  const hasUsers = users.length > 0
 
   useEffect(() => {
     if (showUserList) {
       const first = listRef.current?.querySelector<HTMLElement>('[tabindex="0"]')
       first?.focus()
     }
-  }, [showUserList])
+  }, [showUserList, hasUsers])
 
   return (
     <div
@@ -74,6 +89,21 @@ export default function Sidebar({
                 onClick={() => onSelectConversation(c.id)}
               />
             ))}
+        {showUserList ? (
+          usersFailed ? (
+            <LoadFailed what="people" onRetry={onRetryUsers} />
+          ) : usersLoading ? (
+            <Note>Loading…</Note>
+          ) : users.length === 0 ? (
+            <Note>There's nobody else here yet.</Note>
+          ) : null
+        ) : listFailed && !loaded ? (
+          <LoadFailed what="conversations" onRetry={onRetryConversations} />
+        ) : !loaded ? (
+          <Note>Loading…</Note>
+        ) : conversations.length === 0 ? (
+          <Note>No conversations yet. Press chat! to start one.</Note>
+        ) : null}
         {showUserList
           ? hasMoreUsers && <LoadMoreSentinel loaded={users.length} onVisible={onLoadMoreUsers} />
           : hasMoreConversations && (
@@ -99,6 +129,25 @@ export default function Sidebar({
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+function Note({ children }: { children: React.ReactNode }) {
+  return <div className="px-4 py-6 text-center text-balance text-[15px] text-gray-500">{children}</div>
+}
+
+function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-center gap-3 px-4 py-6 text-center text-[15px]">
+      <span>Could not load {what}</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="px-4 py-1 rounded-full bg-[#00a676] text-white cursor-pointer border-none"
+      >
+        Retry
+      </button>
     </div>
   )
 }

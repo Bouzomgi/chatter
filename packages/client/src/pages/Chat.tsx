@@ -29,6 +29,8 @@ export default function Chat() {
     sendMessage,
     loadMoreConversations,
     loadMoreUsers,
+    retryConversations,
+    retryUsers,
   } = useChat()
 
   const draftKey = state.activeConversationId ?? 'new'
@@ -64,6 +66,12 @@ export default function Chat() {
         hiddenOnPhone={paneOpen}
         onLoadMoreConversations={loadMoreConversations}
         onLoadMoreUsers={loadMoreUsers}
+        loaded={state.loaded}
+        listFailed={state.listFailed}
+        onRetryConversations={retryConversations}
+        usersLoading={state.usersLoading}
+        usersFailed={state.usersFailed}
+        onRetryUsers={retryUsers}
       />
 
       <div className={`${paneOpen ? 'flex' : 'hidden md:flex'} flex-1 flex-col overflow-hidden`}>
@@ -109,6 +117,7 @@ export default function Chat() {
                 </div>
               ) : (
                 <MessageThread
+                  key={state.activeConversationId}
                   messages={activeMessages}
                   currentUserId={user!.id}
                   participants={activeConversation?.participants}
@@ -118,6 +127,11 @@ export default function Chat() {
               )
             ) : (
               <MessageThread messages={[]} currentUserId={user!.id} />
+            )}
+            {state.createError && (
+              <div role="alert" className="shrink-0 px-4 py-1 text-center text-[13px] text-red-900">
+                {state.createError}
+              </div>
             )}
             <MessageInput value={draft} onChange={setDraft} onSend={send} connected={socketConnected} />
           </>
