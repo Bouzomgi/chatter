@@ -59,7 +59,11 @@ vi.mock('../components/chat/Sidebar.js', () => ({
   ),
 }))
 vi.mock('../components/chat/MessageThread.js', () => ({ default: () => <div data-testid="thread" /> }))
-vi.mock('../components/chat/MessageInput.js', () => ({ default: () => <div data-testid="input" /> }))
+vi.mock('../components/chat/MessageInput.js', () => ({
+  default: ({ value, onChange }: { value: string; onChange: (text: string) => void }) => (
+    <input data-testid="input" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}))
 
 function respondWith(conversations: unknown[], messages: unknown = { messages: [], hasMore: false }) {
   mockApi.get.mockImplementation((path: string) => {
@@ -181,6 +185,24 @@ describe('Chat page', () => {
     expect(await screen.findByText('carol')).toBeDefined()
     expect(screen.getByTestId('input')).toBeDefined()
     expect(screen.queryByText('Online')).toBeNull() // only shown for an existing conversation
+  })
+})
+
+describe('Chat page drafts', () => {
+  it("doesn't carry a draft over to someone else", async () => {
+    respondWith([conversation])
+    render(<Chat />)
+    const input = () => screen.getByTestId('input') as HTMLInputElement
+    await screen.findByText('bob')
+    fireEvent.change(input(), { target: { value: 'for bob' } })
+
+    fireEvent.click(screen.getByText('toggle list'))
+    await waitFor(() => expect(mockApi.get).toHaveBeenCalledWith('/users'))
+    await act(async () => fireEvent.click(screen.getByText('pick first user')))
+    expect(input().value).toBe('')
+
+    await act(async () => fireEvent.click(screen.getByText('open c1')))
+    expect(input().value).toBe('for bob')
   })
 })
 
