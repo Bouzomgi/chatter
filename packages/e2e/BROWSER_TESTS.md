@@ -34,7 +34,7 @@ Shared helpers are in `browser/helpers.ts`. `createSessions(browser, 'a', 'b', .
 | Test | What it checks |
 |---|---|
 | Unread message and tab title | While B views another conversation, A's message sets the tab title to `chatter!!!` and marks A's conversation unread. Opening it clears both, and stays cleared after a reload (saved on the server). |
-| Reconnect after a dropped connection | B's WebSocket is closed by the test (via a pass-through proxy, so it still talks to the real server). The client reconnects on its own, and a message sent afterward arrives live. |
+| Reconnect after a dropped connection | B's WebSocket is closed by the test (via a pass-through proxy, so it still talks to the real server) and reconnecting is refused while A sends a message. Once allowed, the client reconnects on its own, shows the missed message in the open conversation, and a message sent afterward arrives live. |
 | Group conversation | A starts a chat with B and C. After reloading, a message from A reaches both, and a reply from B reaches A and C. |
 
 ## `phone.spec.ts`
