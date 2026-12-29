@@ -432,7 +432,8 @@ export function useChat() {
   }
 
   // Resolves to whether the message was sent, so the input can keep it if not.
-  async function sendMessage(body: string): Promise<boolean> {
+  // `onConversation` is told the conversation a message to picked people went to.
+  async function sendMessage(body: string, onConversation?: (id: string) => void): Promise<boolean> {
     if (state.pendingUsers.length > 0) {
       // Don't create a conversation we couldn't then write to.
       if (!socket.isOpen()) return false
@@ -455,6 +456,7 @@ export function useChat() {
         }
       }
       dispatch({ type: 'UPSERT_CONVERSATION', conversation })
+      onConversation?.(conversation.id)
       activeConvRef.current = conversation.id
       setActiveConversationId(conversation.id)
       // The server echoes the sender's own message back, so it arrives via message:new.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 // The server rejects anything longer, with no reply.
 const MAX_MESSAGE_LENGTH = 4000
@@ -6,14 +6,13 @@ const MAX_MESSAGE_LENGTH = 4000
 const RECONNECTING_NOTICE_DELAY_MS = 1000
 
 interface Props {
-  // Resolves to false if the message wasn't sent.
-  onSend: (body: string) => Promise<boolean>
+  value: string
+  onChange: (text: string) => void
+  onSend: (body: string) => void
   connected: boolean
 }
 
-export default function MessageInput({ onSend, connected }: Props) {
-  const [text, setText] = useState('')
-  const sendingRef = useRef(false)
+export default function MessageInput({ value, onChange, onSend, connected }: Props) {
   const [disconnectedForAWhile, setDisconnectedForAWhile] = useState(false)
 
   useEffect(() => {
@@ -25,18 +24,6 @@ export default function MessageInput({ onSend, connected }: Props) {
     }
   }, [connected])
 
-  async function send() {
-    const typed = text
-    if (!typed.trim() || sendingRef.current) return
-    sendingRef.current = true
-    try {
-      // Keep anything typed while this was sending.
-      if (await onSend(typed.trim())) setText((current) => (current === typed ? '' : current))
-    } finally {
-      sendingRef.current = false
-    }
-  }
-
   return (
     <div className="relative h-[63px] shrink-0 flex items-center justify-center border-t border-gray-200">
       {disconnectedForAWhile && (
@@ -46,10 +33,10 @@ export default function MessageInput({ onSend, connected }: Props) {
       )}
       <input
         type="text"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') void send()
+          if (e.key === 'Enter' && value.trim()) onSend(value.trim())
         }}
         maxLength={MAX_MESSAGE_LENGTH}
         data-testid="message-input"

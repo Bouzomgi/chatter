@@ -3,6 +3,7 @@ import { formatParticipantNames } from '../lib/formatParticipantNames.js'
 import { useAuth } from '../context/auth.js'
 import { useSocket } from '../context/socket.js'
 import { useChat } from '../hooks/useChat.js'
+import { useDrafts } from '../hooks/useDrafts.js'
 import { usePresence } from '../hooks/usePresence.js'
 import Sidebar from '../components/chat/Sidebar.js'
 import MessageThread from '../components/chat/MessageThread.js'
@@ -29,6 +30,9 @@ export default function Chat() {
     loadMoreConversations,
     loadMoreUsers,
   } = useChat()
+
+  const draftKey = state.activeConversationId ?? 'new'
+  const { draft, setDraft, send } = useDrafts(draftKey, sendMessage)
 
   // Phones show the list or the conversation, not both. `composing` is the step
   // from picking people to writing to them.
@@ -115,7 +119,7 @@ export default function Chat() {
             ) : (
               <MessageThread messages={[]} currentUserId={user!.id} />
             )}
-            <MessageInput onSend={sendMessage} connected={socketConnected} />
+            <MessageInput value={draft} onChange={setDraft} onSend={send} connected={socketConnected} />
           </>
         ) : state.loaded ? (
           <div className="flex-1 flex items-center justify-center px-4 text-center text-balance text-gray-400 text-[18px]">
