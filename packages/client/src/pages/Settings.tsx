@@ -52,16 +52,20 @@ export default function Settings() {
               clips an image's filter to the image's own box, which cut the
               outline off. The padding gives it room; the negative margin keeps
               the layout where it was. */}
-          <div className="-m-3 p-3 cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)]">
+          <button
+            type="button"
+            aria-label="change avatar"
+            onClick={() => setShowModal(true)}
+            className="-m-3 p-3 rounded-full border-none bg-transparent cursor-pointer transition-transform hover:scale-105 hover:drop-shadow-[4px_4px_0_rgba(0,166,118,0.65)] focus-visible:outline-2 focus-visible:outline-black"
+          >
             <img
               src={getAvatarSrc(selectedAvatarIndex)}
               alt="current avatar"
               className="w-[120px] block"
-              onClick={() => setShowModal(true)}
               data-testid="current-avatar"
             />
-          </div>
-          <span className="text-[16px] text-gray-500">click to change</span>
+          </button>
+          <span className="text-[16px] text-gray-600">click to change</span>
         </div>
 
         <div className="flex justify-end items-center">

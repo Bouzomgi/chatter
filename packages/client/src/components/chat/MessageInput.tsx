@@ -48,8 +48,9 @@ export default function MessageInput({ value, onChange, onSend, connected }: Pro
         maxLength={MAX_MESSAGE_LENGTH}
         data-testid="message-input"
         placeholder="message"
+        aria-label="message"
         autoComplete="off"
-        className="min-w-0 flex-1 h-11 border border-gray-300 rounded-[22px] text-[16px] indent-[14px] outline-none"
+        className="min-w-0 flex-1 h-11 border border-gray-300 rounded-[22px] text-[16px] indent-[14px] outline-none focus-visible:outline-2 focus-visible:outline-[#007a57]"
       />
       <button
         type="button"

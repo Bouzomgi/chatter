@@ -36,6 +36,7 @@ export default function ConversationItem({ conversation, isActive, onClick }: Pr
   return (
     <div
       data-testid="conversation-item"
+      data-conversation-id={conversation.id}
       role="button"
       tabIndex={0}
       aria-label={`Conversation with ${displayName}${unread ? ', unread' : ''}`}
@@ -96,12 +97,12 @@ export default function ConversationItem({ conversation, isActive, onClick }: Pr
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-bold text-[16px] truncate">{displayName}</span>
           {latestMessage && (
-            <span className="text-[11px] text-gray-400 shrink-0">
+            <span className="text-[11px] text-gray-600 shrink-0">
               {formatConversationTime(latestMessage.createdAt)}
             </span>
           )}
         </div>
-        <span className="text-[13px] text-gray-500 truncate">{latestMessage?.body ?? ' '}</span>
+        <span className="text-[13px] text-gray-600 truncate">{latestMessage?.body ?? ' '}</span>
         <span className="text-[13px]">&nbsp;</span>
       </div>
       {isActive && <div className="absolute top-0 bottom-0 right-0 w-1 bg-[#00a676]" />}

@@ -68,7 +68,7 @@ export default function Sidebar({
     >
       <div ref={listRef} className="flex-1 overflow-y-auto overflow-x-hidden">
         {showUserList && (
-          <div className="px-4 pt-4 pb-2 text-[13px] font-semibold text-gray-400 uppercase tracking-widest border-b-2 border-white">
+          <div className="px-4 pt-4 pb-2 text-[13px] font-semibold text-gray-600 uppercase tracking-widest border-b-2 border-white">
             Start a New Chat
           </div>
         )}

@@ -60,8 +60,14 @@ export default function Login() {
             submit()
           }}
         >
-          <FormField fieldName="username" value={form.username} onChange={handleChange} />
-          <FormField fieldName="password" value={form.password} onChange={handleChange} isPassword />
+          <FormField fieldName="username" autoComplete="username" value={form.username} onChange={handleChange} />
+          <FormField
+            fieldName="password"
+            autoComplete="current-password"
+            value={form.password}
+            onChange={handleChange}
+            isPassword
+          />
           <button type="submit" className="hidden" />
         </form>
         <div className="flex flex-col gap-2">
