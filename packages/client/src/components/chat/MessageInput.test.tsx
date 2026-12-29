@@ -69,4 +69,27 @@ describe('MessageInput', () => {
     expect(screen.queryByRole('status')).toBeNull()
     vi.useRealTimers()
   })
+
+  it('sends with the send button, which is disabled when there is nothing to send', () => {
+    const onSend = vi.fn()
+    render(<Input onSend={onSend} connected />)
+    const button = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+
+    fireEvent.change(screen.getByPlaceholderText('message'), { target: { value: ' hi ' } })
+    fireEvent.click(button)
+    expect(onSend).toHaveBeenCalledWith('hi')
+  })
+
+  it.each([{ isComposing: true }, { keyCode: 229 }])(
+    'does not send on the Enter that ends input composition (%o)',
+    (composing) => {
+      const onSend = vi.fn()
+      render(<Input onSend={onSend} connected />)
+      const input = screen.getByPlaceholderText('message')
+      fireEvent.change(input, { target: { value: 'にほん' } })
+      fireEvent.keyDown(input, { key: 'Enter', ...composing })
+      expect(onSend).not.toHaveBeenCalled()
+    }
+  )
 })

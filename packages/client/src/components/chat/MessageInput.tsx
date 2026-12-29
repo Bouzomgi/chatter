@@ -24,8 +24,12 @@ export default function MessageInput({ value, onChange, onSend, connected }: Pro
     }
   }, [connected])
 
+  function send() {
+    if (value.trim()) onSend(value.trim())
+  }
+
   return (
-    <div className="relative h-[63px] shrink-0 flex items-center justify-center border-t border-gray-200">
+    <div className="relative h-[63px] shrink-0 flex items-center justify-center gap-2 px-[4%] border-t border-gray-200">
       {disconnectedForAWhile && (
         <span role="status" className="absolute top-0 text-[11px] leading-4 text-gray-500">
           Reconnecting…
@@ -36,14 +40,28 @@ export default function MessageInput({ value, onChange, onSend, connected }: Pro
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && value.trim()) onSend(value.trim())
+          // While an input method is composing, Enter picks a candidate. Safari
+          // reports the Enter that ends composing only as key code 229.
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) send()
         }}
+        enterKeyHint="send"
         maxLength={MAX_MESSAGE_LENGTH}
         data-testid="message-input"
         placeholder="message"
         autoComplete="off"
-        className="w-[90%] h-[30px] border border-gray-300 rounded-[15px] text-[14px] indent-[10px] outline-none"
+        className="min-w-0 flex-1 h-11 border border-gray-300 rounded-[22px] text-[16px] indent-[14px] outline-none"
       />
+      <button
+        type="button"
+        aria-label="Send"
+        disabled={!value.trim()}
+        // Keeps focus in the box, so a phone's keyboard stays up.
+        onPointerDown={(e) => e.preventDefault()}
+        onClick={send}
+        className="h-11 w-11 shrink-0 rounded-full border-none bg-[#00a676] text-[22px] leading-none text-white cursor-pointer disabled:cursor-default disabled:opacity-40"
+      >
+        ↑
+      </button>
     </div>
   )
 }
