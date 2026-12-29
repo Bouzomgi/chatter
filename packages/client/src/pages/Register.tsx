@@ -68,7 +68,7 @@ export default function Register() {
           <button type="submit" className="hidden" />
         </form>
         <div className="flex flex-col gap-2">
-          <div className="flex justify-center text-[24px] h-[32px] overflow-hidden">
+          <div role="alert" className="flex justify-center min-h-[32px] text-center text-[18px] text-balance">
             {success && <span className="text-green-700">{success}</span>}
             {error && <span className="text-red-900">{error}</span>}
           </div>
