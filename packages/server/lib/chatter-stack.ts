@@ -17,6 +17,7 @@ import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/a
 import { addAlarms } from './alarms.js'
 import { addBudget } from './budget.js'
 import { addDashboard } from './dashboard.js'
+import { addDomainRecords } from './domain-records.js'
 import { addHealthCheck } from './health-check.js'
 import { expiringLogGroup } from './logs.js'
 import { addUsageMetrics } from './metrics.js'
@@ -584,6 +585,8 @@ export class ChatterStack extends Stack {
       const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(distribution))
       new route53.ARecord(this, 'ClientAliasA', { zone, recordName: props.domainName, target })
       new route53.AaaaRecord(this, 'ClientAliasAAAA', { zone, recordName: props.domainName, target })
+      // Only the stack that owns the apex, so that stages don't fight over them.
+      if (!props.zoneName || props.zoneName === props.domainName) addDomainRecords(this, zone)
     }
 
     // Added after the usage metrics, so its cold starts aren't counted with users'.
