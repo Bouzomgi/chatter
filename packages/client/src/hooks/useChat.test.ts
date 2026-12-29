@@ -14,6 +14,7 @@ const { socketHandlers, mockSocket } = vi.hoisted(() => {
       socketHandlers[event] = (socketHandlers[event] ?? []).filter((h) => h !== handler)
     }),
     sendMessage: vi.fn(),
+    isOpen: vi.fn(() => true),
   }
   return { socketHandlers, mockSocket }
 })
@@ -1020,5 +1021,35 @@ describe('useChat — pages', () => {
     })
 
     expect(result.current.state.users.map((u) => u.id)).toEqual([bob.id, carol.id])
+  })
+})
+
+describe('useChat — unsent messages', () => {
+  async function composeToCarol() {
+    const view = renderHook(() => useChat())
+    await waitFor(() => expect(view.result.current.state.loaded).toBe(true))
+    await act(async () => view.result.current.handleToggleUserList())
+    await act(async () => view.result.current.togglePendingUser(carol))
+    mockApi.post.mockClear()
+    return view
+  }
+
+  it('creates no conversation while the socket is closed', async () => {
+    const { result } = await composeToCarol()
+    mockSocket.isOpen.mockReturnValueOnce(false)
+
+    await act(async () => expect(await result.current.sendMessage('hi')).toBe(false))
+
+    expect(mockApi.post).not.toHaveBeenCalled()
+  })
+
+  it('reports an unsent message when creating the conversation fails', async () => {
+    const { result } = await composeToCarol()
+    mockApi.post.mockRejectedValueOnce(new Error('HTTP 500'))
+
+    await act(async () => expect(await result.current.sendMessage('hi')).toBe(false))
+
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled()
+    expect(result.current.pendingUsers).toEqual([carol])
   })
 })

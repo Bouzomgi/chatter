@@ -431,10 +431,19 @@ export function useChat() {
     dispatch({ type: 'TOGGLE_USER_LIST' })
   }
 
-  async function sendMessage(body: string) {
+  // Resolves to whether the message was sent, so the input can keep it if not.
+  async function sendMessage(body: string): Promise<boolean> {
     if (state.pendingUsers.length > 0) {
-      const res = await api.post('/conversations', { participantIds: state.pendingUsers.map((u) => u.id) })
-      const conversation: Conversation = await res.json()
+      // Don't create a conversation we couldn't then write to.
+      if (!socket.isOpen()) return false
+      let conversation: Conversation
+      let res: Response
+      try {
+        res = await api.post('/conversations', { participantIds: state.pendingUsers.map((u) => u.id) })
+        conversation = await res.json()
+      } catch {
+        return false
+      }
       knownConversationIdsRef.current.add(conversation.id)
       if (!state.messages[conversation.id]) {
         if (res.status === 201) {
@@ -449,12 +458,11 @@ export function useChat() {
       activeConvRef.current = conversation.id
       setActiveConversationId(conversation.id)
       // The server echoes the sender's own message back, so it arrives via message:new.
-      socket.sendMessage(conversation.id, body)
-      return
+      return socket.sendMessage(conversation.id, body)
     }
     const id = state.activeConversationId
-    if (!id) return
-    socket.sendMessage(id, body)
+    if (!id) return false
+    return socket.sendMessage(id, body)
   }
 
   const activeMessages = state.activeConversationId ? (state.messages[state.activeConversationId] ?? null) : null

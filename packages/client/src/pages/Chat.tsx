@@ -115,7 +115,7 @@ export default function Chat() {
             ) : (
               <MessageThread messages={[]} currentUserId={user!.id} />
             )}
-            <MessageInput onSend={sendMessage} />
+            <MessageInput onSend={sendMessage} connected={socketConnected} />
           </>
         ) : state.loaded ? (
           <div className="flex-1 flex items-center justify-center px-4 text-center text-balance text-gray-400 text-[18px]">

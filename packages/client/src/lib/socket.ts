@@ -45,8 +45,15 @@ class ManagedSocket {
     this.ws = null
   }
 
-  sendMessage(conversationId: string, body: string): void {
-    this.ws?.send(JSON.stringify({ action: 'sendMessage', conversationId, body }))
+  isOpen(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN
+  }
+
+  // False if it couldn't be handed to an open socket.
+  sendMessage(conversationId: string, body: string): boolean {
+    if (!this.isOpen()) return false
+    this.ws!.send(JSON.stringify({ action: 'sendMessage', conversationId, body }))
+    return true
   }
 
   // Exchanges the session cookie for a ticket (GET /auth/ws-ticket), sent as a

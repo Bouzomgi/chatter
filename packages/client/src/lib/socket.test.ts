@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // drive the reconnect backoff.
 
 class FakeWebSocket {
+  static OPEN = 1
+  readyState = 0
   static instances: FakeWebSocket[] = []
   onopen: (() => void) | null = null
   onclose: (() => void) | null = null
@@ -22,10 +24,12 @@ class FakeWebSocket {
   }
   close() {
     this.closed = true
+    this.readyState = 3
     this.onclose?.()
   }
   // test controls
   open() {
+    this.readyState = FakeWebSocket.OPEN
     this.onopen?.()
   }
   receive(data: string) {
@@ -165,9 +169,23 @@ describe('socket messages', () => {
   it('sends a message as a sendMessage action', async () => {
     const socket = await connected()
 
-    socket.sendMessage('convo-1', 'hello')
+    expect(socket.sendMessage('convo-1', 'hello')).toBe(true)
 
     expect(JSON.parse(latest().sent[0])).toEqual({ action: 'sendMessage', conversationId: 'convo-1', body: 'hello' })
+  })
+})
+
+describe('socket send while not open', () => {
+  it('reports that nothing was sent, before opening and after losing the connection', async () => {
+    const socket = await loadSocket()
+    socket.connect()
+    await flush()
+    expect(socket.sendMessage('convo-1', 'hello')).toBe(false)
+
+    latest().open()
+    latest().close()
+    expect(socket.sendMessage('convo-1', 'hello')).toBe(false)
+    expect(latest().sent).toEqual([])
   })
 })
 
