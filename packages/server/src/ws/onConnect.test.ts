@@ -68,6 +68,26 @@ describe('onConnect handler', () => {
     expect(tables.filter((t) => t === 'ConnectionsTableTest')).toHaveLength(2)
   })
 
+  it('joins very many conversations a few at a time', async () => {
+    const ids = Array.from({ length: 200 }, (_, i) => ({ conversationId: `convo-${i}` }))
+    ddbMock.on(QueryCommand).resolves({ Items: ids })
+    ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
+    let running = 0
+    let most = 0
+    ddbMock.on(PutCommand, { TableName: 'ConnectionsTableTest' }).callsFake(async () => {
+      most = Math.max(most, ++running)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      running--
+      return {}
+    })
+
+    const token = issueWsTicket('user-1')
+    await handler(fakeEvent({ token, connectionId: 'conn-1' }), {} as never, () => undefined)
+
+    expect(ddbMock.commandCalls(PutCommand, { TableName: 'ConnectionsTableTest' })).toHaveLength(200)
+    expect(most).toBe(25)
+  })
+
   const openConnections = (count: number) =>
     ddbMock
       .on(QueryCommand, { TableName: 'UserConnectionsTableTest' })
