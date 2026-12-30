@@ -1384,3 +1384,26 @@ describe('useChat — hidden thread', () => {
     expect(result.current.state.conversations.find((c) => c.id === 'conv-1')!.unread).toBe(false)
   })
 })
+
+describe('useChat — auto-select', () => {
+  it('leaves the people list open when a first conversation arrives', async () => {
+    const serve = mockApi.get.getMockImplementation()!
+    let conversations: (typeof conv1)[] = []
+    mockApi.get.mockImplementation((path: string) =>
+      path === '/conversations'
+        ? Promise.resolve({ json: () => Promise.resolve({ conversations, nextCursor: null }) })
+        : serve(path)
+    )
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    act(() => void result.current.handleToggleUserList())
+    expect(result.current.state.showUserList).toBe(true)
+
+    conversations = [conv1]
+    await act(async () => emitSocket('message:new', makeMsg({ id: 'm9', conversationId: 'conv-1' })))
+
+    expect(result.current.state.conversations).toHaveLength(1)
+    expect(result.current.state.showUserList).toBe(true)
+    expect(result.current.state.activeConversationId).toBeNull()
+  })
+})

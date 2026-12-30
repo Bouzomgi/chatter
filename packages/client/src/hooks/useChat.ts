@@ -343,6 +343,8 @@ export function useChat() {
     if (
       isWide &&
       !hasAutoSelectedRef.current &&
+      // Someone picking people mustn't have the list close on them.
+      !state.showUserList &&
       state.conversations.length > 0 &&
       state.activeConversationId === null
     ) {
