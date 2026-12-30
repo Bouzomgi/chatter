@@ -66,6 +66,18 @@ export async function getConnectionUser(connectionId: string): Promise<string | 
   return (result.Item?.userId as string | undefined) ?? null
 }
 
+// A push to a connection still in $connect gets the same 410 as a closed one,
+// and its rows are already written. Past this age it must be connected or gone.
+const CONNECTING_MS = 30_000
+
+export async function isStillConnecting(connectionId: string): Promise<boolean> {
+  const result = await ddb.send(
+    new GetCommand({ TableName: TableNames.connectionUsers, Key: { connectionId }, ConsistentRead: true })
+  )
+  const connectedAt = result.Item?.connectedAt as string | undefined
+  return connectedAt !== undefined && Date.now() - Date.parse(connectedAt) < CONNECTING_MS
+}
+
 // Pass `userId` when the caller already looked it up, to skip a read.
 export async function forgetConnectionUser(connectionId: string, userId?: string | null): Promise<void> {
   const owner = userId ?? (await getConnectionUser(connectionId))

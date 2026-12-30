@@ -9,6 +9,7 @@ import {
   forgetConnectionUser,
   getConnectionIdsForConversation,
   getConnectionUser,
+  isStillConnecting,
   leaveConversation,
 } from '../lib/connections.js'
 import { forEachLimited } from '../lib/dynamo.js'
@@ -78,7 +79,7 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
 const BROADCAST_CONCURRENCY = 25
 
 // A stale connection (closed without a clean $disconnect) is cleaned out when
-// it 410s. Any other delivery failure is logged and skipped: the message is
+// it 410s, unless it's new enough to be one that hasn't finished connecting. Any other delivery failure is logged and skipped: the message is
 // already saved, so failing the send would make the sender retry and store it
 // twice, and one bad connection shouldn't cost everyone else the push.
 //
@@ -99,6 +100,8 @@ async function broadcast(
       await client.send(new PostToConnectionCommand({ ConnectionId: connectionId, Data: data }))
     } catch (err) {
       if (err instanceof GoneException) {
+        // It will catch up by fetching once it's connected.
+        if (await isStillConnecting(connectionId)) return
         console.warn('dropped a closed connection', connectionId, { isSender: connectionId === senderConnectionId })
         await Promise.all([leaveConversation(conversationId, connectionId), forgetConnectionUser(connectionId)])
         return
