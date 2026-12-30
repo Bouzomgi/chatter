@@ -305,13 +305,14 @@ export class ChatterStack extends Stack {
       integration: new HttpLambdaIntegration('WsTicketIntegration', wsTicketFn),
     })
 
-    // Throttling is per route for the whole API, not per client: it caps cost
-    // and load but can't single out an attacker (that needs a WAF), so real
-    // users can see 429s in a flood. Login and register are the expensive routes
+    // Throttling is for everyone together, not per client: it caps cost and load
+    // but can't single out an attacker (that needs a WAF), so real users can see
+    // 429s in a flood. In practice the default limit behaves as one shared by
+    // every route without its own, so it has to fit all of them. Login and register are the expensive routes
     // (bcrypt, ~0.6s on 1.7 GB), so a sustained flood at their limits costs
     // about $110/month and $73/month.
     const stageSettings = httpApi.defaultStage!.node.defaultChild as CfnStage
-    stageSettings.defaultRouteSettings = { throttlingRateLimit: 15, throttlingBurstLimit: 30 }
+    stageSettings.defaultRouteSettings = { throttlingRateLimit: 50, throttlingBurstLimit: 100 }
     // Untyped pass-through, so it needs CloudFormation's capitalised keys.
     stageSettings.routeSettings = {
       'POST /auth/login': { ThrottlingRateLimit: 3, ThrottlingBurstLimit: 10 },
