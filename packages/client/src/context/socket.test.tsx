@@ -121,4 +121,13 @@ describe('SocketContext connection', () => {
 
     expect(mockSocket.connect).toHaveBeenCalledTimes(1)
   })
+
+  it('keeps the alert when the open conversation is hidden', async () => {
+    renderProvider()
+    await act(async () => {
+      emit('message:new', MSG_OTHER)
+      testSetActive(null)
+    })
+    expect(document.title).toBe('chatter!!!')
+  })
 })

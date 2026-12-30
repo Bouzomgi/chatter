@@ -3,6 +3,7 @@ import { formatParticipantNames } from '../lib/formatParticipantNames.js'
 import { useAuth } from '../context/auth.js'
 import { useSocket } from '../context/socket.js'
 import { useIsWide } from '../lib/useIsWide.js'
+import { useDocumentVisible } from '../lib/useDocumentVisible.js'
 import { useChat } from '../hooks/useChat.js'
 import { useDrafts } from '../hooks/useDrafts.js'
 import { usePresence } from '../hooks/usePresence.js'
@@ -48,6 +49,7 @@ export default function Chat({ visible = true }: { visible?: boolean }) {
   // A phone swaps the list for the conversation, which would leave focus on
   // something now hidden.
   const isWide = useIsWide()
+  const documentVisible = useDocumentVisible()
   const rootRef = useRef<HTMLDivElement>(null)
   const backRef = useRef<HTMLButtonElement>(null)
   const openedRef = useRef<string | null>(null)
@@ -65,7 +67,7 @@ export default function Chat({ visible = true }: { visible?: boolean }) {
     }
   }, [paneOpen, isWide, state.activeConversationId])
 
-  const threadVisible = visible && (isWide || paneOpen)
+  const threadVisible = visible && documentVisible && (isWide || paneOpen)
   useEffect(() => {
     setThreadVisible(threadVisible)
     // eslint-disable-next-line react-hooks/exhaustive-deps
