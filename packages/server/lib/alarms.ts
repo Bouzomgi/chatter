@@ -98,12 +98,13 @@ export function addAlarms(
     logged('SocketJoinFailureFilter', 'SocketJoinFailures', createConversationLogs, SOCKET_JOIN_FAILED)
   )
 
-  // A 429 is an API throttle, which is shared by everyone and so can lock out
-  // real users, or a locked username. One isn't worth a message; a run of them is.
+  // A 429 is an API throttle (shared by everyone, so it can lock out real users),
+  // a locked username, or a daily cap on sign-ups or new conversations. One isn't
+  // worth a message; a run of them is.
   const throttled = FilterPattern.stringValue('$.status', '=', '429')
   alarmOn(
     'ThrottledRequestsAlarm',
-    'Requests are being rate limited, or a login is locked (429)',
+    'Requests are being refused: rate limit, locked login or daily cap (429)',
     countLines(scope, 'ThrottledRequestFilter', stage, 'ThrottledRequests', accessLogs, throttled),
     10
   )

@@ -203,7 +203,7 @@ Each stage has a CloudWatch dashboard, `Chatter-<stage>` (`lib/dashboard.ts`), s
 
 ## Alarms
 
-`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, an `$connect` error, a message that was saved but couldn't be delivered live, or open sockets that couldn't join a new conversation (the last two counted from the functions' logs). Ten rate-limited (429) requests in 5 minutes also raise one. The health check's alarm (below) is prod only. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
+`lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, an `$connect` error, a message that was saved but couldn't be delivered live, or open sockets that couldn't join a new conversation (the last two counted from the functions' logs). Ten 429s in 5 minutes (throttled, a locked login, or a daily cap) also raise one. The health check's alarm (below) is prod only. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
 
 A Lambda subscribed to the topic (`src/alarms/notifyDiscord.ts`) posts each alarm to a Discord webhook. It reads the URL from the SSM SecureString `/chatter/<stage>/discord-webhook`, and does nothing if there isn't one, so only prod has it. The URL lets anyone post to the channel, so it's created by hand and never committed: `aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/prod/discord-webhook --value <url>`. No redeploy is needed after creating or changing it. If Discord is down the alarm is retried twice and then dropped; nothing watches this function itself.
 

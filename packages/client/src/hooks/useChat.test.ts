@@ -410,7 +410,7 @@ describe('useChat — togglePendingUser', () => {
   })
 
   // With no conversation matching the pending users, activeConversationId is
-  // null on purpose: the chat area goes blank ("Select one or more people").
+  // null on purpose: the chat area shows an empty thread.
   it('sets activeConversationId to null when pending users have no existing conversation', async () => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))
