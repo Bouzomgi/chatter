@@ -12,14 +12,14 @@ import {
   leaveConversation,
 } from '../lib/connections.js'
 import { forEachLimited } from '../lib/dynamo.js'
-import { parseJsonBody } from '../lib/http.js'
+import { MAX_ID_LENGTH, parseJsonBody } from '../lib/http.js'
 import { DELIVERY_FAILED } from '../lib/logMessages.js'
 import { countMessage } from '../lib/messageLimit.js'
 import { createMessage } from '../lib/messages.js'
 import { isParticipant, recordMessage } from '../lib/participants.js'
 
 const sendMessageSchema = z.object({
-  conversationId: z.string().min(1),
+  conversationId: z.string().min(1).max(MAX_ID_LENGTH),
   body: z
     .string()
     .min(1)

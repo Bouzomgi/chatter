@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { joinUsersConnectionsToConversation } from '../../lib/connections.js'
 import { findOrCreateConversation } from '../../lib/conversations.js'
-import { isJsonRequest, json, notJson, parseJsonBody } from '../../lib/http.js'
+import { isJsonRequest, json, MAX_ID_LENGTH, notJson, parseJsonBody } from '../../lib/http.js'
 import { getUsersByIds } from '../../lib/users.js'
 import { withAuth } from '../../lib/withAuth.js'
 import { SOCKET_JOIN_FAILED } from '../../lib/logMessages.js'
@@ -11,7 +11,7 @@ import { SOCKET_JOIN_FAILED } from '../../lib/logMessages.js'
 const MAX_PARTICIPANTS = 20
 
 const createConversationSchema = z.object({
-  participantIds: z.array(z.string().min(1)).min(1).max(MAX_PARTICIPANTS),
+  participantIds: z.array(z.string().min(1).max(MAX_ID_LENGTH)).min(1).max(MAX_PARTICIPANTS),
 })
 
 export const handler = withAuth(async (event, auth) => {

@@ -7,7 +7,8 @@ import { withAuth } from '../../lib/withAuth.js'
 
 const messagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  before: z.string().optional(),
+  // A message's `createdAt#messageId`.
+  before: z.string().min(1).max(128).optional(),
 })
 
 export const handler = withAuth(async (event, auth) => {

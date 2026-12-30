@@ -24,3 +24,9 @@ describe('cursor', () => {
     expect(decodeCursor(raw({ ...KEY, userId: 5 }), ATTRS)).toBeNull()
   })
 })
+
+describe('cursor attribute bounds', () => {
+  it.each(['', 'x'.repeat(257)])('rejects a value of length %#', (value) => {
+    expect(decodeCursor(encodeCursor({ userId: value })!, ['userId'])).toBeNull()
+  })
+})

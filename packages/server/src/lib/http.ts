@@ -19,8 +19,12 @@ export function notJson(): APIGatewayProxyStructuredResultV2 {
   return json(415, { error: 'content type must be application/json' })
 }
 
+// IDs are UUIDs; this leaves room without letting a huge value reach DynamoDB as a key.
+export const MAX_ID_LENGTH = 64
+
 export function conversationIdFrom(event: APIGatewayProxyEventV2): string | undefined {
-  return event.pathParameters?.id
+  const id = event.pathParameters?.id
+  return id && id.length <= MAX_ID_LENGTH ? id : undefined
 }
 
 export function parseJsonBody(rawBody: string | undefined): unknown {
