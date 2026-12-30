@@ -43,6 +43,12 @@ describe('listMessages', () => {
     expect(messages.map((m) => m.id)).toEqual(['m2', 'm3'])
   })
 
+  it('reports more pages when the query was cut short of the limit', async () => {
+    ddbMock.on(QueryCommand).resolves({ Items: [item(3)], LastEvaluatedKey: { sortKey: item(3).sortKey } })
+
+    expect((await listMessages('convo-1', 50)).hasMore).toBe(true)
+  })
+
   it('only looks before the cursor when paging backwards', async () => {
     ddbMock.on(QueryCommand).resolves({ Items: [] })
 

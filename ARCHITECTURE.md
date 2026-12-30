@@ -168,7 +168,7 @@ Details worth knowing:
 - Pushes aren't replayed. Each time the socket connects, including the first, the client refetches the conversation list and the open conversation, and drops its other cached histories so they're fetched again when opened.
 - The sender's own connection is always included in the fan-out. `$connect` only joins conversations that existed when the socket opened, so a brand-new conversation has no `Connections` rows yet.
 - Connections that closed without a clean `$disconnect` are discovered lazily, when `postToConnection` returns `GoneException`, and cleaned up then. A connection recorded in the last 30 seconds is left alone, since one still in `$connect` answers the same way. Any other delivery error for one recipient is logged and skipped, so one bad connection never blocks the rest.
-- The management API client is built per invocation because the domain and stage are only known from the event.
+- The management API client is built from the event's domain and stage, and reused between invocations.
 
 ## Deployment
 
@@ -180,7 +180,7 @@ flowchart LR
     Main --> Prod["Deploy to prod<br/>(smoke tests)"]
 ```
 
-- **Two stacks:** `ChatterStack` (prod) and `ChatterStack-staging`, from the same code and the same workflow (`deploy-stack.yml`). Every PR from this repo deploys to the shared staging stack; merging to `main` deploys prod only.
+- **Two stacks:** `ChatterStack` (prod) and `ChatterStack-staging`, from the same code and the same workflow (`deploy-stack.yml`). Every PR from this repo, apart from Dependabot's, deploys to the shared staging stack (so a dependency update first runs in prod); merging to `main` deploys prod only.
 - **Docs:** a change to Markdown files only skips the staging deploy on its PR, and the prod deploy on merge. The other checks still run.
 - **No URL coupling:** the client calls `/api` on its own origin and gets the WebSocket URL from `/api/auth/ws-ticket`, so the build doesn't depend on the backend's URLs.
 - **Infra and client are decoupled:** CDK only provisions the bucket and distribution. The built client is synced by the workflow, not by CDK. The workflow also sets `Cache-Control`: hashed files under `/assets/` are `immutable` for a year, and everything else is `no-cache`.
