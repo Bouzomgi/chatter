@@ -452,7 +452,17 @@ describe('ChatterStack table-name outputs', () => {
 })
 
 describe('ChatterStack alarms', () => {
-  const everyStage = ['5xx', 'DeliveryFailures', 'Errors', 'Errors', 'SocketJoinFailures', 'ThrottledRequests']
+  const everyStage = [
+    '5xx',
+    'DeliveryFailures',
+    'Errors',
+    'Errors',
+    'Errors',
+    'SocketJoinFailures',
+    'ThrottledRequests',
+    'Throttles',
+    'Throttles',
+  ]
 
   it.each([
     // The extra 'Errors' is the health check's; the counts are the traffic alarms.
