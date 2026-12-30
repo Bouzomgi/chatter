@@ -321,6 +321,9 @@ export function useChat() {
   const messagesRef = useRef(state.messages)
   const shownConvRef = useRef(state.activeConversationId)
 
+  // How many times the socket has connected. A history asked for before the
+  // latest one may be missing what was sent while disconnected.
+  const connectCountRef = useRef(0)
   // Whether that conversation can be seen: the page says (see setThreadVisible).
   const threadVisibleRef = useRef(true)
 
@@ -389,6 +392,7 @@ export function useChat() {
 
     // Nothing sent while we weren't connected was pushed to us, so fetch it.
     async function catchUp() {
+      connectCountRef.current += 1
       const open = [...new Set([activeConvRef.current, shownConvRef.current])].filter((id) => id !== null)
       dispatch({ type: 'DROP_HISTORIES', keep: open })
       // A list that can't be refetched is left as it was.
@@ -453,10 +457,12 @@ export function useChat() {
 
   const loadFirstPageRef = useRef(() => {})
 
-  async function fetchMessages(id: string) {
+  async function fetchMessages(id: string): Promise<void> {
+    const connectCount = connectCountRef.current
     const data: { messages: Message[]; hasMore: boolean } = await api
       .get(`/conversations/${id}/messages`)
       .then((r) => r.json())
+    if (connectCount !== connectCountRef.current) return fetchMessages(id)
     dispatch({ type: 'SET_MESSAGES', conversationId: id, messages: data.messages, hasMore: data.hasMore })
   }
 
