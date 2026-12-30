@@ -6,11 +6,13 @@ import {
   joinConversation,
   rememberConnectionUser,
 } from '../lib/connections.js'
+import { forEachLimited } from '../lib/dynamo.js'
 import { getConversationIdsForUser } from '../lib/participants.js'
 
 // One per tab or device, so far more than anyone opens. Every message is posted
 // to each of them, so it stops a script multiplying that cost.
 export const MAX_CONNECTIONS_PER_USER = 20
+const JOIN_CONCURRENCY = 25
 
 // The ticket (GET /auth/ws-ticket) arrives as ?token=; a session token is not accepted.
 export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
@@ -32,7 +34,11 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
     return { statusCode: 429, body: 'too many connections' }
   }
   const conversationIds = await getConversationIdsForUser(auth.userId)
-  await Promise.all(conversationIds.map((conversationId) => joinConversation(conversationId, connectionId)))
+  // A few at a time: all at once, a user in very many conversations would be
+  // throttled or run out of connections before the timeout.
+  await forEachLimited(conversationIds, JOIN_CONCURRENCY, (conversationId) =>
+    joinConversation(conversationId, connectionId)
+  )
 
   return { statusCode: 200, body: 'Connected' }
 }
