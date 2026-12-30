@@ -227,9 +227,17 @@ export class ChatterStack extends Stack {
     // 1769 MB is one full vCPU. bcrypt is CPU-bound: ~5.5s at the 128 MB default,
     // far less here, and cost (memory x duration) comes out about the same.
     const HASHING_MEMORY_MB = 1769
+    // Everything else mostly waits on DynamoDB, but the 128 MB default is so
+    // little CPU that cold starts, and the work around those waits, drag.
+    const DEFAULT_MEMORY_MB = 512
 
     // Functions that sign or verify tokens: ESM bundle plus read access to the secret.
-    const jwtFn = (name: string, entry: string, environment: Record<string, string>, memorySize?: number) => {
+    const jwtFn = (
+      name: string,
+      entry: string,
+      environment: Record<string, string>,
+      memorySize = DEFAULT_MEMORY_MB
+    ) => {
       const fn = new NodejsFunction(this, name, {
         entry: path.join(__dirname, entry),
         runtime: Runtime.NODEJS_24_X,
