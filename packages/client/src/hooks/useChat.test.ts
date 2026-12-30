@@ -1365,3 +1365,22 @@ describe('useChat — first connection', () => {
     expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['m1'])
   })
 })
+
+describe('useChat — hidden thread', () => {
+  it('leaves a message unread until the thread is on screen again', async () => {
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.activeMessages).toEqual([]))
+    act(() => result.current.setThreadVisible(false))
+    mockApi.patch.mockClear()
+
+    act(() => emitSocket('message:new', makeMsg({ id: 'm9', conversationId: 'conv-1', senderId: 'u2' })))
+
+    expect(mockApi.patch).not.toHaveBeenCalled()
+    expect(result.current.state.conversations.find((c) => c.id === 'conv-1')!.unread).toBe(true)
+
+    act(() => result.current.setThreadVisible(true))
+
+    expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read')
+    expect(result.current.state.conversations.find((c) => c.id === 'conv-1')!.unread).toBe(false)
+  })
+})

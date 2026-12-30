@@ -321,6 +321,9 @@ export function useChat() {
   const messagesRef = useRef(state.messages)
   const shownConvRef = useRef(state.activeConversationId)
 
+  // Whether that conversation can be seen: the page says (see setThreadVisible).
+  const threadVisibleRef = useRef(true)
+
   useEffect(() => {
     messagesRef.current = state.messages
     shownConvRef.current = state.activeConversationId
@@ -389,7 +392,12 @@ export function useChat() {
       // A list that can't be refetched is left as it was.
       const [page] = await Promise.all([fetchFirstPage().catch(() => null), ...open.map(refreshHistory)])
       const id = activeConvRef.current
-      if (id && id === shownConvRef.current && page?.conversations.find((c) => c.id === id)?.unread) {
+      if (
+        id &&
+        id === shownConvRef.current &&
+        threadVisibleRef.current &&
+        page?.conversations.find((c) => c.id === id)?.unread
+      ) {
         dispatch({ type: 'MARK_READ', conversationId: id })
         api.patch(`/conversations/${id}/read`)
       }
@@ -411,7 +419,10 @@ export function useChat() {
               await new Promise((resolve) => setTimeout(resolve, LIST_RETRY_MS))
               await fetchFirstPage()
             }
-            if (message.senderId !== userRef.current!.id && message.conversationId !== shownConvRef.current) {
+            if (
+              message.senderId !== userRef.current!.id &&
+              !(message.conversationId === shownConvRef.current && threadVisibleRef.current)
+            ) {
               dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
             }
           })
@@ -420,7 +431,7 @@ export function useChat() {
         return
       }
       dispatch({ type: 'APPEND_MESSAGE', message })
-      if (message.conversationId === shownConvRef.current) {
+      if (message.conversationId === shownConvRef.current && threadVisibleRef.current) {
         api.patch(`/conversations/${message.conversationId}/read`)
       } else if (message.senderId !== userRef.current!.id) {
         dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
@@ -458,6 +469,17 @@ export function useChat() {
     api.patch(`/conversations/${id}/read`)
     if (!state.messages[id]) {
       await loadHistory(id)
+    }
+  }
+
+  // The thread is hidden behind another page, or behind the list on a phone.
+  // What arrives meanwhile stays unread until it's on screen again.
+  function setThreadVisible(visible: boolean) {
+    threadVisibleRef.current = visible
+    const id = shownConvRef.current
+    if (visible && id && state.conversations.find((c) => c.id === id)?.unread) {
+      dispatch({ type: 'MARK_READ', conversationId: id })
+      api.patch(`/conversations/${id}/read`)
     }
   }
 
@@ -639,6 +661,7 @@ export function useChat() {
     togglePendingUser,
     handleToggleUserList,
     closeConversation,
+    setThreadVisible,
     sendMessage,
     loadMoreConversations,
     loadMoreUsers,

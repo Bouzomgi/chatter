@@ -10,7 +10,8 @@ import Sidebar from '../components/chat/Sidebar.js'
 import MessageThread from '../components/chat/MessageThread.js'
 import MessageInput from '../components/chat/MessageInput.js'
 
-export default function Chat() {
+// `visible` is false while another page covers this one (it stays mounted).
+export default function Chat({ visible = true }: { visible?: boolean }) {
   const { user } = useAuth()
   const { socketConnected } = useSocket()
   const onlineUserIds = usePresence()
@@ -27,6 +28,7 @@ export default function Chat() {
     togglePendingUser,
     handleToggleUserList,
     closeConversation,
+    setThreadVisible,
     sendMessage,
     loadMoreConversations,
     loadMoreUsers,
@@ -62,6 +64,12 @@ export default function Chat() {
       ;(opened ?? rootRef.current?.querySelector<HTMLElement>('[data-testid="sidebar-toggle"]'))?.focus()
     }
   }, [paneOpen, isWide, state.activeConversationId])
+
+  const threadVisible = visible && (isWide || paneOpen)
+  useEffect(() => {
+    setThreadVisible(threadVisible)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threadVisible])
 
   const participants = activeConversation?.participants ?? pendingUsers
   const displayName = formatParticipantNames(participants.map((p) => p.username))
