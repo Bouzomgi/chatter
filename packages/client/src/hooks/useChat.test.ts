@@ -1326,3 +1326,25 @@ describe('useChat — overlapping history fetches', () => {
     expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['live'])
   })
 })
+
+describe('useChat — buffered messages across a reconnect', () => {
+  it('drops them, so the history has no hole before the newest page', async () => {
+    const serve = mockApi.get.getMockImplementation()!
+    const newest = [makeMsg({ id: 'm100', conversationId: 'conv-2', cursor: '2024-01-02T00:00:00Z#m100' })]
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
+      if (path === '/conversations/conv-2/messages')
+        return Promise.resolve({ json: () => Promise.resolve({ messages: newest, hasMore: true }) })
+      return serve(path)
+    })
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+    act(() => emitSocket('message:new', makeMsg({ id: 'm1', conversationId: 'conv-2' })))
+
+    await act(async () => emitSocket('reconnect', undefined))
+    await act(async () => result.current.selectConversation('conv-2'))
+
+    expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['m100'])
+  })
+})
