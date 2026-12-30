@@ -131,6 +131,8 @@ Fourteen tables (plus three GSIs), all on-demand. DynamoDB has no unique constra
 | `ConnectionUsers` | `connectionId` | Reverse lookup. `$disconnect` and `sendMessage` only receive a `connectionId` and need to get back to a user. |
 | `UserConnections` | `userId` + `connectionId` | Which sockets a user has open, so a new conversation can join the participants' existing sockets to it. |
 
+Transactions that collide on a shared item, such as the day's sign-up counter, are retried (`lib/transact.ts`): DynamoDB cancels one of them and the SDK doesn't try it again.
+
 The three connection tables set an `expiresAt` (3 hours) as a TTL, so rows from sockets that never sent `$disconnect` are swept up eventually.
 
 ## Realtime message flow

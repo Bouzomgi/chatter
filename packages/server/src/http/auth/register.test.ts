@@ -175,6 +175,24 @@ describe('register handler', () => {
     ).rejects.toThrow('dynamo is down')
   })
 
+  it('does not report a collision with another sign-up as a taken name', async () => {
+    ddbMock.on(TransactWriteCommand).rejects(
+      new TransactionCanceledException({
+        $metadata: {},
+        message: 'cancelled',
+        CancellationReasons: [{ Code: 'None' }, { Code: 'None' }, { Code: 'None' }, { Code: 'TransactionConflict' }],
+      })
+    )
+
+    await expect(
+      handler(
+        fakeEvent({ body: { username: 'bob', email: 'bob@example.com', password: 'password-1' } }),
+        {} as never,
+        () => undefined
+      )
+    ).rejects.toThrow(TransactionCanceledException)
+  })
+
   it('answers 429 once the day is out of sign-ups', async () => {
     ddbMock.on(TransactWriteCommand).rejects(
       new TransactionCanceledException({

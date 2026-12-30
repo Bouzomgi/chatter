@@ -1,8 +1,9 @@
 import { randomUUID } from 'crypto'
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb'
-import { GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import { GetCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { encodeCursor } from './cursor.js'
 import { batchGetAll, ddb, IndexNames, TableNames } from './dynamo.js'
+import { transactWrite } from './transact.js'
 
 export interface User {
   userId: string
@@ -56,53 +57,54 @@ export async function createUser(input: {
   }
 
   try {
-    await ddb.send(
-      new TransactWriteCommand({
-        TransactItems: [
-          {
-            Put: {
-              TableName: TableNames.usersByEmail,
-              Item: { email: user.email, userId: user.userId },
-              ConditionExpression: 'attribute_not_exists(email)',
+    await transactWrite({
+      TransactItems: [
+        {
+          Put: {
+            TableName: TableNames.usersByEmail,
+            Item: { email: user.email, userId: user.userId },
+            ConditionExpression: 'attribute_not_exists(email)',
+          },
+        },
+        {
+          Put: {
+            TableName: TableNames.usersByUsername,
+            Item: { username: user.username.toLowerCase(), userId: user.userId },
+            ConditionExpression: 'attribute_not_exists(username)',
+          },
+        },
+        {
+          Put: {
+            TableName: TableNames.users,
+            Item: { ...user, listKey: USER_LIST_KEY, usernameLower: user.username.toLowerCase() },
+          },
+        },
+        // How many accounts may be created in a day, by everyone together. Last,
+        // which is where its failure is looked for below.
+        {
+          Update: {
+            TableName: TableNames.signupCounts,
+            Key: { day: String(day) },
+            UpdateExpression: 'ADD signups :one SET expiresAt = :expiresAt',
+            ConditionExpression: 'attribute_not_exists(signups) OR signups < :max',
+            ExpressionAttributeValues: {
+              ':one': 1,
+              ':max': Number(process.env.SIGNUPS_PER_DAY),
+              ':expiresAt': (day + 2) * 86_400,
             },
           },
-          {
-            Put: {
-              TableName: TableNames.usersByUsername,
-              Item: { username: user.username.toLowerCase(), userId: user.userId },
-              ConditionExpression: 'attribute_not_exists(username)',
-            },
-          },
-          {
-            Put: {
-              TableName: TableNames.users,
-              Item: { ...user, listKey: USER_LIST_KEY, usernameLower: user.username.toLowerCase() },
-            },
-          },
-          // How many accounts may be created in a day, by everyone together. Last,
-          // which is where its failure is looked for below.
-          {
-            Update: {
-              TableName: TableNames.signupCounts,
-              Key: { day: String(day) },
-              UpdateExpression: 'ADD signups :one SET expiresAt = :expiresAt',
-              ConditionExpression: 'attribute_not_exists(signups) OR signups < :max',
-              ExpressionAttributeValues: {
-                ':one': 1,
-                ':max': Number(process.env.SIGNUPS_PER_DAY),
-                ':expiresAt': (day + 2) * 86_400,
-              },
-            },
-          },
-        ],
-      })
-    )
+        },
+      ],
+    })
   } catch (err) {
     if (err instanceof TransactionCanceledException) {
       if (err.CancellationReasons?.[3]?.Code === 'ConditionalCheckFailed') {
         throw new SignupsClosedError('too many signups today')
       }
-      throw new UsernameOrEmailTakenError('username or email taken')
+      // The email and username items. Any other cancellation isn't the user's doing.
+      if (err.CancellationReasons?.slice(0, 2).some((r) => r.Code === 'ConditionalCheckFailed')) {
+        throw new UsernameOrEmailTakenError('username or email taken')
+      }
     }
     throw err
   }
