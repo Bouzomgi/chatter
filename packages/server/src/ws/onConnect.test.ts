@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
-import { PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
+import { DeleteCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
 import type { APIGatewayProxyWebsocketEventV2 } from 'aws-lambda'
 import { ddb } from '../lib/dynamo.js'
 import { issueToken, issueWsTicket } from '../lib/auth.js'
@@ -66,5 +66,31 @@ describe('onConnect handler', () => {
     expect(tables).toContain('ConnectionUsersTableTest')
     expect(tables).toContain('UserConnectionsTableTest')
     expect(tables.filter((t) => t === 'ConnectionsTableTest')).toHaveLength(2)
+  })
+
+  const openConnections = (count: number) =>
+    ddbMock
+      .on(QueryCommand, { TableName: 'UserConnectionsTableTest' })
+      .resolves({ Items: Array.from({ length: count }, (_, i) => ({ connectionId: `conn-${i}` })) })
+
+  const connect = () =>
+    handler(fakeEvent({ token: issueWsTicket('user-1'), connectionId: 'conn-1' }), {} as never, () => undefined)
+
+  it('accepts the last connection under the per-user limit', async () => {
+    ddbMock.on(QueryCommand).resolves({ Items: [] })
+    openConnections(20)
+
+    expect(await connect()).toMatchObject({ statusCode: 200 })
+    expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(0)
+  })
+
+  it('refuses one past the limit, and removes what it had recorded', async () => {
+    openConnections(21)
+
+    expect(await connect()).toMatchObject({ statusCode: 429 })
+    expect(ddbMock.commandCalls(DeleteCommand).map((c) => c.args[0].input.TableName)).toEqual(
+      expect.arrayContaining(['ConnectionUsersTableTest', 'UserConnectionsTableTest'])
+    )
+    expect(ddbMock.commandCalls(PutCommand)).toHaveLength(2)
   })
 })

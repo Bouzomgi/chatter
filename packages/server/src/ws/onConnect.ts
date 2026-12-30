@@ -1,7 +1,16 @@
 import type { APIGatewayProxyWebsocketHandlerV2 } from 'aws-lambda'
 import { verifyWsTicket } from '../lib/auth.js'
-import { joinConversation, rememberConnectionUser } from '../lib/connections.js'
+import {
+  countConnectionsForUser,
+  forgetConnectionUser,
+  joinConversation,
+  rememberConnectionUser,
+} from '../lib/connections.js'
 import { getConversationIdsForUser } from '../lib/participants.js'
+
+// One per tab or device, so far more than anyone opens. Every message is posted
+// to each of them, so it stops a script multiplying that cost.
+export const MAX_CONNECTIONS_PER_USER = 20
 
 // The ticket (GET /auth/ws-ticket) arrives as ?token=; a session token is not accepted.
 export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
@@ -14,6 +23,14 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   // Recorded before the conversations are read, so that one created meanwhile is
   // either in that read or joins this socket itself.
   await rememberConnectionUser(connectionId, auth.userId)
+  // Counted after recording, so that connections arriving together each see the
+  // others and can't all slip in under the limit.
+  if ((await countConnectionsForUser(auth.userId)) > MAX_CONNECTIONS_PER_USER) {
+    // A refused $connect gets no $disconnect, so clean up here.
+    await forgetConnectionUser(connectionId, auth.userId)
+    console.warn('refused connection: too many open for the user', connectionId)
+    return { statusCode: 429, body: 'too many connections' }
+  }
   const conversationIds = await getConversationIdsForUser(auth.userId)
   await Promise.all(conversationIds.map((conversationId) => joinConversation(conversationId, connectionId)))
 
