@@ -477,6 +477,7 @@ export class ChatterStack extends Stack {
     })
 
     const { alarmOn, alarms, notifyFn } = addAlarms(this, {
+      webSocketApiId: webSocketApi.apiId,
       stage,
       httpApi,
       sendMessageFn,

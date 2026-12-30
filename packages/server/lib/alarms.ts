@@ -17,11 +17,15 @@ import { countLines } from './metrics.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
+// Requests (or WebSocket messages) in 5 minutes.
+const TRAFFIC_THRESHOLD = 500
+
 export type AlarmOn = (id: string, description: string, metric: cloudwatch.Metric, threshold?: number) => void
 
 interface AlarmTargets {
   stage: string
   httpApi: HttpApi
+  webSocketApiId: string
   sendMessageFn: IFunction
   sendMessageLogs: ILogGroup
   onConnectFn: IFunction
@@ -41,7 +45,16 @@ export function addAlarms(
   scope: Construct,
   targets: AlarmTargets
 ): { alarmOn: AlarmOn; alarms: cloudwatch.IAlarm[]; notifyFn: IFunction } {
-  const { stage, httpApi, sendMessageFn, sendMessageLogs, onConnectFn, createConversationLogs, accessLogs } = targets
+  const {
+    stage,
+    httpApi,
+    webSocketApiId,
+    sendMessageFn,
+    sendMessageLogs,
+    onConnectFn,
+    createConversationLogs,
+    accessLogs,
+  } = targets
   const topic = new sns.Topic(scope, 'AlarmTopic')
 
   const webhookParam = `/chatter/${stage}/discord-webhook`
@@ -108,6 +121,30 @@ export function addAlarms(
     countLines(scope, 'ThrottledRequestFilter', stage, 'ThrottledRequests', accessLogs, throttled),
     10
   )
+
+  // A sudden rush, to be looked into: not necessarily a fault. Far above normal
+  // traffic and far below the throttles. Prod only, since the browser tests are a
+  // rush of their own on staging.
+  if (stage === 'prod') {
+    alarmOn(
+      'HttpTrafficAlarm',
+      'Unusually many REST requests in 5 minutes',
+      httpApi.metricCount({ period, statistic: 'Sum' }),
+      TRAFFIC_THRESHOLD
+    )
+    alarmOn(
+      'WebSocketTrafficAlarm',
+      'Unusually many WebSocket messages in 5 minutes',
+      new cloudwatch.Metric({
+        namespace: 'AWS/ApiGateway',
+        metricName: 'MessageCount',
+        dimensionsMap: { ApiId: webSocketApiId },
+        statistic: 'Sum',
+        period,
+      }),
+      TRAFFIC_THRESHOLD
+    )
+  }
 
   new CfnOutput(scope, 'AlarmTopicArn', { value: topic.topicArn })
   return { alarmOn, alarms, notifyFn: notifyDiscordFn }
