@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 import { json, parseJsonBody } from '../../lib/http.js'
 import { toPublicUser, updateAvatarIndex } from '../../lib/users.js'
 import { withAuth } from '../../lib/withAuth.js'

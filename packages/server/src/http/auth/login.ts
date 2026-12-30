@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs'
-import { z } from 'zod'
+import * as z from 'zod'
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
 import { issueToken, tokenCookie } from '../../lib/auth.js'
 import { isJsonRequest, json, notJson, parseJsonBody } from '../../lib/http.js'

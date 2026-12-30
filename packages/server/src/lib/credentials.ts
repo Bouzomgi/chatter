@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 
 // Every store or lookup of an email goes through this, so `Bob@x.com ` and `bob@x.com` match.
 function normalizeEmail(email: string): string {

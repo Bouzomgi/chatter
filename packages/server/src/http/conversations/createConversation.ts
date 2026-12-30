@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 import { joinUsersConnectionsToConversation } from '../../lib/connections.js'
 import { findOrCreateConversation } from '../../lib/conversations.js'
 import { isJsonRequest, json, MAX_ID_LENGTH, notJson, parseJsonBody } from '../../lib/http.js'
