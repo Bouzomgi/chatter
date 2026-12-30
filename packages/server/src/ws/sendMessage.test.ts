@@ -199,6 +199,26 @@ describe('sendMessage handler', () => {
     expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(0)
   })
 
+  it('still delivers to the others when cleaning up a closed connection fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
+    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: {} })
+    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [{ connectionId: 'stale' }] })
+    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Items: [] })
+    ddbMock.on(PutCommand).resolves({})
+    ddbMock.on(UpdateCommand).resolves({})
+    ddbMock.on(DeleteCommand).rejects(new Error('throttled'))
+    apiGwMock.on(PostToConnectionCommand).resolves({})
+    apiGwMock
+      .on(PostToConnectionCommand, { ConnectionId: 'stale' })
+      .rejects(new GoneException({ message: 'gone', $metadata: {} }))
+
+    const result = await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
+
+    expect(result).toMatchObject({ statusCode: 200 })
+    expect(consoleError).toHaveBeenCalled()
+  })
+
   it('rejects a body that is not JSON with 400, not a 500', async () => {
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
     const event = { ...fakeEvent({}), body: '{not json' } as APIGatewayProxyWebsocketEventV2

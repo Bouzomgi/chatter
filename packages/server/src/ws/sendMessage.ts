@@ -112,10 +112,15 @@ async function broadcast(
       await client.send(new PostToConnectionCommand({ ConnectionId: connectionId, Data: data }))
     } catch (err) {
       if (err instanceof GoneException) {
-        // It will catch up by fetching once it's connected.
-        if (await isStillConnecting(connectionId)) return
-        console.warn('dropped a closed connection', connectionId, { isSender: connectionId === senderConnectionId })
-        await Promise.all([leaveConversation(conversationId, connectionId), forgetConnectionUser(connectionId)])
+        // A failed cleanup mustn't reject: that would abandon the other pushes.
+        try {
+          // It will catch up by fetching once it's connected.
+          if (await isStillConnecting(connectionId)) return
+          console.warn('dropped a closed connection', connectionId, { isSender: connectionId === senderConnectionId })
+          await Promise.all([leaveConversation(conversationId, connectionId), forgetConnectionUser(connectionId)])
+        } catch (cleanup) {
+          console.error('could not drop a closed connection', connectionId, cleanup)
+        }
         return
       }
       console.error(DELIVERY_FAILED, connectionId, err)
