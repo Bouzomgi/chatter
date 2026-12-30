@@ -394,15 +394,18 @@ export function useChat() {
       if (!knownConversationIdsRef.current.has(message.conversationId)) {
         const listed = (page: ConversationPage) => page.conversations.some((c) => c.id === message.conversationId)
         // The list is read from an index that can lag the push, so look twice.
-        fetchFirstPage().then(async (page) => {
-          if (!listed(page)) {
-            await new Promise((resolve) => setTimeout(resolve, LIST_RETRY_MS))
-            await fetchFirstPage()
-          }
-          if (message.senderId !== userRef.current!.id && message.conversationId !== shownConvRef.current) {
-            dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
-          }
-        })
+        fetchFirstPage()
+          .then(async (page) => {
+            if (!listed(page)) {
+              await new Promise((resolve) => setTimeout(resolve, LIST_RETRY_MS))
+              await fetchFirstPage()
+            }
+            if (message.senderId !== userRef.current!.id && message.conversationId !== shownConvRef.current) {
+              dispatch({ type: 'MARK_UNREAD', conversationId: message.conversationId })
+            }
+          })
+          // It stays unlisted, so its next message asks again.
+          .catch(() => {})
         return
       }
       dispatch({ type: 'APPEND_MESSAGE', message })

@@ -1244,6 +1244,24 @@ describe('useChat — timing', () => {
     expect(result.current.state.conversations[0].unread).toBe(false)
   })
 
+  it('asks again on the next message if the list could not be refetched', async () => {
+    const { result } = await loaded()
+    const serve = mockApi.get.getMockImplementation()!
+    mockApi.get.mockImplementation(() => Promise.reject(new Error('HTTP 500')))
+
+    await act(async () => emitSocket('message:new', makeMsg({ conversationId: 'conv-2' })))
+    expect(result.current.state.conversations).toHaveLength(1)
+
+    mockApi.get.mockImplementation((path: string) =>
+      path === '/conversations'
+        ? Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
+        : serve(path)
+    )
+    await act(async () => emitSocket('message:new', makeMsg({ id: 'm2', conversationId: 'conv-2' })))
+
+    await waitFor(() => expect(result.current.state.conversations).toHaveLength(2))
+  })
+
   it('asks for the list again when a pushed conversation is not in it yet', async () => {
     const { result } = await loaded()
     let calls = 0
