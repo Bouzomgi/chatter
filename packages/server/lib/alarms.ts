@@ -17,8 +17,10 @@ import { countLines } from './metrics.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-// Requests (or WebSocket messages) in 5 minutes.
-const TRAFFIC_THRESHOLD = 500
+// In 5 minutes. WebSocket messages are counted in both directions, so one send
+// is several: the echo, and a push to every other listener.
+const REQUEST_THRESHOLD = 500
+const MESSAGE_THRESHOLD = 2000
 
 export type AlarmOn = (id: string, description: string, metric: cloudwatch.Metric, threshold?: number) => void
 
@@ -134,7 +136,7 @@ export function addAlarms(
       'HttpTrafficAlarm',
       'Unusually many REST requests in 5 minutes',
       httpApi.metricCount({ period, statistic: 'Sum' }),
-      TRAFFIC_THRESHOLD
+      REQUEST_THRESHOLD
     )
     alarmOn(
       'WebSocketTrafficAlarm',
@@ -146,7 +148,7 @@ export function addAlarms(
         statistic: 'Sum',
         period,
       }),
-      TRAFFIC_THRESHOLD
+      MESSAGE_THRESHOLD
     )
   }
 

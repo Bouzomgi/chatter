@@ -468,7 +468,7 @@ describe('ChatterStack alarms', () => {
       expect(Properties).toMatchObject({
         Statistic: 'Sum',
         Period: 300,
-        Threshold: { ThrottledRequests: 10, Count: 500, MessageCount: 500 }[Properties.MetricName as string] ?? 1,
+        Threshold: { ThrottledRequests: 10, Count: 500, MessageCount: 2000 }[Properties.MetricName as string] ?? 1,
         EvaluationPeriods: 1,
         TreatMissingData: 'notBreaching',
         AlarmActions: [{ Ref: topicId }],
