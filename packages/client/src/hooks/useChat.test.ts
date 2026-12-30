@@ -1299,3 +1299,30 @@ describe('useChat — reopening by picking people', () => {
     expect(result.current.state.conversations.find((c) => c.id === 'conv-2')!.unread).toBe(false)
   })
 })
+
+describe('useChat — overlapping history fetches', () => {
+  it('keeps a live message when an older response arrives after it', async () => {
+    const serve = mockApi.get.getMockImplementation()!
+    const respond: ((messages: Message[]) => void)[] = []
+    mockApi.get.mockImplementation((path: string) => {
+      if (path === '/conversations')
+        return Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
+      if (path !== '/conversations/conv-2/messages') return serve(path)
+      return new Promise((resolve) => {
+        respond.push((messages) => resolve({ json: () => Promise.resolve({ messages, hasMore: false }) }))
+      })
+    })
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
+    act(() => void result.current.selectConversation('conv-2'))
+    act(() => void result.current.selectConversation('conv-1'))
+    act(() => void result.current.selectConversation('conv-2'))
+    expect(respond).toHaveLength(2)
+
+    await act(async () => respond[0]([]))
+    act(() => emitSocket('message:new', makeMsg({ id: 'live', conversationId: 'conv-2' })))
+    await act(async () => respond[1]([]))
+
+    expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['live'])
+  })
+})

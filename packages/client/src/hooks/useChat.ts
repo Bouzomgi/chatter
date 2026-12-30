@@ -109,9 +109,11 @@ function reducer(state: State, action: Action): State {
       }
     }
     case 'SET_MESSAGES': {
-      const buffered = state.buffered[action.conversationId] ?? []
+      // Also what's already loaded: of two fetches for one conversation, the
+      // later response can be the older one, and a live message may sit between.
+      const held = [...(state.messages[action.conversationId] ?? []), ...(state.buffered[action.conversationId] ?? [])]
       const known = new Set(action.messages.map((m) => m.id))
-      const merged = [...action.messages, ...buffered.filter((m) => !known.has(m.id))].sort(byCursor)
+      const merged = [...action.messages, ...held.filter((m) => !known.has(m.id))].sort(byCursor)
       const { [action.conversationId]: _drained, ...stillBuffered } = state.buffered
       return {
         ...state,
