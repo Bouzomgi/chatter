@@ -29,10 +29,16 @@ const sendMessageSchema = z.object({
     .refine((s) => s.length > 0, { message: 'body is required' }),
 })
 
-// The stage/domain is only known at invocation time, so build this per request.
+// The stage/domain is only known at invocation time. Kept between invocations,
+// so that each message doesn't open a new connection to API Gateway.
+const managementClients = new Map<string, ApiGatewayManagementApiClient>()
+
 function managementClientFor(event: APIGatewayProxyWebsocketEventV2) {
   const { domainName, stage } = event.requestContext
-  return new ApiGatewayManagementApiClient({ endpoint: `https://${domainName}/${stage}` })
+  const endpoint = `https://${domainName}/${stage}`
+  const client = managementClients.get(endpoint) ?? new ApiGatewayManagementApiClient({ endpoint })
+  managementClients.set(endpoint, client)
+  return client
 }
 
 export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
@@ -45,32 +51,38 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
     return { statusCode: 401, body: 'Unauthorized' }
   }
 
-  // Before validation, so that invalid messages count too.
-  if (!(await countMessage(senderId))) {
+  const parsed = sendMessageSchema.safeParse(parseJsonBody(event.body))
+  // Looked up together to save a round trip. Every message counts towards the
+  // limit, invalid ones too.
+  const [allowed, member] = await Promise.all([
+    countMessage(senderId),
+    parsed.success && isParticipant(parsed.data.conversationId, senderId),
+  ])
+  if (!allowed) {
     console.warn('refused message: over the per-minute limit', connectionId)
     return { statusCode: 429, body: 'too many messages' }
   }
-
-  const parsed = sendMessageSchema.safeParse(parseJsonBody(event.body))
   if (!parsed.success) {
     return { statusCode: 400, body: 'invalid message' }
   }
-  const { conversationId, body } = parsed.data
-
-  if (!(await isParticipant(conversationId, senderId))) {
+  if (!member) {
     console.warn('refused message: not a participant', connectionId)
     return { statusCode: 403, body: 'not a participant' }
   }
+  const { conversationId, body } = parsed.data
 
   const message = await createMessage(conversationId, senderId, body)
-  // Recorded first: a client that doesn't know this conversation refetches its
-  // list as soon as the push arrives, and the list only has recorded ones. A
-  // failure to record still pushes, since the message itself is saved.
-  try {
-    await recordMessage(message)
-  } finally {
-    await broadcast(managementClientFor(event), conversationId, connectionId, message)
-  }
+  // Recorded before the push: a client that doesn't know this conversation
+  // refetches its list as soon as the push arrives, and the list only has
+  // recorded ones. A failure to record still pushes, since the message itself is
+  // saved. The listeners can be looked up meanwhile.
+  const [recorded, listeners] = await Promise.allSettled([
+    recordMessage(message),
+    getConnectionIdsForConversation(conversationId),
+  ])
+  if (listeners.status === 'rejected') throw listeners.reason
+  await broadcast(managementClientFor(event), conversationId, listeners.value, connectionId, message)
+  if (recorded.status === 'rejected') throw recorded.reason
 
   return { statusCode: 200, body: 'sent' }
 }
@@ -88,10 +100,10 @@ const BROADCAST_CONCURRENCY = 25
 async function broadcast(
   client: ApiGatewayManagementApiClient,
   conversationId: string,
+  listenerIds: string[],
   senderConnectionId: string,
   payload: unknown
 ): Promise<void> {
-  const listenerIds = await getConnectionIdsForConversation(conversationId)
   const connectionIds = [...new Set([...listenerIds, senderConnectionId])]
   const data = Buffer.from(JSON.stringify({ type: 'message:new', message: payload }))
 
