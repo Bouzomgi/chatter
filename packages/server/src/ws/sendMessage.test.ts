@@ -46,6 +46,7 @@ describe('sendMessage handler', () => {
   it('refuses a sender over the per-minute limit with 429, saving nothing', async () => {
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
     ddbMock.on(UpdateCommand).rejects(new ConditionalCheckFailedException({ $metadata: {}, message: 'full' }))
+    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: {} })
 
     const result = await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
 
