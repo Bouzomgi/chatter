@@ -24,7 +24,7 @@ function ProtectedLayout() {
   return (
     <>
       <div style={{ display: pathname === '/' ? 'flex' : 'none', height: '100%' }}>
-        <Chat />
+        <Chat visible={pathname === '/'} />
       </div>
       {pathname === '/settings' && <Settings />}
     </>
