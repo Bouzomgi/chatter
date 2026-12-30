@@ -104,6 +104,13 @@ export class ChatterStack extends Stack {
       timeToLiveAttribute: 'expiresAt',
     })
 
+    // Accounts created per day (src/lib/users.ts).
+    const signupCountsTable = new dynamodb.Table(this, 'SignupCountsTable', {
+      ...ephemeralDefaults,
+      partitionKey: { name: 'day', type: dynamodb.AttributeType.STRING },
+      timeToLiveAttribute: 'expiresAt',
+    })
+
     const participantsTable = new dynamodb.Table(this, 'ParticipantsTable', {
       ...tableDefaults,
       partitionKey: { name: 'conversationId', type: dynamodb.AttributeType.STRING },
@@ -250,6 +257,10 @@ export class ChatterStack extends Stack {
     usersTable.grantReadWriteData(registerFn)
     usersByEmailTable.grantReadWriteData(registerFn)
     usersByUsernameTable.grantReadWriteData(registerFn)
+    signupCountsTable.grantWriteData(registerFn)
+    registerFn.addEnvironment('SIGNUP_COUNTS_TABLE', signupCountsTable.tableName)
+    // Every browser test run on staging registers its own users, so it gets far more.
+    registerFn.addEnvironment('SIGNUPS_PER_DAY', stage === 'prod' ? '50' : '5000')
 
     usersTable.grantReadData(loginFn)
     usersByUsernameTable.grantReadData(loginFn)

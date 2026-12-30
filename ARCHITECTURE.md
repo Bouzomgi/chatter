@@ -25,7 +25,7 @@ flowchart LR
         WsFns["WS handlers<br/>onConnect, onDisconnect, sendMessage"]
     end
 
-    DDB[("DynamoDB<br/>13 on-demand tables")]
+    DDB[("DynamoDB<br/>14 on-demand tables")]
 
     Browser -->|HTML/JS/CSS| CF --> S3
     Browser -->|fetch + cookie| HTTP --> RestFns --> DDB
@@ -112,7 +112,7 @@ sequenceDiagram
 
 ## Data model
 
-Thirteen tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
+Fourteen tables (plus three GSIs), all on-demand. DynamoDB has no unique constraints beyond the primary key, so several tables exist purely to enforce uniqueness or provide a reverse lookup.
 
 | Table | Key | Purpose |
 |---|---|---|
@@ -121,6 +121,7 @@ Thirteen tables (plus three GSIs), all on-demand. DynamoDB has no unique constra
 | `UsersByUsername` | `username` | Uniqueness guard and login lookup (login is by username). |
 | `LoginAttempts` | `username` | Wrong-password count per username, expiring 15 minutes after the last one (TTL) |
 | `MessageCounts` | `userId#minute` | Messages each user sent in a minute, expiring shortly after (TTL) |
+| `SignupCounts` | `day` | Accounts created in a UTC day, capped (50 in prod), expiring afterwards (TTL) |
 | `Conversations` | `conversationId` | Conversation metadata |
 | `ConversationsByKey` | `participantSetKey` | Uniqueness guard: "does a conversation with exactly this set of people already exist?" |
 | `ConversationCounts` | `userId#day` | New conversations each user started in a UTC day, capped at 50, expiring afterwards (TTL) |

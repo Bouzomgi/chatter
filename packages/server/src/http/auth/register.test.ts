@@ -174,4 +174,22 @@ describe('register handler', () => {
       )
     ).rejects.toThrow('dynamo is down')
   })
+
+  it('answers 429 once the day is out of sign-ups', async () => {
+    ddbMock.on(TransactWriteCommand).rejects(
+      new TransactionCanceledException({
+        $metadata: {},
+        message: 'cancelled',
+        CancellationReasons: [{ Code: 'None' }, { Code: 'None' }, { Code: 'None' }, { Code: 'ConditionalCheckFailed' }],
+      })
+    )
+
+    const result = await handler(
+      fakeEvent({ body: { username: 'bob', email: 'bob@example.com', password: 'password-1' } }),
+      {} as never,
+      () => undefined
+    )
+
+    expect(result).toMatchObject({ statusCode: 429 })
+  })
 })
