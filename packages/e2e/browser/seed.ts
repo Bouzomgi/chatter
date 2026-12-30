@@ -33,7 +33,7 @@ async function api(path: string, init: RequestInit & { cookie?: string } = {}): 
 async function apiRegister(label: string): Promise<ApiUser> {
   const user = newUser(label)
   const res = await api('/auth/register', { method: 'POST', body: JSON.stringify(user) })
-  const setCookie = res.headers.getSetCookie().find((c) => c.startsWith('token='))
+  const setCookie = res.headers.getSetCookie().find((c) => c.startsWith('__Host-token='))
   if (!setCookie) throw new Error('register did not return a session cookie')
   const { id } = (await res.json()) as { id: string }
   return { ...user, id, cookie: setCookie.split(';')[0] }

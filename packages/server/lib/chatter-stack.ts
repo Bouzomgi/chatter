@@ -254,7 +254,8 @@ export class ChatterStack extends Stack {
     const meFn = authFn('MeFn', '../src/http/auth/me.ts')
     const wsTicketFn = authFn('WsTicketFn', '../src/http/auth/wsTicket.ts')
 
-    usersTable.grantReadWriteData(registerFn)
+    // A new user is only ever put, never read or changed.
+    usersTable.grant(registerFn, 'dynamodb:PutItem')
     usersByEmailTable.grantReadWriteData(registerFn)
     usersByUsernameTable.grantReadWriteData(registerFn)
     signupCountsTable.grantWriteData(registerFn)
@@ -405,7 +406,7 @@ export class ChatterStack extends Stack {
     const markReadFn = restFn('MarkReadFn', '../src/http/conversations/markRead.ts')
 
     usersTable.grantReadData(getUsersFn)
-    usersTable.grantReadWriteData(updateMeFn)
+    usersTable.grant(updateMeFn, 'dynamodb:UpdateItem')
 
     usersTable.grantReadData(createConversationFn)
     participantsTable.grantReadWriteData(createConversationFn)
@@ -565,7 +566,7 @@ export class ChatterStack extends Stack {
             "font-src 'self'",
             // data: for small assets Vite inlines (avatars).
             "img-src 'self' data: blob:",
-            `connect-src 'self' wss://*.execute-api.${this.region}.amazonaws.com`,
+            `connect-src 'self' wss://${webSocketApi.apiId}.execute-api.${this.region}.amazonaws.com`,
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
@@ -575,6 +576,7 @@ export class ChatterStack extends Stack {
         strictTransportSecurity: {
           override: true,
           accessControlMaxAge: Duration.days(365),
+          includeSubdomains: true,
         },
         contentTypeOptions: { override: true },
         frameOptions: { override: true, frameOption: cloudfront.HeadersFrameOption.SAMEORIGIN },

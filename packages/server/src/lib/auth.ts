@@ -37,21 +37,25 @@ export function issueWsTicket(userId: string, expiresIn: SignOptions['expiresIn'
   })
 }
 
+// The __Host- prefix makes the browser refuse the cookie unless it is Secure, for
+// the whole site and this host only, so a subdomain can't plant one.
+const COOKIE_NAME = '__Host-token'
+
 // Always Secure: the session must never travel over plain HTTP. SameSite=Strict
 // works because the API is served from the client's own origin (via CloudFront).
 export function tokenCookie(token: string): string {
-  return `token=${token}; HttpOnly; Secure; SameSite=Strict; Max-Age=${SEVEN_DAYS_SECONDS}; Path=/`
+  return `${COOKIE_NAME}=${token}; HttpOnly; Secure; SameSite=Strict; Max-Age=${SEVEN_DAYS_SECONDS}; Path=/`
 }
 
 export function clearTokenCookie(): string {
-  return 'token=; HttpOnly; Secure; SameSite=Strict; Max-Age=0; Path=/'
+  return `${COOKIE_NAME}=; HttpOnly; Secure; SameSite=Strict; Max-Age=0; Path=/`
 }
 
 function extractToken(cookies: string[] | undefined): string | null {
   if (!cookies) return null
   for (const cookie of cookies) {
     const [key, value] = cookie.split('=')
-    if (key === 'token') return value ?? null
+    if (key === COOKIE_NAME) return value ?? null
   }
   return null
 }

@@ -16,7 +16,7 @@ describe('updateMe handler', () => {
   it('rejects an out-of-range avatarIndex with 400', async () => {
     const token = issueToken('user-1')
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { avatarIndex: 99 } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { avatarIndex: 99 } }),
       {} as never,
       () => undefined
     )
@@ -30,7 +30,7 @@ describe('updateMe handler', () => {
 
     const token = issueToken('user-1')
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { avatarIndex: 5 } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { avatarIndex: 5 } }),
       {} as never,
       () => undefined
     )

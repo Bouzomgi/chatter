@@ -23,7 +23,7 @@ describe('markRead handler', () => {
     ddbMock.on(GetCommand).resolves({})
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], pathParameters: { id: 'convo-1' } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], pathParameters: { id: 'convo-1' } }),
       {} as never,
       () => undefined
     )
@@ -35,7 +35,7 @@ describe('markRead handler', () => {
     ddbMock.on(UpdateCommand).resolves({})
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], pathParameters: { id: 'convo-1' } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], pathParameters: { id: 'convo-1' } }),
       {} as never,
       () => undefined
     )
@@ -49,7 +49,7 @@ describe('markRead handler', () => {
   })
 
   it('returns 400 when the conversation id is missing', async () => {
-    const result = await handler(fakeEvent({ cookies: [`token=${token}`] }), {} as never, () => undefined)
+    const result = await handler(fakeEvent({ cookies: [`__Host-token=${token}`] }), {} as never, () => undefined)
     expect(result).toMatchObject({ statusCode: 400 })
   })
 })

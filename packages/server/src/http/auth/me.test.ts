@@ -31,7 +31,7 @@ describe('me handler', () => {
   })
 
   it('returns 401 with an invalid token', async () => {
-    const result = await handler(fakeEvent({ cookies: ['token=not-a-real-jwt'] }), {} as never, () => undefined)
+    const result = await handler(fakeEvent({ cookies: ['__Host-token=not-a-real-jwt'] }), {} as never, () => undefined)
     expect(result).toMatchObject({ statusCode: 401 })
   })
 
@@ -39,7 +39,7 @@ describe('me handler', () => {
     ddbMock.on(GetCommand).resolves({ Item: USER })
     const token = issueToken(USER.userId)
 
-    const result = await handler(fakeEvent({ cookies: [`token=${token}`] }), {} as never, () => undefined)
+    const result = await handler(fakeEvent({ cookies: [`__Host-token=${token}`] }), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 200 })
     const body = JSON.parse((result as { body: string }).body)
@@ -53,7 +53,7 @@ describe('me handler', () => {
     ddbMock.on(GetCommand).resolves({})
     const token = issueToken('deleted-user')
 
-    const result = await handler(fakeEvent({ cookies: [`token=${token}`] }), {} as never, () => undefined)
+    const result = await handler(fakeEvent({ cookies: [`__Host-token=${token}`] }), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 401 })
   })

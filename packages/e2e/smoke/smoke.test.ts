@@ -64,7 +64,7 @@ describe('content security policy', () => {
 
     expect(csp).toContain("script-src 'self'")
     expect(csp).toContain("object-src 'none'")
-    expect(csp).toMatch(/connect-src 'self' wss:\/\/\*\.execute-api\./)
+    expect(csp).toContain(`connect-src 'self' wss://${new URL(WS_URL).host};`)
   })
 })
 

@@ -22,7 +22,7 @@ describe('createConversation handler', () => {
 
   it('rejects starting a conversation with yourself', async () => {
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-1'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-1'] } }),
       {} as never,
       () => undefined
     )
@@ -33,7 +33,7 @@ describe('createConversation handler', () => {
     ddbMock.on(BatchGetCommand).resolves({ Responses: { UsersTableTest: [] } })
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['ghost'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['ghost'] } }),
       {} as never,
       () => undefined
     )
@@ -48,7 +48,7 @@ describe('createConversation handler', () => {
     ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
       () => undefined
     )
@@ -66,7 +66,7 @@ describe('createConversation handler', () => {
     ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
       () => undefined
     )
@@ -94,7 +94,7 @@ describe('createConversation handler', () => {
     }))
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
       () => undefined
     )
@@ -125,7 +125,7 @@ describe('createConversation handler', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
       () => undefined
     )
@@ -155,7 +155,7 @@ describe('createConversation handler', () => {
       .resolves({ Item: { conversationId: 'convo-1', createdAt: '2026-01-01T00:00:00.000Z' } })
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
       () => undefined
     )
@@ -184,7 +184,7 @@ describe('createConversation handler', () => {
       .resolves({ Item: { conversationId: 'convo-1', createdAt: '2026-01-01T00:00:00.000Z' } })
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2'] } }),
       {} as never,
       () => undefined
     )
@@ -196,7 +196,11 @@ describe('createConversation handler', () => {
 
   it('rejects a missing or empty participant list with 400', async () => {
     for (const body of [{}, { participantIds: [] }, { participantIds: [''] }]) {
-      const result = await handler(fakeEvent({ cookies: [`token=${token}`], body }), {} as never, () => undefined)
+      const result = await handler(
+        fakeEvent({ cookies: [`__Host-token=${token}`], body }),
+        {} as never,
+        () => undefined
+      )
       expect(result).toMatchObject({ statusCode: 400 })
     }
   })
@@ -205,7 +209,7 @@ describe('createConversation handler', () => {
     const participantIds = Array.from({ length: 21 }, (_, i) => `user-${i + 2}`)
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds } }),
       {} as never,
       () => undefined
     )
@@ -224,7 +228,7 @@ describe('createConversation handler', () => {
     ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds } }),
       {} as never,
       () => undefined
     )
@@ -240,7 +244,7 @@ describe('createConversation handler', () => {
     ddbMock.on(QueryCommand, { TableName: 'UserConnectionsTableTest' }).resolves({ Items: [] })
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2', 'user-2'] } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2', 'user-2'] } }),
       {} as never,
       () => undefined
     )
@@ -263,7 +267,7 @@ describe('createConversation handler', () => {
 
     await expect(
       handler(
-        fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+        fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2'] } }),
         {} as never,
         () => undefined
       )
@@ -279,7 +283,7 @@ describe('createConversation handler', () => {
       })
     const create = () =>
       handler(
-        fakeEvent({ cookies: [`token=${token}`], body: { participantIds: ['user-2'] } }),
+        fakeEvent({ cookies: [`__Host-token=${token}`], body: { participantIds: ['user-2'] } }),
         {} as never,
         () => undefined
       )

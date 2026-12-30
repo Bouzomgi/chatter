@@ -6,7 +6,7 @@ describe('logout handler', () => {
     const result = await handler(fakeGatewayEvent(), {} as never, () => undefined)
 
     expect(result).toMatchObject({ statusCode: 200 })
-    expect((result as { cookies: string[] }).cookies[0]).toMatch(/^token=;/)
+    expect((result as { cookies: string[] }).cookies[0]).toMatch(/^__Host-token=;/)
   })
 
   // What a form on another site can send.

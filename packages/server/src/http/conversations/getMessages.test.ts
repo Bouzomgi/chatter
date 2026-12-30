@@ -23,7 +23,7 @@ describe('getMessages handler', () => {
     ddbMock.on(GetCommand, { TableName: 'ConversationsTableTest' }).resolves({})
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], pathParameters: { id: 'convo-1' } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], pathParameters: { id: 'convo-1' } }),
       {} as never,
       () => undefined
     )
@@ -37,7 +37,7 @@ describe('getMessages handler', () => {
     ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({})
 
     const result = await handler(
-      fakeEvent({ cookies: [`token=${token}`], pathParameters: { id: 'convo-1' } }),
+      fakeEvent({ cookies: [`__Host-token=${token}`], pathParameters: { id: 'convo-1' } }),
       {} as never,
       () => undefined
     )
@@ -66,7 +66,7 @@ describe('getMessages handler', () => {
 
     const result = await handler(
       fakeEvent({
-        cookies: [`token=${token}`],
+        cookies: [`__Host-token=${token}`],
         pathParameters: { id: 'convo-1' },
         queryStringParameters: { limit: '10' },
       }),
@@ -90,7 +90,7 @@ describe('getMessages handler', () => {
   })
 
   it('returns 400 when the conversation id is missing', async () => {
-    const result = await handler(fakeEvent({ cookies: [`token=${token}`] }), {} as never, () => undefined)
+    const result = await handler(fakeEvent({ cookies: [`__Host-token=${token}`] }), {} as never, () => undefined)
     expect(result).toMatchObject({ statusCode: 400 })
   })
 
@@ -105,7 +105,7 @@ describe('getMessages handler', () => {
     for (const limit of ['0', '101', 'abc']) {
       const result = await handler(
         fakeEvent({
-          cookies: [`token=${token}`],
+          cookies: [`__Host-token=${token}`],
           pathParameters: { id: 'convo-1' },
           queryStringParameters: { limit },
         }),
@@ -127,7 +127,7 @@ describe('getMessages handler', () => {
 
     await handler(
       fakeEvent({
-        cookies: [`token=${token}`],
+        cookies: [`__Host-token=${token}`],
         pathParameters: { id: 'convo-1' },
         queryStringParameters: { before: '2026-01-02T00:00:00.000Z#msg-9' },
       }),

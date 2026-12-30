@@ -93,7 +93,7 @@ sequenceDiagram
 
     C->>H: POST /auth/login
     H->>D: look up user by username, verify password
-    H-->>C: Set-Cookie: token=JWT (httpOnly, 7d)
+    H-->>C: Set-Cookie: __Host-token=JWT (httpOnly, 7d)
 
     Note over C,W: Opening a socket
     C->>H: GET /auth/ws-ticket (cookie)
@@ -214,6 +214,10 @@ Those only see real requests, so prod also has a health check (`lib/health-check
 An AWS Budget on the whole account (declared by the prod stack, `lib/budget.ts`) posts to Discord when the month's spend passes $5 and $10. It only warns.
 
 No real fixed costs: no NAT gateway, VPC, WAF, or Secrets Manager. The one standing charge is the Route 53 hosted zone for the custom domain (about $0.50 a month). At about 100 messages a day the bill is effectively $0; around 1,000 daily active users it's roughly $10–15/month, dominated by API Gateway and DynamoDB writes. These are estimates, not measurements.
+
+## Shared limits
+
+The HTTP API's throttles are per route for everyone together, so one client flooding a route gets other users 429s too.
 
 ## Known gaps
 
