@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto'
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb'
-import { GetCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb'
+import { GetCommand } from '@aws-sdk/lib-dynamodb'
 import { ddb, TableNames } from './dynamo.js'
+import { transactWrite } from './transact.js'
 
 export interface Conversation {
   conversationId: string
@@ -29,51 +30,49 @@ export async function findOrCreateConversation(
   let overLimit = false
 
   try {
-    await ddb.send(
-      new TransactWriteCommand({
-        TransactItems: [
-          // First, so that its failure can be told apart below. In the transaction,
-          // so that only a conversation that gets created is counted.
-          {
-            Update: {
-              TableName: TableNames.conversationCounts,
-              Key: { userDay: `${creatorId}#${day}` },
-              UpdateExpression: 'ADD created :one SET expiresAt = :expiresAt',
-              ConditionExpression: 'attribute_not_exists(created) OR created < :max',
-              ExpressionAttributeValues: {
-                ':one': 1,
-                ':max': NEW_CONVERSATIONS_PER_DAY,
-                ':expiresAt': (day + 2) * 86_400,
-              },
+    await transactWrite({
+      TransactItems: [
+        // First, so that its failure can be told apart below. In the transaction,
+        // so that only a conversation that gets created is counted.
+        {
+          Update: {
+            TableName: TableNames.conversationCounts,
+            Key: { userDay: `${creatorId}#${day}` },
+            UpdateExpression: 'ADD created :one SET expiresAt = :expiresAt',
+            ConditionExpression: 'attribute_not_exists(created) OR created < :max',
+            ExpressionAttributeValues: {
+              ':one': 1,
+              ':max': NEW_CONVERSATIONS_PER_DAY,
+              ':expiresAt': (day + 2) * 86_400,
             },
           },
-          {
-            Put: {
-              TableName: TableNames.conversationsByKey,
-              Item: { participantSetKey: key, conversationId: newConversation.conversationId },
-              ConditionExpression: 'attribute_not_exists(participantSetKey)',
+        },
+        {
+          Put: {
+            TableName: TableNames.conversationsByKey,
+            Item: { participantSetKey: key, conversationId: newConversation.conversationId },
+            ConditionExpression: 'attribute_not_exists(participantSetKey)',
+          },
+        },
+        {
+          Put: {
+            TableName: TableNames.conversations,
+            Item: newConversation,
+          },
+        },
+        ...participantIds.map((userId) => ({
+          Put: {
+            TableName: TableNames.participants,
+            Item: {
+              conversationId: newConversation.conversationId,
+              userId,
+              seen: true,
+              conversationCreatedAt: newConversation.createdAt,
             },
           },
-          {
-            Put: {
-              TableName: TableNames.conversations,
-              Item: newConversation,
-            },
-          },
-          ...participantIds.map((userId) => ({
-            Put: {
-              TableName: TableNames.participants,
-              Item: {
-                conversationId: newConversation.conversationId,
-                userId,
-                seen: true,
-                conversationCreatedAt: newConversation.createdAt,
-              },
-            },
-          })),
-        ],
-      })
-    )
+        })),
+      ],
+    })
     return { conversation: newConversation, isNew: true }
   } catch (err) {
     if (!(err instanceof TransactionCanceledException)) throw err
