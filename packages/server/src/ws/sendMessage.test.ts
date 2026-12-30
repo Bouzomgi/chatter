@@ -178,6 +178,26 @@ describe('sendMessage handler', () => {
     ])
   })
 
+  it('keeps a connection that 410s only because it is still connecting', async () => {
+    ddbMock
+      .on(GetCommand, { TableName: 'ConnectionUsersTableTest' })
+      .resolves({ Item: { userId: 'user-1', connectedAt: new Date().toISOString() } })
+    ddbMock.on(GetCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Item: {} })
+    ddbMock.on(QueryCommand, { TableName: 'ConnectionsTableTest' }).resolves({ Items: [{ connectionId: 'new-conn' }] })
+    ddbMock.on(QueryCommand, { TableName: 'ParticipantsTableTest' }).resolves({ Items: [] })
+    ddbMock.on(PutCommand).resolves({})
+    ddbMock.on(UpdateCommand).resolves({})
+    apiGwMock.on(PostToConnectionCommand).resolves({})
+    apiGwMock
+      .on(PostToConnectionCommand, { ConnectionId: 'new-conn' })
+      .rejects(new GoneException({ message: 'gone', $metadata: {} }))
+
+    const result = await handler(fakeEvent({ conversationId: 'convo-1', body: 'hi' }), {} as never, () => undefined)
+
+    expect(result).toMatchObject({ statusCode: 200 })
+    expect(ddbMock.commandCalls(DeleteCommand)).toHaveLength(0)
+  })
+
   it('rejects a body that is not JSON with 400, not a 500', async () => {
     ddbMock.on(GetCommand, { TableName: 'ConnectionUsersTableTest' }).resolves({ Item: { userId: 'user-1' } })
     const event = { ...fakeEvent({}), body: '{not json' } as APIGatewayProxyWebsocketEventV2
