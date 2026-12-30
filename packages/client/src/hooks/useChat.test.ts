@@ -1259,3 +1259,25 @@ describe('useChat — timing', () => {
     expect(calls).toBe(2)
   })
 })
+
+describe('useChat — reopening by picking people', () => {
+  it('marks an unread conversation read when a message is sent to it', async () => {
+    const serve = mockApi.get.getMockImplementation()!
+    mockApi.get.mockImplementation((path: string) =>
+      path === '/conversations'
+        ? Promise.resolve({ json: () => Promise.resolve({ conversations: [conv1, conv2], nextCursor: null }) })
+        : serve(path)
+    )
+    mockApi.post.mockResolvedValue({ status: 200, json: () => Promise.resolve(conv2) })
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.state.loaded).toBe(true))
+    await act(async () => result.current.handleToggleUserList())
+    await act(async () => result.current.togglePendingUser(carol))
+    mockApi.patch.mockClear()
+
+    await act(async () => void (await result.current.sendMessage('hi')))
+
+    expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-2/read')
+    expect(result.current.state.conversations.find((c) => c.id === 'conv-2')!.unread).toBe(false)
+  })
+})
