@@ -220,3 +220,58 @@ describe('MessageThread announcements', () => {
     expect(live()).toBe('fresh')
   })
 })
+
+describe('MessageThread — following new messages', () => {
+  const scroll = vi.mocked(window.HTMLElement.prototype.scrollIntoView)
+  beforeEach(cleanup)
+  const msg = (id: string, senderId: string) => ({
+    id,
+    conversationId: 'c1',
+    senderId,
+    body: id,
+    createdAt: '2026-01-01T00:00:00Z',
+    cursor: id,
+  })
+
+  // jsdom has no layout, so say how tall the thread is and where the reader is.
+  function place(el: HTMLElement, scrollTop: number, scrollHeight: number) {
+    Object.defineProperties(el, {
+      clientHeight: { configurable: true, value: 500 },
+      scrollHeight: { configurable: true, value: scrollHeight },
+      scrollTop: { configurable: true, writable: true, value: scrollTop },
+    })
+  }
+
+  function setup() {
+    const view = render(<MessageThread messages={[msg('m1', 'them')]} currentUserId="me" />)
+    const thread = screen.getByTestId('message-thread')
+    place(thread, 500, 1000)
+    fireEvent.scroll(thread)
+    scroll.mockClear()
+    const add = (senderId: string) =>
+      view.rerender(<MessageThread messages={[msg('m1', 'them'), msg('m2', senderId)]} currentUserId="me" />)
+    return { thread, add }
+  }
+
+  it('follows a tall message when the reader was at the bottom', () => {
+    const { thread, add } = setup()
+    place(thread, 500, 1300)
+
+    add('them')
+
+    expect(scroll).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['stays put for someone else', 'them', 0],
+    ['follows your own', 'me', 1],
+  ])('when scrolled up, %s', (_name, senderId, calls) => {
+    const { thread, add } = setup()
+    place(thread, 100, 1000)
+    fireEvent.scroll(thread)
+
+    add(senderId)
+
+    expect(scroll).toHaveBeenCalledTimes(calls)
+  })
+})
