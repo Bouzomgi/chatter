@@ -12,7 +12,6 @@ class ManagedSocket {
   private ws: WebSocket | null = null
   private listeners: Record<string, Listener[]> = {}
   private manualDisconnect = false
-  private hasConnectedOnce = false
   private reconnectAttempt = 0
   // Bumped by connect and disconnect, so an open() still waiting for its ticket knows it was superseded.
   private generation = 0
@@ -82,8 +81,6 @@ class ManagedSocket {
       if (ws !== this.ws) return
       this.reconnectAttempt = 0
       this.emit('connect')
-      if (this.hasConnectedOnce) this.emit('reconnect')
-      this.hasConnectedOnce = true
     }
 
     ws.onclose = () => {

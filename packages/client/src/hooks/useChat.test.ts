@@ -976,7 +976,7 @@ describe('useChat — pages', () => {
     })
 
     act(() => {
-      emitSocket('reconnect', undefined)
+      emitSocket('connect', undefined)
     })
 
     await waitFor(() => expect(mockApi.get.mock.calls.filter((c) => c[0] === '/conversations')).toHaveLength(2))
@@ -1144,7 +1144,7 @@ describe('useChat — reconnect catch-up', () => {
     const { result } = await open()
     histories['conv-1'] = { messages: [msg(2), msg(3)], hasMore: true }
 
-    await act(async () => emitSocket('reconnect', undefined))
+    await act(async () => emitSocket('connect', undefined))
 
     expect(ids(result.current.activeMessages)).toEqual(['m1', 'm2', 'm3'])
     expect(result.current.activeHasMore).toBe(false)
@@ -1154,7 +1154,7 @@ describe('useChat — reconnect catch-up', () => {
     const { result } = await open()
     histories['conv-1'] = { messages: [msg(8), msg(9)], hasMore: true }
 
-    await act(async () => emitSocket('reconnect', undefined))
+    await act(async () => emitSocket('connect', undefined))
 
     expect(ids(result.current.activeMessages)).toEqual(['m8', 'm9'])
     expect(result.current.activeHasMore).toBe(true)
@@ -1166,7 +1166,7 @@ describe('useChat — reconnect catch-up', () => {
     await act(async () => result.current.selectConversation('conv-2'))
     await act(async () => result.current.selectConversation('conv-1'))
 
-    await act(async () => emitSocket('reconnect', undefined))
+    await act(async () => emitSocket('connect', undefined))
     histories['conv-2'] = { messages: [msg(1, 'conv-2'), msg(4, 'conv-2')], hasMore: false }
     await act(async () => result.current.selectConversation('conv-2'))
 
@@ -1177,7 +1177,7 @@ describe('useChat — reconnect catch-up', () => {
     const { result } = await open()
     histories['conv-1'] = new Error('offline')
 
-    await act(async () => emitSocket('reconnect', undefined))
+    await act(async () => emitSocket('connect', undefined))
 
     expect(result.current.activeMessages).toBeNull()
     expect(result.current.activeHistoryFailed).toBe(true)
@@ -1197,7 +1197,7 @@ describe('useChat — reconnect catch-up', () => {
     )
     mockApi.patch.mockClear()
 
-    await act(async () => emitSocket('reconnect', undefined))
+    await act(async () => emitSocket('connect', undefined))
 
     expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read')
     expect(result.current.state.conversations[0].unread).toBe(false)
@@ -1342,9 +1342,26 @@ describe('useChat — buffered messages across a reconnect', () => {
     await waitFor(() => expect(result.current.state.activeConversationId).toBe('conv-1'))
     act(() => emitSocket('message:new', makeMsg({ id: 'm1', conversationId: 'conv-2' })))
 
-    await act(async () => emitSocket('reconnect', undefined))
+    await act(async () => emitSocket('connect', undefined))
     await act(async () => result.current.selectConversation('conv-2'))
 
     expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['m100'])
+  })
+})
+
+describe('useChat — first connection', () => {
+  it('fetches what arrived between the first load and the socket joining', async () => {
+    const serve = mockApi.get.getMockImplementation()!
+    const { result } = renderHook(() => useChat())
+    await waitFor(() => expect(result.current.activeMessages).toEqual([]))
+    mockApi.get.mockImplementation((path: string) =>
+      path === '/conversations/conv-1/messages'
+        ? Promise.resolve({ json: () => Promise.resolve(someMsgs) })
+        : serve(path)
+    )
+
+    await act(async () => emitSocket('connect', undefined))
+
+    expect(result.current.activeMessages!.map((m) => m.id)).toEqual(['m1'])
   })
 })
