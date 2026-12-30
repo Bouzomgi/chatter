@@ -69,3 +69,4 @@ jobs:
     secrets:
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
       STAGING_LOGIN_PASSWORD: ${{ secrets.STAGING_LOGIN_PASSWORD }}
+      STAGING_ACCESS_KEY: ${{ secrets.STAGING_ACCESS_KEY }}

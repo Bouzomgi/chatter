@@ -32,3 +32,5 @@ Tests run in parallel (3 workers, 1 in CI to stay under the API's rate limit); s
 First time locally: `pnpm --filter @chatter/e2e exec playwright install chromium`. On failure Playwright keeps screenshots in `test-results/` (uploaded as a workflow artifact in CI). Locally it keeps a trace too (open it with `pnpm exec playwright show-trace <trace.zip>`); CI records none, because traces hold passwords and session cookies.
 
 Each test is described in [`BROWSER_TESTS.md`](./BROWSER_TESTS.md). Keep that file updated when tests change.
+
+Where the stage is locked (see `ARCHITECTURE.md`), set `STAGING_ACCESS_KEY` too. The smoke tests also take `HTTP_API_URL` (the stack's `HttpApiUrl` output), to check the API refuses direct requests.

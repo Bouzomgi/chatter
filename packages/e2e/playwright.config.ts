@@ -27,6 +27,10 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL,
+    // Set where the stage is locked (packages/server/lib/staging-lock.ts).
+    httpCredentials: process.env.STAGING_ACCESS_KEY
+      ? { username: 'staging', password: process.env.STAGING_ACCESS_KEY }
+      : undefined,
     // Traces hold passwords and session cookies, and CI uploads what a failed run leaves.
     trace: process.env.CI ? 'off' : 'retain-on-failure',
     screenshot: 'only-on-failure',

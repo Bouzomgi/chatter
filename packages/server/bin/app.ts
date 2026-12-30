@@ -17,4 +17,5 @@ new ChatterStack(app, config.stackId, {
     : undefined,
   domainName: config.domainName,
   zoneName: config.zoneName,
+  accessKey: process.env.STAGING_ACCESS_KEY || undefined,
 })

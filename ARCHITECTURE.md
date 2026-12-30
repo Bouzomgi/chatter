@@ -201,6 +201,10 @@ Besides what AWS counts by itself, log lines are counted into `Chatter/<stage>` 
 
 Each stage has a CloudWatch dashboard, `Chatter-<stage>` (`lib/dashboard.ts`), showing alarm status, logins, new accounts, REST traffic and latency, messages, and rate limits and cold starts, over the last 7 days by default.
 
+## Staging access
+
+With the `STAGING_ACCESS_KEY` GitHub secret set (at least 32 characters), staging is closed to everyone without it (`lib/staging-lock.ts`). The browser asks for a password (user `staging`, password the key), checked by a CloudFront function. The HTTP API's own URL is public, so CloudFront adds a secret header that an authorizer there requires. The WebSocket needs a ticket from that API. To change the key, update the secret and redeploy staging. Prod is never locked.
+
 ## Alarms
 
 `lib/alarms.ts` raises an alarm on any of these within 5 minutes: a 5xx from the HTTP API, a `sendMessage` error, an `$connect` error, a message that was saved but couldn't be delivered live, or open sockets that couldn't join a new conversation (the last two counted from the functions' logs). Ten 429s in 5 minutes (throttled, a locked login, or a daily cap) also raise one. The health check's alarm (below) is prod only. Alarms post to an SNS topic per stage, and email once when they go from OK to ALARM, not once per error.
