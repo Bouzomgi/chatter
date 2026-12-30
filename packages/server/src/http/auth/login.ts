@@ -13,6 +13,10 @@ const loginSchema = z.object({
   password: z.string().min(1),
 })
 
+// Compared against when there's no such user, so that answering takes as long.
+// The hash of a random value, at the same cost as real ones.
+const NO_USER_HASH = '$2b$12$o5/zj2rp.6fAqMX7Unme7ONkEisDB3GxjODvgDbiMk1b9p.E1oogW'
+
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   if (!isJsonRequest(event)) return notJson()
 
@@ -26,10 +30,11 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     return json(429, { error: 'Too many attempts, try again in 15 minutes' })
   }
 
-  // Same answer whether the account is missing or the password is wrong, so
-  // login can't be used to find out which usernames exist.
+  // Same answer, after the same password work, whether the account is missing or
+  // the password is wrong. Registration does still say when a name is taken.
   const user = await getUserByUsername(username)
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+  const matches = await bcrypt.compare(password, user?.passwordHash ?? NO_USER_HASH)
+  if (!user || !matches) {
     return json(401, { error: 'Invalid credentials' })
   }
 

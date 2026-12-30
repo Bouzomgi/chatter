@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockClient } from 'aws-sdk-client-mock'
 import bcrypt from 'bcryptjs'
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb'
@@ -60,6 +60,17 @@ describe('login handler', () => {
 
     expect(unknown).toMatchObject({ statusCode: 401 })
     expect(unknown).toEqual(wrong)
+  })
+
+  it('checks a password even when there is no such user, so timing gives nothing away', async () => {
+    const compare = vi.spyOn(bcrypt, 'compare')
+    ddbMock.on(UpdateCommand).resolves({})
+    ddbMock.on(GetCommand).resolves({})
+
+    await handler(fakeEvent({ body: { username: 'nobody', password: 'whatever-1' } }), {} as never, () => undefined)
+
+    expect(compare).toHaveBeenCalledWith('whatever-1', expect.stringMatching(/^\$2b\$12\$/))
+    compare.mockRestore()
   })
 
   it('clears the count of attempts on success, but not on a wrong password', async () => {
