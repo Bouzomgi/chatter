@@ -162,7 +162,7 @@ sequenceDiagram
 
 Details worth knowing:
 
-- Each user may send 60 messages a minute. The WebSocket stage as a whole is throttled to 20 requests a second (bursts of 40), shared by all users. A send over either limit is dropped, and the sender isn't told.
+- Each user may send 60 messages a minute and 2,000 a day (UTC). The WebSocket stage as a whole is throttled to 20 requests a second (bursts of 40), shared by all users. A send over either limit is dropped, and the sender isn't told.
 - Input is validated with zod: `body` is 1–4000 characters after trimming.
 - The message is recorded on the conversation before it's pushed. The conversation list only has recorded conversations, and a client that receives a message for one it doesn't know refetches that list at once.
 - Pushes aren't replayed. Each time the socket connects, including the first, the client refetches the conversation list and the open conversation, and drops its other cached histories so they're fetched again when opened.
