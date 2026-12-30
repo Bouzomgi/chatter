@@ -66,20 +66,31 @@ async function openLiveClient(user: ApiUser): Promise<LiveClient> {
   })
 
   const waiting = new Map<string, () => void>()
+  // Anything besides echoes, such as an API Gateway error or a close, to explain
+  // a message that never comes back (#141).
+  const unexpected: string[] = []
+  const note = (what: string) => unexpected.push(`${new Date().toISOString()} ${what}`)
+  ws.on('close', (code, reason) => note(`closed ${code} ${reason}`))
+  ws.on('error', (err) => note(`error ${err.message}`))
   ws.on('message', (data) => {
+    const text = data.toString()
     try {
-      const parsed = JSON.parse(data.toString()) as { type?: string; message?: { body?: string } }
+      const parsed = JSON.parse(text) as { type?: string; message?: { body?: string } }
       const body = parsed.type === 'message:new' ? parsed.message?.body : undefined
       if (body !== undefined) waiting.get(body)?.()
+      else note(`frame ${text}`)
     } catch {
-      // not JSON
+      note(`frame ${text}`)
     }
   })
 
   return {
     send(conversationId, body) {
       return new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`no echo for "${body}"`)), 15_000)
+        const timer = setTimeout(() => {
+          const seen = unexpected.slice(-10).join('\n') || 'nothing else received'
+          reject(new Error(`no echo for "${body}"\n${seen}`))
+        }, 15_000)
         waiting.set(body, () => {
           clearTimeout(timer)
           waiting.delete(body)
