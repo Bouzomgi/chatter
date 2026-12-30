@@ -28,6 +28,9 @@ export async function leaveConversation(conversationId: string, connectionId: st
   )
 }
 
+// The connection reads below are consistent: each can follow the write within
+// milliseconds (connect, then send or create a conversation).
+
 // The fan-out list.
 export async function getConnectionIdsForConversation(conversationId: string): Promise<string[]> {
   const items = await queryAll({
@@ -35,6 +38,7 @@ export async function getConnectionIdsForConversation(conversationId: string): P
     KeyConditionExpression: 'conversationId = :conversationId',
     ExpressionAttributeValues: { ':conversationId': conversationId },
     ProjectionExpression: 'connectionId',
+    ConsistentRead: true,
   })
   return items.map((item) => item.connectionId as string)
 }
@@ -56,7 +60,9 @@ export async function rememberConnectionUser(connectionId: string, userId: strin
 }
 
 export async function getConnectionUser(connectionId: string): Promise<string | null> {
-  const result = await ddb.send(new GetCommand({ TableName: TableNames.connectionUsers, Key: { connectionId } }))
+  const result = await ddb.send(
+    new GetCommand({ TableName: TableNames.connectionUsers, Key: { connectionId }, ConsistentRead: true })
+  )
   return (result.Item?.userId as string | undefined) ?? null
 }
 
@@ -77,6 +83,7 @@ export async function getConnectionIdsForUser(userId: string): Promise<string[]>
     KeyConditionExpression: 'userId = :userId',
     ExpressionAttributeValues: { ':userId': userId },
     ProjectionExpression: 'connectionId',
+    ConsistentRead: true,
   })
   return items.map((item) => item.connectionId as string)
 }

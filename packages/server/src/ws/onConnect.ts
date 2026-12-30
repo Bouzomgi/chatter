@@ -11,12 +11,11 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   }
 
   const connectionId = event.requestContext.connectionId
+  // Recorded before the conversations are read, so that one created meanwhile is
+  // either in that read or joins this socket itself.
+  await rememberConnectionUser(connectionId, auth.userId)
   const conversationIds = await getConversationIdsForUser(auth.userId)
-
-  await Promise.all([
-    rememberConnectionUser(connectionId, auth.userId),
-    ...conversationIds.map((conversationId) => joinConversation(conversationId, connectionId)),
-  ])
+  await Promise.all(conversationIds.map((conversationId) => joinConversation(conversationId, connectionId)))
 
   return { statusCode: 200, body: 'Connected' }
 }

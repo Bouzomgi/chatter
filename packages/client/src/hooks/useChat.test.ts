@@ -1203,3 +1203,59 @@ describe('useChat — reconnect catch-up', () => {
     expect(result.current.state.conversations[0].unread).toBe(false)
   })
 })
+
+describe('useChat — timing', () => {
+  async function loaded() {
+    mockApi.patch.mockClear()
+    const view = renderHook(() => useChat())
+    await waitFor(() => expect(view.result.current.activeMessages).toEqual([]))
+    mockApi.patch.mockClear()
+    return view
+  }
+
+  const at = (second: number) => ({
+    id: `m${second}`,
+    createdAt: `2024-01-01T10:00:0${second}Z`,
+    cursor: `2024-01-01T10:00:0${second}Z#m${second}`,
+  })
+
+  it('orders live messages by cursor, and previews the newest', async () => {
+    const { result } = await loaded()
+
+    act(() => {
+      emitSocket('message:new', makeMsg({ ...at(2), body: 'second' }))
+      emitSocket('message:new', makeMsg({ ...at(1), body: 'first' }))
+    })
+
+    expect(result.current.activeMessages!.map((m) => m.body)).toEqual(['first', 'second'])
+    expect(result.current.state.conversations[0].latestMessage!.body).toBe('second')
+  })
+
+  it('leaves a message unread while the people list is up, until coming back', async () => {
+    const { result } = await loaded()
+    await act(async () => result.current.handleToggleUserList())
+
+    act(() => emitSocket('message:new', makeMsg(at(1))))
+    expect(mockApi.patch).not.toHaveBeenCalled()
+    expect(result.current.state.conversations[0].unread).toBe(true)
+
+    await act(async () => result.current.handleToggleUserList())
+    expect(mockApi.patch).toHaveBeenCalledWith('/conversations/conv-1/read')
+    expect(result.current.state.conversations[0].unread).toBe(false)
+  })
+
+  it('asks for the list again when a pushed conversation is not in it yet', async () => {
+    const { result } = await loaded()
+    let calls = 0
+    mockApi.get.mockImplementation(() => {
+      calls += 1
+      const conversations = calls > 1 ? [conv1, conv2] : [conv1]
+      return Promise.resolve({ json: () => Promise.resolve({ conversations, nextCursor: null }) })
+    })
+
+    act(() => emitSocket('message:new', makeMsg({ conversationId: 'conv-2' })))
+
+    await waitFor(() => expect(result.current.state.conversations).toHaveLength(2), { timeout: 3000 })
+    expect(calls).toBe(2)
+  })
+})
