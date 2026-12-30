@@ -70,7 +70,17 @@ export async function getParticipantsForConversation(conversationId: string): Pr
   return items as unknown as Participant[]
 }
 
-// After a message is sent, every participant's row gets a copy of it and the
+// The list shows one line of the latest message. The rows, and the index that
+// copies them, are written for every participant of every message, so keeping
+// the whole body would make a send's cost grow with its length and group size.
+const PREVIEW_LENGTH = 200
+
+export function toPreview(message: MessageWithCursor): MessageWithCursor {
+  // By code point, so an emoji isn't cut in half.
+  return { ...message, body: Array.from(message.body).slice(0, PREVIEW_LENGTH).join('') }
+}
+
+// After a message is sent, every participant's row gets a preview of it and the
 // time (what the conversation list is sorted and rendered from), and everyone
 // but the sender is marked unread. DynamoDB has no batch update, so this is one
 // UpdateItem per participant.
@@ -79,6 +89,7 @@ export async function getParticipantsForConversation(conversationId: string): Pr
 // one it already holds; an older one losing is fine.
 export async function recordMessage(message: MessageWithCursor): Promise<void> {
   const participants = await getParticipantsForConversation(message.conversationId)
+  const preview = toPreview(message)
   await Promise.all(
     participants.map(async (p) => {
       const isSender = p.userId === message.senderId
@@ -91,7 +102,7 @@ export async function recordMessage(message: MessageWithCursor): Promise<void> {
             ConditionExpression: 'attribute_not_exists(lastActivityAt) OR lastActivityAt <= :at',
             ExpressionAttributeValues: {
               ':at': message.createdAt,
-              ':message': message,
+              ':message': preview,
               ...(isSender ? {} : { ':seen': false }),
             },
           })

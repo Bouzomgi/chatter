@@ -41,6 +41,14 @@ describe('recordMessage', () => {
     }
   })
 
+  it('stores only the start of a long message, without splitting an emoji', async () => {
+    await recordMessage({ ...MESSAGE, body: '😀'.repeat(4000) })
+
+    for (const c of ddbMock.commandCalls(UpdateCommand)) {
+      expect(c.args[0].input.ExpressionAttributeValues![':message'].body).toBe('😀'.repeat(200))
+    }
+  })
+
   it('marks everyone but the sender unread', async () => {
     await recordMessage(MESSAGE)
 
