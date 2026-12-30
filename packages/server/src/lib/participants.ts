@@ -66,6 +66,9 @@ export async function getParticipantsForConversation(conversationId: string): Pr
     TableName: TableNames.participants,
     KeyConditionExpression: 'conversationId = :conversationId',
     ExpressionAttributeValues: { ':conversationId': conversationId },
+    // A first message can follow the conversation's creation within
+    // milliseconds, and a participant missed here never gets it in their list.
+    ConsistentRead: true,
   })
   return items as unknown as Participant[]
 }

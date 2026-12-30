@@ -49,6 +49,12 @@ describe('recordMessage', () => {
     }
   })
 
+  it('reads the participants consistently, so a new conversation is complete', async () => {
+    await recordMessage(MESSAGE)
+
+    expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input.ConsistentRead).toBe(true)
+  })
+
   it('marks everyone but the sender unread', async () => {
     await recordMessage(MESSAGE)
 
