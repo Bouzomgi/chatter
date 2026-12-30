@@ -16,7 +16,10 @@ beforeEach(() => {
   fetchMock.mockReset().mockResolvedValue({ ok: true, status: 204 })
   vi.stubGlobal('fetch', fetchMock)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 describe('notifyDiscord', () => {
   it('posts a readable summary of the alarm to the webhook', async () => {
@@ -33,6 +36,15 @@ describe('notifyDiscord', () => {
 
     expect(fetchMock.mock.calls[0][0]).toBe('https://discord.test/hook')
     expect(sentContent()).toBe('**ALARM**: A REST request answered 5xx\nHttpApiErrors\nThreshold Crossed')
+  })
+
+  it('mentions whoever it is told to, so the message notifies', async () => {
+    vi.stubEnv('DISCORD_MENTION', '@everyone')
+
+    await handler(event('x'.repeat(3000)))
+
+    expect(sentContent()).toBe(`@everyone ${'x'.repeat(1990)}`)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).allowed_mentions).toEqual({ parse: ['everyone'] })
   })
 
   it('passes a plain message through, cut to what Discord accepts', async () => {

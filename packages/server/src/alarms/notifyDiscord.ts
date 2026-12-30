@@ -34,12 +34,20 @@ export async function handler(event: SNSEvent): Promise<void> {
     return
   }
 
+  // Without a mention, Discord only notifies if the channel is set to all
+  // messages. @everyone rather than @here, which skips anyone offline or idle.
+  const mention = process.env.DISCORD_MENTION ? `${process.env.DISCORD_MENTION} ` : ''
+
   for (const record of event.Records) {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       // Discord rejects content over 2000 characters.
-      body: JSON.stringify({ content: describe(record.Sns.Message).slice(0, 2000) }),
+      body: JSON.stringify({
+        content: (mention + describe(record.Sns.Message)).slice(0, 2000),
+        // Only the mention above may ping, whatever an alarm's text holds.
+        allowed_mentions: { parse: mention ? ['everyone'] : [] },
+      }),
     })
     // Throwing makes Lambda retry the delivery.
     if (!res.ok) throw new Error(`Discord answered ${res.status}`)

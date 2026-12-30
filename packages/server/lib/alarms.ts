@@ -63,7 +63,11 @@ export function addAlarms(
     runtime: Runtime.NODEJS_24_X,
     architecture: Architecture.ARM_64,
     timeout: Duration.seconds(10),
-    environment: { DISCORD_WEBHOOK_PARAM: webhookParam },
+    environment: {
+      DISCORD_WEBHOOK_PARAM: webhookParam,
+      // Only prod is worth interrupting someone for.
+      ...(stage === 'prod' ? { DISCORD_MENTION: '@everyone' } : {}),
+    },
     logGroup: expiringLogGroup(scope, 'NotifyDiscordFnLogs'),
   })
   notifyDiscordFn.addToRolePolicy(
