@@ -588,6 +588,9 @@ export function useChat() {
         }
       }
       dispatch({ type: 'UPSERT_CONVERSATION', conversation })
+      // It may be an existing one with messages still unread.
+      dispatch({ type: 'MARK_READ', conversationId: conversation.id })
+      api.patch(`/conversations/${conversation.id}/read`)
       onConversation?.(conversation.id)
       activeConvRef.current = conversation.id
       setActiveConversationId(conversation.id)
