@@ -307,8 +307,8 @@ export function useChat() {
   const userRef = useRef(user)
   // Readable from the socket handler below, which is set up once and would see a stale list.
   const knownConversationIdsRef = useRef(new Set<string>())
-  // Likewise. The shown one is what's on screen: unlike activeConvRef, it follows the people
-  // list's preview, and is nothing while that list is open with nobody picked.
+  // The same goes for these two. shownConvRef is what's on screen: unlike activeConvRef, it
+  // follows the people list's preview, and is nothing while that list is open with nobody picked.
   const messagesRef = useRef(state.messages)
   const shownConvRef = useRef(state.activeConversationId)
 

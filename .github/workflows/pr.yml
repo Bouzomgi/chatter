@@ -63,9 +63,9 @@ jobs:
     uses: ./.github/workflows/deploy-stack.yml
     with:
       stage: staging
-      # Dependabot PRs never get deploy credentials (third-party code, and no
-      # secrets anyway), so the deploy job is skipped. They still run the other
-      # checks; deploy.yml deploys them once merged.
+      # A run Dependabot starts gets no secrets, so the deploy job is skipped. This
+      # looks at who started the run: if someone else updates a Dependabot branch,
+      # its third-party code deploys with credentials.
       skip: ${{ github.actor == 'dependabot[bot]' }}
     secrets:
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
