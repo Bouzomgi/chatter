@@ -363,7 +363,30 @@ describe('ChatterStack data protection', () => {
       expect(table.DeletionPolicy).toBe('Retain')
       expect(table.UpdateReplacePolicy).toBe('Retain')
       expect(table.Properties.PointInTimeRecoverySpecification).toEqual({ PointInTimeRecoveryEnabled: true })
+      expect(table.Properties.DeletionProtectionEnabled).toBe(true)
     }
+  })
+
+  // A new logical ID or key schema makes CloudFormation put an empty table in
+  // the old one's place. If this fails, plan to move the data; don't just update it.
+  it('keeps each prod data table where its data is', () => {
+    const tables = synth({}).findResources('AWS::DynamoDB::Table')
+    const identity = Object.entries(tables)
+      .filter(([id]) => DATA_TABLES.some((name) => id.startsWith(name)))
+      .map(([id, t]) => `${id} ${t.Properties.KeySchema.map((k: { AttributeName: string }) => k.AttributeName)}`)
+      .sort()
+
+    expect(identity).toMatchInlineSnapshot(`
+      [
+        "ConversationsByKeyTable50F654DC participantSetKey",
+        "ConversationsTableCD91EB96 conversationId",
+        "MessagesTable05B58A27 conversationId,sortKey",
+        "ParticipantsTable064D2F22 conversationId,userId",
+        "UsersByEmailTableC10D86B0 email",
+        "UsersByUsernameTable58AD8EB4 username",
+        "UsersTable9725E9C8 userId",
+      ]
+    `)
   })
 
   it('keeps the connection tables disposable even in prod', () => {
