@@ -354,7 +354,7 @@ export class ChatterStack extends Stack {
     participantsTable.grantReadData(onConnectFn)
     connectionsTable.grantWriteData(onConnectFn)
     connectionUsersTable.grantWriteData(onConnectFn)
-    userConnectionsTable.grantWriteData(onConnectFn)
+    userConnectionsTable.grantReadWriteData(onConnectFn) // read to count the user's open sockets
 
     participantsTable.grantReadData(onDisconnectFn)
     connectionsTable.grantWriteData(onDisconnectFn)

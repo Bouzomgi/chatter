@@ -88,6 +88,20 @@ export async function getConnectionIdsForUser(userId: string): Promise<string[]>
   return items.map((item) => item.connectionId as string)
 }
 
+// How many of the user's sockets look open. A row past its expiry is one whose
+// $disconnect never ran and TTL hasn't swept, so it isn't counted.
+export async function countConnectionsForUser(userId: string): Promise<number> {
+  const items = await queryAll({
+    TableName: TableNames.userConnections,
+    KeyConditionExpression: 'userId = :userId',
+    FilterExpression: 'expiresAt > :now',
+    ExpressionAttributeValues: { ':userId': userId, ':now': Math.floor(Date.now() / 1000) },
+    ProjectionExpression: 'connectionId',
+    ConsistentRead: true,
+  })
+  return items.length
+}
+
 // $connect only joins conversations that exist when the socket opens, so a new
 // conversation joins its participants' open sockets by hand.
 export async function joinUsersConnectionsToConversation(conversationId: string, userIds: string[]): Promise<void> {
