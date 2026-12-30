@@ -76,7 +76,7 @@ function only<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    // The first page, fetched on load and again on reconnect or when an unknown
+    // The first page, fetched on load and again when the socket connects or when an unknown
     // conversation shows up. Once loaded it refreshes those entries in place
     // and keeps the older pages already scrolled in, along with their cursor.
     case 'SET_CONVERSATIONS': {
@@ -122,7 +122,7 @@ function reducer(state: State, action: Action): State {
         hasMore: { ...state.hasMore, [action.conversationId]: action.hasMore },
       }
     }
-    // After a reconnect: a cached history may be missing messages, and is only
+    // Once the socket connects: a cached history may be missing messages, and is only
     // fetched again if it isn't cached.
     // Buffered messages go too: one kept from before would sit ahead of the newest
     // page, and loading older pages from it would skip everything in between.
@@ -133,7 +133,7 @@ function reducer(state: State, action: Action): State {
         buffered: only(state.buffered, action.keep),
         hasMore: only(state.hasMore, action.keep),
       }
-    // The newest page, refetched after a reconnect. `seen` is what was cached
+    // The newest page, refetched once the socket connects. `seen` is what was cached
     // before it: if the page reaches none of that, more than a page was missed, so
     // keeping the older messages would leave a hole in the middle.
     case 'REFRESH_MESSAGES': {
@@ -382,7 +382,7 @@ export function useChat() {
       }
     }
 
-    // Nothing sent while disconnected was pushed to us, so fetch it.
+    // Nothing sent while we weren't connected was pushed to us, so fetch it.
     async function catchUp() {
       const open = [...new Set([activeConvRef.current, shownConvRef.current])].filter((id) => id !== null)
       dispatch({ type: 'DROP_HISTORIES', keep: open })
@@ -395,7 +395,9 @@ export function useChat() {
       }
     }
 
-    socket.on('reconnect', catchUp)
+    // On the first connection too: a message can arrive after the fetches above
+    // and before the socket has joined.
+    socket.on('connect', catchUp)
 
     function onMessageNew(message: Message) {
       // A conversation started after we loaded: the server joined this socket to
@@ -429,7 +431,7 @@ export function useChat() {
 
     return () => {
       socket.off('message:new', onMessageNew)
-      socket.off('reconnect', catchUp)
+      socket.off('connect', catchUp)
       setActiveConversationId(null)
     }
     // Runs once on mount

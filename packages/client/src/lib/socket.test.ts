@@ -82,24 +82,20 @@ describe('socket connect', () => {
     expect(latest().url).toBe('wss://ws.example.com/prod?token=a%20b%2Fc')
   })
 
-  it('emits connect when the socket opens, but reconnect only on later opens', async () => {
+  it('emits connect each time the socket opens', async () => {
     const socket = await loadSocket()
     const onConnect = vi.fn()
-    const onReconnect = vi.fn()
     socket.on('connect', onConnect)
-    socket.on('reconnect', onReconnect)
 
     socket.connect()
     await flush()
     latest().open()
     expect(onConnect).toHaveBeenCalledTimes(1)
-    expect(onReconnect).not.toHaveBeenCalled()
 
     latest().close() // connection lost
     await vi.advanceTimersByTimeAsync(1000) // backoff, then a new ticket and socket
     latest().open()
     expect(onConnect).toHaveBeenCalledTimes(2)
-    expect(onReconnect).toHaveBeenCalledTimes(1)
   })
 
   it.each([
