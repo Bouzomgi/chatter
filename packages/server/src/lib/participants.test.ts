@@ -3,7 +3,7 @@ import { mockClient } from 'aws-sdk-client-mock'
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb'
 import { QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { ddb } from './dynamo.js'
-import { recordMessage } from './participants.js'
+import { getLiveConversationIds, recordMessage } from './participants.js'
 
 const ddbMock = mockClient(ddb)
 
@@ -87,5 +87,34 @@ describe('recordMessage', () => {
     ddbMock.on(UpdateCommand).rejects(new Error('throttled'))
 
     await expect(recordMessage(MESSAGE)).rejects.toThrow('throttled')
+  })
+})
+
+describe('getLiveConversationIds', () => {
+  const rows = (count: number, prefix: string) =>
+    Array.from({ length: count }, (_, i) => ({ conversationId: `${prefix}-${i}` }))
+
+  it('returns every conversation up to the ceiling', async () => {
+    ddbMock.on(QueryCommand).resolves({ Items: rows(500, 'all') })
+
+    expect(await getLiveConversationIds('user-1')).toHaveLength(500)
+    expect(ddbMock.commandCalls(QueryCommand)).toHaveLength(1)
+  })
+
+  it('past it, returns the most recently active', async () => {
+    ddbMock
+      .on(QueryCommand)
+      .resolvesOnce({ Items: rows(501, 'all') })
+      .resolves({ Items: rows(500, 'recent') })
+
+    const ids = await getLiveConversationIds('user-1')
+
+    expect(ids).toHaveLength(500)
+    expect(ids[0]).toBe('recent-0')
+    expect(ddbMock.commandCalls(QueryCommand)[1].args[0].input).toMatchObject({
+      IndexName: 'ByActivityIndex',
+      ScanIndexForward: false,
+      Limit: 500,
+    })
   })
 })
