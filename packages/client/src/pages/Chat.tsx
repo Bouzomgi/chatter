@@ -124,13 +124,13 @@ export default function Chat() {
                   role="alert"
                   className="flex-1 flex flex-col items-center justify-center gap-3 px-4 text-center text-[18px]"
                 >
-                  <span>Could not load messages</span>
+                  <span>could not load messages</span>
                   <button
                     type="button"
                     onClick={retryHistory}
                     className="px-4 py-1 rounded-full bg-[#00a676] text-white cursor-pointer border-none"
                   >
-                    Retry
+                    retry
                   </button>
                 </div>
               ) : activeMessages === null ? (

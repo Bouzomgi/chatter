@@ -56,8 +56,8 @@ type Action =
   | { type: 'MARK_UNREAD'; conversationId: string }
   | { type: 'MARK_READ'; conversationId: string }
 
-const CREATE_FAILED = "Couldn't start the conversation. Press Enter to retry."
-const TOO_MANY_CONVERSATIONS = "You've started too many new conversations today."
+const CREATE_FAILED = "couldn't start the conversation, press enter to retry"
+const TOO_MANY_CONVERSATIONS = "you've started too many new conversations today"
 const LIST_RETRY_MS = 1000
 
 function byCursor(a: Message, b: Message) {

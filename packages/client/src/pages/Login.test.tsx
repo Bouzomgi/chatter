@@ -88,14 +88,14 @@ describe('Login', () => {
   it('shows server error message on failed login', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,
-      json: async () => ({ error: 'Invalid credentials' }),
+      json: async () => ({ error: 'invalid credentials' }),
     })
     renderLogin()
     fillForm('alice', 'wrongpass')
     await act(async () => {
       clickSubmit()
     })
-    await waitFor(() => expect(screen.getByText('Invalid credentials')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('invalid credentials')).toBeDefined())
     expect(mockSetUser).not.toHaveBeenCalled()
   })
 
@@ -109,7 +109,7 @@ describe('Login', () => {
     await act(async () => {
       clickSubmit()
     })
-    await waitFor(() => expect(screen.getByText('Invalid credentials')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('invalid credentials')).toBeDefined())
   })
 
   it('shows connection error when fetch throws', async () => {
@@ -119,7 +119,7 @@ describe('Login', () => {
     await act(async () => {
       clickSubmit()
     })
-    await waitFor(() => expect(screen.getByText('Could not connect to server')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('could not connect to server')).toBeDefined())
   })
 
   it('links to the registration page', () => {

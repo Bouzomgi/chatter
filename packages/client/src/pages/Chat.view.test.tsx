@@ -152,14 +152,14 @@ describe('Chat page', () => {
     mockApi.patch.mockResolvedValue({})
     render(<Chat />)
 
-    expect(await screen.findByText('Could not load messages')).toBeDefined()
+    expect(await screen.findByText('could not load messages')).toBeDefined()
     expect(screen.queryByTestId('messages-loading')).toBeNull()
 
     fail = false
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'retry' }))
 
     await waitFor(() => expect(screen.getByTestId('thread')).toBeDefined())
-    expect(screen.queryByText('Could not load messages')).toBeNull()
+    expect(screen.queryByText('could not load messages')).toBeNull()
   })
 
   it('asks the user to pick people when the new-chat list opens with nobody selected', async () => {

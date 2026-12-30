@@ -121,9 +121,9 @@ export default function MessageThread({ messages, currentUserId, participants, h
         )}
         {loadMoreFailed && (
           <div role="alert" className="flex justify-center gap-2 py-2 text-[13px] text-red-900">
-            <span>Could not load older messages</span>
+            <span>could not load older messages</span>
             <button type="button" onClick={loadOlder} className="cursor-pointer underline">
-              Retry
+              retry
             </button>
           </div>
         )}

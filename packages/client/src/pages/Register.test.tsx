@@ -111,7 +111,7 @@ describe('Register', () => {
     await act(async () => {
       clickSubmit()
     })
-    await waitFor(() => expect(screen.getByText('Could not register')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('could not register')).toBeDefined())
   })
 
   it('shows connection error when fetch throws', async () => {
@@ -121,7 +121,7 @@ describe('Register', () => {
     await act(async () => {
       clickSubmit()
     })
-    await waitFor(() => expect(screen.getByText('Could not connect to server')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('could not connect to server')).toBeDefined())
   })
 
   it('links to the login page', () => {

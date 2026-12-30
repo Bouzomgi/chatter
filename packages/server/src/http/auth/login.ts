@@ -27,7 +27,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   const { username, password } = parsed.data
 
   if (!(await recordLoginAttempt(username))) {
-    return json(429, { error: 'Too many attempts, try again in 15 minutes' })
+    return json(429, { error: 'too many attempts, try again in 15 minutes' })
   }
 
   // Same answer, after the same password work, whether the account is missing or
@@ -35,7 +35,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   const user = await getUserByUsername(username)
   const matches = await bcrypt.compare(password, user?.passwordHash ?? NO_USER_HASH)
   if (!user || !matches) {
-    return json(401, { error: 'Invalid credentials' })
+    return json(401, { error: 'invalid credentials' })
   }
 
   await clearLoginAttempts(username)

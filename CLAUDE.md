@@ -34,6 +34,7 @@ Each step below is one branch/PR, in order:
 
 ## Notes
 
+- Error messages shown to users are lowercase with no periods (an ellipsis is fine).
 - `packages/shared` stays TypeScript-types-only, consumed via workspace protocol.
 - `pnpm coverage` runs the client and server unit tests with a v8 coverage report (text summary, plus HTML in each package's git-ignored `coverage/`). CI's `unit` job fails below the floors in each package's `vitest.config.ts` (roughly 85–90% statements/lines, 80–85% branches, 80% functions client / 90% server). They're a regression guard just under where we are, not a target. Coverage shows which lines ran, not whether the assertions are meaningful.
 - Code formatting is Prettier (`.prettierrc`: no semicolons, single quotes, trailing commas only in objects and arrays, 120 columns). `pnpm format` fixes it and CI's `static` job fails on `pnpm format:check`. Prettier only covers code under `packages/`, not the markdown docs.
