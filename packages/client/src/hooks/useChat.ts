@@ -124,8 +124,15 @@ function reducer(state: State, action: Action): State {
     }
     // After a reconnect: a cached history may be missing messages, and is only
     // fetched again if it isn't cached.
+    // Buffered messages go too: one kept from before would sit ahead of the newest
+    // page, and loading older pages from it would skip everything in between.
     case 'DROP_HISTORIES':
-      return { ...state, messages: only(state.messages, action.keep), hasMore: only(state.hasMore, action.keep) }
+      return {
+        ...state,
+        messages: only(state.messages, action.keep),
+        buffered: only(state.buffered, action.keep),
+        hasMore: only(state.hasMore, action.keep),
+      }
     // The newest page, refetched after a reconnect. `seen` is what was cached
     // before it: if the page reaches none of that, more than a page was missed, so
     // keeping the older messages would leave a hole in the middle.
