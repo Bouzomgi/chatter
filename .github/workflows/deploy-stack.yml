@@ -10,7 +10,7 @@ on:
         required: true
         type: string
       skip:
-        description: "Skip the deploy and report the job as skipped (used for Dependabot PRs, which get no AWS credentials)"
+        description: "Skip the deploy and report the job as skipped (Dependabot PRs, which get no AWS credentials, and docs-only PRs)"
         required: false
         default: false
         type: boolean

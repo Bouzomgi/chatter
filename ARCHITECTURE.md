@@ -181,6 +181,7 @@ flowchart LR
 ```
 
 - **Two stacks:** `ChatterStack` (prod) and `ChatterStack-staging`, from the same code and the same workflow (`deploy-stack.yml`). Every PR from this repo deploys to the shared staging stack; merging to `main` deploys prod only.
+- **Docs:** a change to Markdown files only skips the staging deploy on its PR, and the prod deploy on merge. The other checks still run.
 - **No URL coupling:** the client calls `/api` on its own origin and gets the WebSocket URL from `/api/auth/ws-ticket`, so the build doesn't depend on the backend's URLs.
 - **Infra and client are decoupled:** CDK only provisions the bucket and distribution. The built client is synced by the workflow, not by CDK. The workflow also sets `Cache-Control`: hashed files under `/assets/` are `immutable` for a year, and everything else is `no-cache`.
 - **Credentials:** GitHub Actions assumes an AWS role via OIDC, so no long-lived keys are stored (`AWS_DEPLOY_ROLE_ARN`). The JWT secret isn't in GitHub at all: it's an SSM SecureString per stage (`/chatter/<stage>/jwt-secret`), created by hand once before that stage's first deploy, or the functions fail on startup: `aws ssm put-parameter --region us-east-1 --type SecureString --name /chatter/<stage>/jwt-secret --value "$(openssl rand -base64 48)"` (a different value per stage, at least 32 characters; rotate with `--overwrite` and a redeploy, which logs everyone out).

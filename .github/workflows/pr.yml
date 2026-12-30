@@ -37,10 +37,30 @@ jobs:
       - run: pnpm --filter server run synth
       - run: pnpm --filter server run synth:staging
 
+  # Whether anything but Markdown changed, so that a docs-only PR skips staging.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    steps:
+      # Two commits: GitHub's merge commit, and the base it is compared against.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          # --no-renames, so that renaming code to .md still counts the code removed.
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if [ -n "$files" ] && ! echo "$files" | grep -qv '\.md$'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # The required check: passes only when every job above did. `if: always()`
   # makes it report a failure instead of being skipped (which would block merging).
   test:
-    needs: [static, unit, synth]
+    needs: [static, unit, synth, changes]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -53,9 +73,9 @@ jobs:
 
   # Deploys the PR to the shared staging stack and runs the smoke and browser
   # tests. Not run for fork PRs (no secrets, and they shouldn't get AWS access).
-  # Needs the three checks directly rather than `test`, to start sooner.
+  # Needs the checks directly rather than `test`, to start sooner.
   staging:
-    needs: [static, unit, synth]
+    needs: [static, unit, synth, changes]
     if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       id-token: write
@@ -64,8 +84,9 @@ jobs:
     with:
       stage: staging
       # Dependabot's PRs carry third-party code nobody has read, so they never
-      # deploy with credentials, whoever started the run.
-      skip: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+      # deploy with credentials, whoever started the run. Docs have nothing to
+      # deploy or test.
+      skip: ${{ github.event.pull_request.user.login == 'dependabot[bot]' || needs.changes.outputs.docs_only == 'true' }}
     secrets:
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
       STAGING_LOGIN_PASSWORD: ${{ secrets.STAGING_LOGIN_PASSWORD }}
