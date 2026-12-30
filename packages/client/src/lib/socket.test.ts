@@ -98,11 +98,22 @@ describe('socket connect', () => {
     expect(onConnect).toHaveBeenCalledTimes(2)
   })
 
+  it('goes to login, and stops retrying, when the session has expired', async () => {
+    const location = { href: '/' }
+    vi.stubGlobal('location', location)
+    fetchMock.mockResolvedValue({ ok: false, status: 401 })
+    const socket = await loadSocket()
+
+    socket.connect()
+    await flush()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(location.href).toBe('/login')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
-    [
-      'the ticket request is rejected',
-      () => fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }),
-    ],
+    ['the ticket request is rejected', () => fetchMock.mockResolvedValue({ ok: false, status: 500 })],
     ['the ticket request fails', () => fetchMock.mockRejectedValue(new Error('offline'))],
     ['the ticket response has no url', () => fetchMock.mockResolvedValue(ticketResponse({ url: undefined }))],
   ])('opens no socket and retries later when %s', async (_name, arrange) => {

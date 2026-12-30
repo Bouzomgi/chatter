@@ -64,6 +64,11 @@ class ManagedSocket {
     let url: string
     try {
       const res = await fetch(`${API_BASE_URL}/auth/ws-ticket`, { credentials: 'include' })
+      // The session has expired, so retrying can't work. As api.ts does.
+      if (res.status === 401) {
+        if (generation === this.generation) window.location.href = '/login'
+        return
+      }
       if (!res.ok) throw new Error(`ws-ticket request failed: ${res.status}`)
       ;({ token, url } = (await res.json()) as { token: string; url: string })
       if (!url) throw new Error('ws-ticket response had no url')
