@@ -125,7 +125,7 @@ Fourteen tables (plus three GSIs), all on-demand. DynamoDB has no unique constra
 | `Conversations` | `conversationId` | Conversation metadata |
 | `ConversationsByKey` | `participantSetKey` | Uniqueness guard: "does a conversation with exactly this set of people already exist?" |
 | `ConversationCounts` | `userId#day` | New conversations each user started in a UTC day, capped at 50, expiring afterwards (TTL) |
-| `Participants` | `conversationId` + `userId` | Membership and unread state, plus a copy of the conversation's latest message (`latestMessage`, `lastActivityAt`) and its creation time. GSI `ByUserIndex` (`userId` + `conversationId`, keys only) answers "which conversations is this user in?"; GSI `ByActivityIndex` (`userId` + `lastActivityAt`) lists a user's conversations newest first, and leaves out conversations with no messages |
+| `Participants` | `conversationId` + `userId` | Membership and unread state, plus a preview (the first 200 characters) of the conversation's latest message (`latestMessage`, `lastActivityAt`) and its creation time. GSI `ByUserIndex` (`userId` + `conversationId`, keys only) answers "which conversations is this user in?"; GSI `ByActivityIndex` (`userId` + `lastActivityAt`) lists a user's conversations newest first, and leaves out conversations with no messages |
 | `Messages` | `conversationId` + `sortKey` (`createdAt#messageId`) | Message history, naturally time-ordered per conversation |
 | `Connections` | `conversationId` + `connectionId` | Who is listening to a conversation right now. This is the room-membership table for fan-out. |
 | `ConnectionUsers` | `connectionId` | Reverse lookup. `$disconnect` and `sendMessage` only receive a `connectionId` and need to get back to a user. |

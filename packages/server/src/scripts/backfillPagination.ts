@@ -7,6 +7,8 @@ import {
 } from '@aws-sdk/lib-dynamodb'
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb'
 import { USER_LIST_KEY } from '../lib/users.js'
+import { toPreview } from '../lib/participants.js'
+import type { MessageWithCursor } from '../lib/messages.js'
 
 // One-off: gives rows written before the pagination indexes existed the
 // attributes those indexes are built from (an index only contains rows that
@@ -56,7 +58,7 @@ async function latestMessage(ddb: DynamoDBDocumentClient, table: string, convers
   const item = result.Items?.[0] as ({ sortKey: string } & Record<string, unknown>) | undefined
   if (!item) return null
   const { sortKey, ...message } = item
-  return { ...message, cursor: sortKey }
+  return { ...toPreview({ ...message, cursor: sortKey } as MessageWithCursor) }
 }
 
 export async function backfillPagination(
