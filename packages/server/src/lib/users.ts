@@ -141,9 +141,8 @@ export interface UserSummary {
   avatarIndex: number
 }
 
-// A full table scan: fine at this app's scale, but needs a different design
-// for a large user base (see #69). Narrower than PublicUser on purpose: any
-// authenticated user can see this list, so it leaves out the email.
+// Narrower than PublicUser on purpose: any authenticated user can see this list,
+// so it leaves out the email.
 export interface UserPage {
   users: UserSummary[]
   nextCursor: string | null
