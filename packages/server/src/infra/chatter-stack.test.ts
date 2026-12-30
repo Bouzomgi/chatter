@@ -154,8 +154,8 @@ describe('ChatterStack same-origin API routing', () => {
   })
 })
 
-describe('ChatterStack password hashing', () => {
-  // bcrypt is CPU-bound and Lambda CPU scales with memory: keep the hashing functions big.
+describe('ChatterStack function memory', () => {
+  // Lambda CPU scales with memory, and bcrypt is CPU-bound: keep the hashing functions big.
   const memoryOf = (template: Template, handlerName: string) => {
     const fns = Object.entries(template.findResources('AWS::Lambda::Function'))
       .filter(([logicalId]) => logicalId.startsWith(handlerName))
@@ -171,12 +171,13 @@ describe('ChatterStack password hashing', () => {
     expect(memoryOf(template, 'LoginFn')).toBeGreaterThanOrEqual(1769)
   })
 
-  it('leaves the functions that do not hash at the default size', () => {
+  it('gives the other API functions 512 MB, and leaves the health check at the default', () => {
     const template = synth({})
 
-    for (const name of ['LogoutFn', 'MeFn', 'WsTicketFn', 'HealthFn']) {
-      expect(memoryOf(template, name)).toBeUndefined()
+    for (const name of ['LogoutFn', 'MeFn', 'WsTicketFn', 'SendMessageFn', 'OnConnectFn', 'GetMessagesFn']) {
+      expect(memoryOf(template, name)).toBe(512)
     }
+    expect(memoryOf(template, 'HealthFn')).toBeUndefined()
   })
 })
 
