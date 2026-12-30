@@ -39,7 +39,7 @@ test('a wrong password is rejected with an error and no session', async ({ page 
 
   await login(page, { ...user, password: `${user.password}-wrong` })
 
-  await expect(page.getByText('Invalid credentials')).toBeVisible()
+  await expect(page.getByText('invalid credentials')).toBeVisible()
   await expect(page).toHaveURL(/\/login$/)
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)

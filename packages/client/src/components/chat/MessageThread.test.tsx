@@ -186,7 +186,7 @@ describe('MessageThread older messages', () => {
     expect(onLoadMore).toHaveBeenCalledTimes(1)
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      fireEvent.click(screen.getByRole('button', { name: 'retry' }))
     })
     expect(onLoadMore).toHaveBeenCalledTimes(2)
     expect(screen.queryByRole('alert')).toBeNull()

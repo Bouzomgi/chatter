@@ -63,7 +63,7 @@ describe('MessageInput', () => {
     expect(screen.queryByRole('status')).toBeNull()
 
     act(() => vi.advanceTimersByTime(1000))
-    expect(screen.getByRole('status').textContent).toBe('Reconnecting…')
+    expect(screen.getByRole('status').textContent).toBe('reconnecting…')
 
     view.rerender(<Input onSend={vi.fn()} connected />)
     expect(screen.queryByRole('status')).toBeNull()

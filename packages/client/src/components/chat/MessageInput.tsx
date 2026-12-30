@@ -32,7 +32,7 @@ export default function MessageInput({ value, onChange, onSend, connected }: Pro
     <div className="relative h-[63px] shrink-0 flex items-center justify-center gap-2 px-[4%] border-t border-gray-200">
       {disconnectedForAWhile && (
         <span role="status" className="absolute top-0 text-[11px] leading-4 text-gray-500">
-          Reconnecting…
+          reconnecting…
         </span>
       )}
       <input

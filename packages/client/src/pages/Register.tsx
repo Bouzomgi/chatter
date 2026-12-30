@@ -39,14 +39,14 @@ export default function Register() {
       })
       if (!res.ok) {
         const body = await res.json()
-        setError(body.error ?? 'Could not register')
+        setError(body.error ?? 'could not register')
         shake()
         return
       }
       setUser(await res.json())
       navigate('/')
     } catch {
-      setError('Could not connect to server')
+      setError('could not connect to server')
       shake()
     }
   }

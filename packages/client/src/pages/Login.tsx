@@ -37,14 +37,14 @@ export default function Login() {
       })
       if (!res.ok) {
         const body = await res.json()
-        setError(body.error ?? 'Invalid credentials')
+        setError(body.error ?? 'invalid credentials')
         shake()
         return
       }
       setUser(await res.json())
       navigate('/')
     } catch {
-      setError('Could not connect to server')
+      setError('could not connect to server')
       shake()
     }
   }

@@ -140,13 +140,13 @@ function Note({ children }: { children: React.ReactNode }) {
 function LoadFailed({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
     <div role="alert" className="flex flex-col items-center gap-3 px-4 py-6 text-center text-[15px]">
-      <span>Could not load {what}</span>
+      <span>could not load {what}</span>
       <button
         type="button"
         onClick={onRetry}
         className="px-4 py-1 rounded-full bg-[#00a676] text-white cursor-pointer border-none"
       >
-        Retry
+        retry
       </button>
     </div>
   )

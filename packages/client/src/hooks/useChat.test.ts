@@ -1082,8 +1082,8 @@ describe('useChat — failures', () => {
   })
 
   it.each([
-    ['HTTP 429', "You've started too many new conversations today."],
-    ['HTTP 500', "Couldn't start the conversation. Press Enter to retry."],
+    ['HTTP 429', "you've started too many new conversations today"],
+    ['HTTP 500', "couldn't start the conversation, press enter to retry"],
   ])('says why a conversation could not be started (%s)', async (failure, shown) => {
     const { result } = renderHook(() => useChat())
     await waitFor(() => expect(result.current.state.loaded).toBe(true))

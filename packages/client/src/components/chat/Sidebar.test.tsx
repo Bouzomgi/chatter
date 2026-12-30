@@ -170,11 +170,11 @@ describe('Sidebar states', () => {
     const onRetryUsers = vi.fn()
     const props = { ...baseProps, conversations: [], users: [], onRetryConversations, onRetryUsers }
     const view = render(<Sidebar {...props} loaded={false} listFailed />)
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'retry' }))
     expect(onRetryConversations).toHaveBeenCalled()
 
     view.rerender(<Sidebar {...props} showUserList usersFailed />)
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'retry' }))
     expect(onRetryUsers).toHaveBeenCalled()
   })
 })
