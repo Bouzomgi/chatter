@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import bcrypt from 'bcryptjs'
-import { z } from 'zod'
+import * as z from 'zod'
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
 import { issueToken, tokenCookie } from '../../lib/auth.js'
 import { emailSchema, newPasswordSchema, usernameSchema } from '../../lib/credentials.js'

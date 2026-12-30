@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 import { decodeCursor } from '../../lib/cursor.js'
 import { json } from '../../lib/http.js'
 import { listUsersPage, USER_LIST_KEY } from '../../lib/users.js'

@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 import { getConversationById } from '../../lib/conversations.js'
 import { conversationIdFrom, json } from '../../lib/http.js'
 import { listMessages } from '../../lib/messages.js'
