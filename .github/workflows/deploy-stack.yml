@@ -149,6 +149,9 @@ jobs:
       - name: Browser E2E tests
         if: env.STAGE != 'prod'
         env:
+          # Three workers can go over the API's per-route rate limit, and a 429 fails
+          # whichever test made that request.
+          E2E_WORKERS: 2
           CLIENT_URL: ${{ steps.outputs.outputs.client_url }}
           E2E_ALLOW_WRITES: 'true'
         run: pnpm --filter @chatter/e2e run browser
