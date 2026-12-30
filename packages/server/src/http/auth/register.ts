@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
 import { issueToken, tokenCookie } from '../../lib/auth.js'
 import { emailSchema, newPasswordSchema, usernameSchema } from '../../lib/credentials.js'
-import { json, parseJsonBody } from '../../lib/http.js'
+import { isJsonRequest, json, notJson, parseJsonBody } from '../../lib/http.js'
 import { createUser, toPublicUser, UsernameOrEmailTakenError } from '../../lib/users.js'
 
 const registerSchema = z.object({
@@ -14,6 +14,8 @@ const registerSchema = z.object({
 })
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
+  if (!isJsonRequest(event)) return notJson()
+
   const parsed = registerSchema.safeParse(parseJsonBody(event.body))
   if (!parsed.success) {
     // Missing fields and bad values both land here; the first issue's message

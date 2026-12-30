@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import type { APIGatewayProxyHandlerV2 } from 'aws-lambda'
 import { issueToken, tokenCookie } from '../../lib/auth.js'
-import { json, parseJsonBody } from '../../lib/http.js'
+import { isJsonRequest, json, notJson, parseJsonBody } from '../../lib/http.js'
 import { clearLoginAttempts, recordLoginAttempt } from '../../lib/loginAttempts.js'
 import { getUserByUsername, toPublicUser } from '../../lib/users.js'
 
@@ -14,6 +14,8 @@ const loginSchema = z.object({
 })
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
+  if (!isJsonRequest(event)) return notJson()
+
   const parsed = loginSchema.safeParse(parseJsonBody(event.body))
   if (!parsed.success) {
     return json(400, { error: 'all fields required' })

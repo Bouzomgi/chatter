@@ -8,10 +8,12 @@ export function fakeEvent(
     cookies?: string[]
     pathParameters?: Record<string, string>
     queryStringParameters?: Record<string, string>
+    headers?: Record<string, string>
   } = {}
 ): APIGatewayProxyEventV2 {
   return {
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    headers: opts.headers ?? { 'content-type': 'application/json' },
     cookies: opts.cookies,
     pathParameters: opts.pathParameters,
     queryStringParameters: opts.queryStringParameters,

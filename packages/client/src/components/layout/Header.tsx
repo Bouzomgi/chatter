@@ -19,7 +19,11 @@ export default function Header() {
   async function logout() {
     setLogoutFailed(false)
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'include' })
+      const res = await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      })
       if (!res.ok) throw new Error(`logout failed: ${res.status}`)
     } catch {
       setLogoutFailed(true)
