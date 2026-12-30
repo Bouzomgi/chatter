@@ -50,9 +50,13 @@ function ticketResponse(overrides: Record<string, unknown> = {}) {
   }
 }
 
+// Disconnected after each test, so their window listeners don't pile up.
+const loaded: { disconnect(): void }[] = []
+
 async function loadSocket() {
   vi.resetModules()
   const { socket } = await import('./socket.js')
+  loaded.push(socket)
   return socket
 }
 
@@ -65,6 +69,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  loaded.splice(0).forEach((socket) => socket.disconnect())
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -320,6 +325,50 @@ describe('socket replacement', () => {
     await vi.advanceTimersByTimeAsync(60_000)
 
     expect(listener).not.toHaveBeenCalled()
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+})
+
+describe('socket unconfirmed messages', () => {
+  async function opened() {
+    const socket = await loadSocket()
+    const unsent = vi.fn()
+    socket.on('message:unsent', unsent)
+    socket.connect()
+    await flush()
+    latest().open()
+    return { socket, unsent }
+  }
+
+  it('hands a message back, and reconnects, when no echo arrives', async () => {
+    const { socket, unsent } = await opened()
+
+    socket.sendMessage('c1', 'hello')
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(unsent).toHaveBeenCalledWith({ conversationId: 'c1', body: 'hello' })
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+
+  it('does neither once the echo arrives', async () => {
+    const { socket, unsent } = await opened()
+
+    socket.sendMessage('c1', 'hello')
+    latest().onmessage!({
+      data: JSON.stringify({ type: 'message:new', message: { conversationId: 'c1', body: 'hello' } }),
+    })
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(unsent).not.toHaveBeenCalled()
+    expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+
+  it('reconnects when the network comes back', async () => {
+    await opened()
+
+    window.dispatchEvent(new Event('online'))
+    await flush()
+
     expect(FakeWebSocket.instances).toHaveLength(2)
   })
 })
