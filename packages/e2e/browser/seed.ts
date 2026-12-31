@@ -22,6 +22,9 @@ async function api(path: string, init: RequestInit & { cookie?: string } = {}): 
     ...rest,
     headers: {
       'content-type': 'application/json',
+      ...(process.env.STAGING_ACCESS_KEY
+        ? { authorization: `Basic ${Buffer.from(`staging:${process.env.STAGING_ACCESS_KEY}`).toString('base64')}` }
+        : {}),
       ...(cookie ? { cookie } : {}),
       ...(rest.headers ?? {}),
     },

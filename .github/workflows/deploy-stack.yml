@@ -22,6 +22,9 @@ on:
       # Optional: without it, the staging login isn't seeded.
       STAGING_LOGIN_PASSWORD:
         required: false
+      # Non-prod only. Without it the stage is open to anyone.
+      STAGING_ACCESS_KEY:
+        required: false
 
 jobs:
   deploy:
@@ -58,6 +61,7 @@ jobs:
         env:
           # Apex of the Route 53 zone (see packages/server/lib/stage.ts).
           DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+          STAGING_ACCESS_KEY: ${{ inputs.stage != 'prod' && secrets.STAGING_ACCESS_KEY || '' }}
         run: pnpm exec cdk deploy --require-approval never --outputs-file cdk-outputs.json
 
       - name: Read stack outputs
@@ -72,6 +76,7 @@ jobs:
           echo "client_url=${client_url}" >> "$GITHUB_OUTPUT"
           echo "api_url=${client_url}/api" >> "$GITHUB_OUTPUT"
           echo "ws_url=$(out WebSocketUrl)" >> "$GITHUB_OUTPUT"
+          echo "http_api_url=$(out HttpApiUrl)" >> "$GITHUB_OUTPUT"
 
       # No backend URLs baked in (the client uses /api and /auth/ws-ticket).
       #
@@ -102,14 +107,17 @@ jobs:
         if: env.STAGE != 'prod'
         env:
           LOGIN_PASSWORD: ${{ secrets.STAGING_LOGIN_PASSWORD }}
+          STAGING_ACCESS_KEY: ${{ inputs.stage != 'prod' && secrets.STAGING_ACCESS_KEY || '' }}
           API_URL: ${{ steps.outputs.outputs.api_url }}
         run: |
           if [ -z "$LOGIN_PASSWORD" ]; then
             echo "::notice::STAGING_LOGIN_PASSWORD isn't set, so no standing login was seeded."
             exit 0
           fi
+          auth=()
+          if [ -n "$STAGING_ACCESS_KEY" ]; then auth=(-u "staging:$STAGING_ACCESS_KEY"); fi
           status=$(jq -n --arg p "$LOGIN_PASSWORD" '{username:"demo",email:"demo@example.com",password:$p}' \
-            | curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/auth/register" \
+            | curl "${auth[@]}" -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/auth/register" \
                 -H 'content-type: application/json' --data @-)
           case "$status" in
             201) echo "Seeded the staging login." ;;
@@ -123,6 +131,8 @@ jobs:
           API_URL: ${{ steps.outputs.outputs.api_url }}
           WS_URL: ${{ steps.outputs.outputs.ws_url }}
           CLIENT_URL: ${{ steps.outputs.outputs.client_url }}
+          HTTP_API_URL: ${{ steps.outputs.outputs.http_api_url }}
+          STAGING_ACCESS_KEY: ${{ inputs.stage != 'prod' && secrets.STAGING_ACCESS_KEY || '' }}
           # Staging only: the smoke test checks the live bundle carries it.
           EXPECTED_COMMIT: ${{ inputs.stage != 'prod' && (github.event.pull_request.head.sha || github.sha) || '' }}
         run: pnpm --filter @chatter/e2e run smoke
@@ -154,6 +164,7 @@ jobs:
           E2E_WORKERS: 1
           CLIENT_URL: ${{ steps.outputs.outputs.client_url }}
           E2E_ALLOW_WRITES: 'true'
+          STAGING_ACCESS_KEY: ${{ inputs.stage != 'prod' && secrets.STAGING_ACCESS_KEY || '' }}
         run: pnpm --filter @chatter/e2e run browser
 
       # Removes the `e2e-*` data the tests leave (safety rules in

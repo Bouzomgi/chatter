@@ -20,11 +20,14 @@ import { addDashboard } from './dashboard.js'
 import { addDomainRecords } from './domain-records.js'
 import { addHealthCheck } from './health-check.js'
 import { expiringLogGroup } from './logs.js'
+import { ORIGIN_HEADER, originAuthorizer, stagingLock, viewerRequestCode } from './staging-lock.js'
 import { addUsageMetrics } from './metrics.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 interface ChatterStackProps extends StackProps {
+  /** Locks a non-prod stage to holders of this key (lib/staging-lock.ts). */
+  accessKey?: string
   /**
    * Custom domain to serve the client from: the apex of a Route 53 hosted zone
    * in this account, or a name inside `zoneName`. Needs us-east-1 (CloudFront
@@ -185,7 +188,10 @@ export class ChatterStack extends Stack {
 
     // --- API layer ---
     // No CORS: the API is reached through the client's own origin (see the distribution).
-    const httpApi = new HttpApi(this, 'HttpApi')
+    const lock = stage !== 'prod' && props.accessKey ? stagingLock(props.accessKey) : undefined
+    const httpApi = new HttpApi(this, 'HttpApi', {
+      defaultAuthorizer: lock && originAuthorizer(this, lock),
+    })
 
     const healthFn = new NodejsFunction(this, 'HealthFn', {
       entry: path.join(__dirname, '../src/http/health.ts'),
@@ -525,16 +531,15 @@ export class ChatterStack extends Stack {
     // the handshake authenticates with the ticket in its query string.
     const apiOrigin = new origins.HttpOrigin(Fn.select(2, Fn.split('/', httpApi.apiEndpoint)), {
       protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+      customHeaders: lock && { [ORIGIN_HEADER]: lock.originSecret },
     })
 
     // The API's routes have no /api prefix, so strip it before forwarding.
     const stripPrefixFn = new cloudfront.Function(this, 'StripApiPrefixFn', {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
-      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
-  var request = event.request;
-  request.uri = request.uri.replace(/^\\/api(?=\\/|$)/, '') || '/';
-  return request;
-}`),
+      code: cloudfront.FunctionCode.fromInline(
+        viewerRequestCode("request.uri = request.uri.replace(/^\\/api(?=\\/|$)/, '') || '/';", lock)
+      ),
     })
 
     // Paths with no file (e.g. /settings on refresh) serve index.html for React
@@ -542,11 +547,9 @@ export class ChatterStack extends Stack {
     // response would also rewrite the API's 403/404s.
     const spaRewriteFn = new cloudfront.Function(this, 'SpaRewriteFn', {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
-      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
-  var request = event.request;
-  if (request.uri.indexOf('.') === -1) request.uri = '/index.html';
-  return request;
-}`),
+      code: cloudfront.FunctionCode.fromInline(
+        viewerRequestCode("if (request.uri.indexOf('.') === -1) request.uri = '/index.html';", lock)
+      ),
     })
 
     // Uncached, everything forwarded except Host, which API Gateway needs to be its own.

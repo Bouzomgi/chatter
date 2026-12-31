@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
-import { API_URL, CLIENT_URL, WS_URL } from './env.js'
+import { ACCESS_KEY, API_URL, CLIENT_URL, HTTP_API_URL, WS_URL } from './env.js'
 
 // Read-only checks against a real deployed environment: nothing here creates
 // or modifies data, so it's safe to run against prod as well as staging.
+
+const auth: Record<string, string> = ACCESS_KEY
+  ? { authorization: `Basic ${Buffer.from(`staging:${ACCESS_KEY}`).toString('base64')}` }
+  : {}
+const get = (url: string | URL) => fetch(url, { headers: auth })
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -16,7 +21,7 @@ async function fetchEventually(
 ): Promise<Response> {
   const deadline = Date.now() + timeoutMs
   for (;;) {
-    const res = await fetch(url)
+    const res = await get(url)
     if (accept(res) || Date.now() > deadline) return res
     await sleep(5_000)
   }
@@ -27,7 +32,7 @@ describe('security headers', () => {
     ['the client', () => `${CLIENT_URL}/`],
     ['the API', () => `${API_URL}/health`],
   ])('are set on %s', async (_name, url) => {
-    const res = await fetch(url())
+    const res = await get(url())
 
     expect(res.headers.get('strict-transport-security')).toMatch(/max-age=\d+/)
     expect(res.headers.get('x-content-type-options')).toBe('nosniff')
@@ -45,10 +50,10 @@ describe.skipIf(!EXPECTED_COMMIT)('deployed commit', () => {
     const deadline = Date.now() + 150_000
     let found = false
     while (!found) {
-      const html = await (await fetch(`${CLIENT_URL}/`)).text()
+      const html = await (await get(`${CLIENT_URL}/`)).text()
       const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1])
       for (const src of scripts) {
-        const js = await (await fetch(new URL(src, `${CLIENT_URL}/`))).text()
+        const js = await (await get(new URL(src, `${CLIENT_URL}/`))).text()
         if (js.includes(EXPECTED_COMMIT!)) found = true
       }
       if (found || Date.now() > deadline) break
@@ -60,7 +65,7 @@ describe.skipIf(!EXPECTED_COMMIT)('deployed commit', () => {
 
 describe('content security policy', () => {
   it('is set on the client, allowing only its own scripts and the WebSocket API', async () => {
-    const csp = (await fetch(`${CLIENT_URL}/`)).headers.get('content-security-policy') ?? ''
+    const csp = (await get(`${CLIENT_URL}/`)).headers.get('content-security-policy') ?? ''
 
     expect(csp).toContain("script-src 'self'")
     expect(csp).toContain("object-src 'none'")
@@ -70,7 +75,7 @@ describe('content security policy', () => {
 
 describe('API', () => {
   it('reports healthy', async () => {
-    const res = await fetch(`${API_URL}/health`)
+    const res = await get(`${API_URL}/health`)
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ status: 'ok' })
@@ -79,7 +84,7 @@ describe('API', () => {
   it.each(['/auth/me', '/auth/ws-ticket', '/conversations', '/users'])(
     'rejects an unauthenticated GET %s',
     async (path) => {
-      const res = await fetch(`${API_URL}${path}`)
+      const res = await get(`${API_URL}${path}`)
 
       expect(res.status).toBe(401)
     }
@@ -92,7 +97,7 @@ describe('API', () => {
 
   it('returns API errors as errors, not as the client app shell', async () => {
     // A distribution-wide "404 -> index.html" rule would turn this into a 200.
-    const res = await fetch(`${API_URL}/no-such-route`)
+    const res = await get(`${API_URL}/no-such-route`)
 
     expect(res.status).toBe(404)
     expect(res.headers.get('content-type') ?? '').not.toContain('text/html')
@@ -132,5 +137,15 @@ describe('WebSocket', () => {
     })
 
     expect(outcome).toBe('http 401')
+  })
+})
+
+describe.skipIf(!ACCESS_KEY)('staging lock', () => {
+  it.each([
+    ['the site', () => `${CLIENT_URL}/`],
+    ['the API through CloudFront', () => `${API_URL}/health`],
+    ['the API directly', () => `${HTTP_API_URL}/health`],
+  ])('refuses %s without the key', async (_name, url) => {
+    expect([401, 403]).toContain((await fetch(url())).status)
   })
 })
