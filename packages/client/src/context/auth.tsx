@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { User } from '@chatter/shared'
 import { API_BASE_URL } from '../lib/config.js'
+import { fetchWithRetry } from '../lib/fetchWithRetry.js'
 import { onSessionChangedElsewhere, setSessionHint } from '../lib/sessionHint.js'
 
 interface AuthState {
@@ -29,7 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => onSessionChangedElsewhere(() => window.location.reload()), [])
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/auth/me`, { credentials: 'include' })
+    fetchWithRetry(`${API_BASE_URL}/auth/me`, { credentials: 'include' })
       .then(async (res) => {
         const data: User | null = res.ok ? await res.json() : null
         if (superseded.current) return
