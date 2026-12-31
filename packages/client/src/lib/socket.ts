@@ -6,6 +6,15 @@ import { API_BASE_URL } from './config.js'
 type Listener = (payload: any) => void
 
 const MAX_RECONNECT_DELAY_MS = 15000
+// The server echoes every message it takes back to its sender. After this long
+// without one, it wasn't taken, or the connection is dead without knowing it.
+export const ECHO_TIMEOUT_MS = 10000
+
+interface Unconfirmed {
+  conversationId: string
+  body: string
+  timer: ReturnType<typeof setTimeout>
+}
 
 // Adds the auth handshake and reconnect with backoff that the browser's WebSocket lacks.
 class ManagedSocket {
@@ -16,6 +25,9 @@ class ManagedSocket {
   // Bumped by connect and disconnect, so an open() still waiting for its ticket knows it was superseded.
   private generation = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  private unconfirmed: Unconfirmed[] = []
+  // A change of network leaves the old socket looking open.
+  private readonly onOnline = () => this.reconnect()
 
   on(event: string, handler: Listener): void {
     ;(this.listeners[event] ??= []).push(handler)
@@ -33,6 +45,7 @@ class ManagedSocket {
     this.manualDisconnect = false
     this.generation += 1
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+    window.addEventListener('online', this.onOnline)
     void this.open()
   }
 
@@ -40,19 +53,50 @@ class ManagedSocket {
     this.manualDisconnect = true
     this.generation += 1
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+    window.removeEventListener('online', this.onOnline)
+    this.unconfirmed.forEach((m) => clearTimeout(m.timer))
+    this.unconfirmed = []
     this.ws?.close()
     this.ws = null
+  }
+
+  // Drops the current socket, without waiting for it to admit it is dead.
+  private reconnect(): void {
+    const old = this.ws
+    if (!old) return
+    this.ws = null
+    old.close()
+    this.emit('disconnect')
+    this.connect()
   }
 
   isOpen(): boolean {
     return this.ws?.readyState === WebSocket.OPEN
   }
 
-  // False if it couldn't be handed to an open socket.
+  // False if it couldn't be handed to an open socket. True is not delivery: if
+  // no echo follows, `message:unsent` is emitted with what was sent.
   sendMessage(conversationId: string, body: string): boolean {
     if (!this.isOpen()) return false
     this.ws!.send(JSON.stringify({ action: 'sendMessage', conversationId, body }))
+    const message: Unconfirmed = {
+      conversationId,
+      body,
+      timer: setTimeout(() => {
+        this.unconfirmed = this.unconfirmed.filter((m) => m !== message)
+        this.emit('message:unsent', { conversationId, body })
+        this.reconnect()
+      }, ECHO_TIMEOUT_MS),
+    }
+    this.unconfirmed.push(message)
     return true
+  }
+
+  private confirm(echo: { conversationId?: string; body?: string }): void {
+    const index = this.unconfirmed.findIndex((m) => m.conversationId === echo.conversationId && m.body === echo.body)
+    if (index === -1) return
+    clearTimeout(this.unconfirmed[index].timer)
+    this.unconfirmed.splice(index, 1)
   }
 
   // Exchanges the session cookie for a ticket (GET /auth/ws-ticket), sent as a
@@ -106,6 +150,7 @@ class ManagedSocket {
       } catch {
         return
       }
+      if (parsed.type === 'message:new' && parsed.message) this.confirm(parsed.message)
       if (parsed.type) this.emit(parsed.type, parsed.message)
     }
   }

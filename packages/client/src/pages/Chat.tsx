@@ -37,7 +37,7 @@ export default function Chat({ visible = true }: { visible?: boolean }) {
   } = useChat()
 
   const draftKey = state.activeConversationId ?? 'new'
-  const { draft, setDraft, send } = useDrafts(draftKey, sendMessage)
+  const { draft, unsent, setDraft, send } = useDrafts(draftKey, sendMessage)
 
   // Phones show the list or the conversation, not both. `composing` is the step
   // from picking people to writing to them.
@@ -161,6 +161,11 @@ export default function Chat({ visible = true }: { visible?: boolean }) {
             {state.createError && (
               <div role="alert" className="shrink-0 px-4 py-1 text-center text-[13px] text-red-900">
                 {state.createError}
+              </div>
+            )}
+            {unsent && (
+              <div role="alert" className="shrink-0 px-4 py-1 text-center text-[13px] text-red-900">
+                message may not have been sent
               </div>
             )}
             <MessageInput value={draft} onChange={setDraft} onSend={send} connected={socketConnected} />
