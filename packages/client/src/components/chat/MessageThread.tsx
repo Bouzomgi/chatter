@@ -36,6 +36,11 @@ export default function MessageThread({ messages, currentUserId, participants, h
   const firstMsgIdRef = useRef<string | undefined>(undefined)
   const prevScrollHeightRef = useRef<number | null>(null)
   const isLoadingMoreRef = useRef(false)
+  // Noted as the reader scrolls: measured after a message is added, its own
+  // height would count as having scrolled up.
+  const atBottomRef = useRef(true)
+  const lastScrollTopRef = useRef(0)
+  const lastMsgIdRef = useRef<string | undefined>(undefined)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [loadMoreFailed, setLoadMoreFailed] = useState(false)
 
@@ -59,6 +64,9 @@ export default function MessageThread({ messages, currentUserId, participants, h
     if (!el) return
 
     const firstId = messages[0]?.id
+    const newest = messages[messages.length - 1]
+    const appended = newest?.id !== lastMsgIdRef.current
+    lastMsgIdRef.current = newest?.id
 
     // Older messages arrived: stay where the reader was. A live message
     // leaves the first one unchanged, and is handled below.
@@ -71,13 +79,13 @@ export default function MessageThread({ messages, currentUserId, participants, h
 
     if (firstId !== firstMsgIdRef.current) {
       firstMsgIdRef.current = firstId
+      atBottomRef.current = true
       bottomRef.current?.scrollIntoView({ behavior: 'instant' as ScrollBehavior })
-    } else {
-      if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) {
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-      }
+    } else if (appended && (atBottomRef.current || newest?.senderId === currentUserId)) {
+      atBottomRef.current = true
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [messages])
+  }, [messages, currentUserId])
 
   async function loadOlder() {
     const el = containerRef.current
@@ -99,6 +107,12 @@ export default function MessageThread({ messages, currentUserId, participants, h
 
   function handleScroll() {
     const el = containerRef.current
+    if (el) {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) atBottomRef.current = true
+      // Only scrolling up leaves the bottom: a smooth scroll down passes through here.
+      else if (el.scrollTop < lastScrollTopRef.current) atBottomRef.current = false
+      lastScrollTopRef.current = el.scrollTop
+    }
     // After a failure it takes the button, rather than every scroll asking again.
     if (el && hasMore && !loadMoreFailed && el.scrollTop < 100) void loadOlder()
   }
