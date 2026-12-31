@@ -31,6 +31,7 @@ interface AlarmTargets {
   sendMessageFn: IFunction
   sendMessageLogs: ILogGroup
   onConnectFn: IFunction
+  onDisconnectFn: IFunction
   createConversationLogs: ILogGroup
   accessLogs: ILogGroup
 }
@@ -54,6 +55,7 @@ export function addAlarms(
     sendMessageFn,
     sendMessageLogs,
     onConnectFn,
+    onDisconnectFn,
     createConversationLogs,
     accessLogs,
   } = targets
@@ -102,6 +104,10 @@ export function addAlarms(
   alarmOn('HttpApiErrorsAlarm', 'A REST request answered 5xx', httpApi.metricServerError({ period }))
   alarmOn('SendMessageErrorsAlarm', 'sendMessage failed', sendMessageFn.metricErrors({ period }))
   alarmOn('OnConnectErrorsAlarm', 'Opening a WebSocket failed', onConnectFn.metricErrors({ period }))
+  alarmOn('OnDisconnectErrorsAlarm', 'Closing a WebSocket failed', onDisconnectFn.metricErrors({ period }))
+  // A throttled invocation never ran, so it isn't counted as an error.
+  alarmOn('SendMessageThrottlesAlarm', 'sendMessage was throttled by Lambda', sendMessageFn.metricThrottles({ period }))
+  alarmOn('OnConnectThrottlesAlarm', 'Opening a WebSocket was throttled', onConnectFn.metricThrottles({ period }))
 
   // These two are logged and skipped rather than erroring, so count their log lines.
   const logged = (id: string, name: string, logGroup: ILogGroup, line: string) =>

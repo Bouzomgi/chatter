@@ -485,6 +485,7 @@ export class ChatterStack extends Stack {
       sendMessageFn,
       sendMessageLogs: sendMessageFn.logGroup,
       onConnectFn,
+      onDisconnectFn,
       createConversationLogs: createConversationFn.logGroup,
       accessLogs,
     })
