@@ -7,7 +7,7 @@ import {
   rememberConnectionUser,
 } from '../lib/connections.js'
 import { forEachLimited } from '../lib/dynamo.js'
-import { getConversationIdsForUser } from '../lib/participants.js'
+import { getLiveConversationIds } from '../lib/participants.js'
 
 // One per tab or device, so far more than anyone opens. Every message is posted
 // to each of them, so it stops a script multiplying that cost.
@@ -36,7 +36,7 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
       console.warn('refused connection: too many open for the user', connectionId)
       return { statusCode: 429, body: 'too many connections' }
     }
-    const conversationIds = await getConversationIdsForUser(auth.userId)
+    const conversationIds = await getLiveConversationIds(auth.userId)
     // A few at a time: all at once, a user in very many conversations would be
     // throttled or run out of connections before the timeout.
     await forEachLimited(conversationIds, JOIN_CONCURRENCY, (conversationId) =>

@@ -76,7 +76,7 @@ flowchart LR
 
 | Route | Handler | Purpose |
 |---|---|---|
-| `$connect` | `onConnect` | Verify ticket, register the connection (at most 20 open per user), join the user's conversations |
+| `$connect` | `onConnect` | Verify ticket, register the connection (at most 20 open per user), join the user's conversations (at most 500, the most recently active) |
 | `$disconnect` | `onDisconnect` | Remove the connection from every conversation it joined |
 | `sendMessage` | `sendMessage` | Validate, persist, mark unread, fan out |
 

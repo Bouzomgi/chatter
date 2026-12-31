@@ -1,6 +1,9 @@
 import type { APIGatewayProxyWebsocketHandlerV2 } from 'aws-lambda'
 import { forgetConnectionUser, getConnectionUser, leaveConversation } from '../lib/connections.js'
-import { getConversationIdsForUser } from '../lib/participants.js'
+import { forEachLimited } from '../lib/dynamo.js'
+import { getLiveConversationIds } from '../lib/participants.js'
+
+const LEAVE_CONCURRENCY = 25
 
 export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   const connectionId = event.requestContext.connectionId
@@ -13,12 +16,13 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
     return { statusCode: 200, body: 'Disconnected' }
   }
 
-  const conversationIds = await getConversationIdsForUser(userId)
-
-  await Promise.all([
-    forgetConnectionUser(connectionId, userId),
-    ...conversationIds.map((conversationId) => leaveConversation(conversationId, connectionId)),
-  ])
+  // First, so that a failure further on can't leave it counting. Rows missed
+  // below are dropped when a push to them 410s.
+  await forgetConnectionUser(connectionId, userId)
+  const conversationIds = await getLiveConversationIds(userId)
+  await forEachLimited(conversationIds, LEAVE_CONCURRENCY, (conversationId) =>
+    leaveConversation(conversationId, connectionId)
+  )
 
   return { statusCode: 200, body: 'Disconnected' }
 }

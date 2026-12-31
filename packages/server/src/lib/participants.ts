@@ -30,6 +30,36 @@ export async function getConversationIdsForUser(userId: string): Promise<string[
   return items.map((item) => item.conversationId as string)
 }
 
+// Anyone can add a user to a conversation, and connecting and disconnecting do
+// work for each one, so there's a ceiling on how many get live messages.
+export const MAX_LIVE_CONVERSATIONS = 500
+
+/** The conversations a socket joins: all of them, or past the ceiling the most recently active. */
+export async function getLiveConversationIds(userId: string): Promise<string[]> {
+  const all = await getConversationIdsForUser(userId)
+  if (all.length <= MAX_LIVE_CONVERSATIONS) return all
+
+  const recent: string[] = []
+  let startKey: Record<string, unknown> | undefined
+  do {
+    const page = await ddb.send(
+      new QueryCommand({
+        TableName: TableNames.participants,
+        IndexName: IndexNames.participantsByActivity,
+        KeyConditionExpression: 'userId = :userId',
+        ExpressionAttributeValues: { ':userId': userId },
+        ProjectionExpression: 'conversationId',
+        ScanIndexForward: false,
+        Limit: MAX_LIVE_CONVERSATIONS - recent.length,
+        ExclusiveStartKey: startKey,
+      })
+    )
+    recent.push(...(page.Items ?? []).map((item) => item.conversationId as string))
+    startKey = page.LastEvaluatedKey
+  } while (startKey && recent.length < MAX_LIVE_CONVERSATIONS)
+  return recent
+}
+
 // One page of a user's conversations, newest activity first, from the
 // ByActivityIndex. The rows carry the latest message and creation time, so the
 // list needs nothing else per conversation. A conversation with no messages has
