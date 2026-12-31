@@ -8,7 +8,7 @@ A rebuild of [chatter-server](https://github.com/Bouzomgi/chatter-server)'s back
 
 1. Branch per feature/step (see roadmap below).
 2. Push, open a PR.
-3. CI runs CodeQL code scanning (`.github/workflows/codeql.yml`, required by the `main` ruleset) alongside `typecheck`, `lint`, `test`, and `pnpm --filter server run synth` (renders the CDK stack locally, no AWS credentials needed, to catch broken infra code). For PRs from this repo it then deploys the PR to the shared staging stack and smoke-tests it.
+3. CI runs CodeQL code scanning (`.github/workflows/codeql.yml`, required by the `main` ruleset) alongside `typecheck`, `lint`, `test`, and `pnpm --filter server run synth` (renders the CDK stack locally, no AWS credentials needed, to catch broken infra code). For PRs from this repo it then deploys the PR to the shared staging stack and smoke-tests it. A PR that only changes Markdown skips the staging deploy, and merging it doesn't deploy.
 4. Merge only after CI is green, including the staging deploy and its smoke and browser tests. Merging to `main` deploys to prod.
 
 Every PR description links to staging (`https://staging.chitchatter.link`) and has a Cost section; `.github/pull_request_template.md` has both. Staging is shared, so say to check the commit label in the header matches the PR before testing. Staging asks for a password (user `staging`, the access key); never put the key in a PR, commit or log.

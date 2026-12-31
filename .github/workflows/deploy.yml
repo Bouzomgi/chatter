@@ -3,6 +3,8 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # Docs change nothing that is deployed.
+    paths-ignore: ['**.md']
   # Re-run a deploy without a throwaway commit on protected `main`.
   workflow_dispatch:
 
