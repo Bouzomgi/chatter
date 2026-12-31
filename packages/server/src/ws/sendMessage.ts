@@ -59,7 +59,7 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
     parsed.success && isParticipant(parsed.data.conversationId, senderId),
   ])
   if (!allowed) {
-    console.warn('refused message: over the per-minute limit', connectionId)
+    console.warn('refused message: over the sending limit', connectionId)
     return { statusCode: 429, body: 'too many messages' }
   }
   if (!parsed.success) {

@@ -33,6 +33,21 @@ describe('countMessage', () => {
     expect(await countMessage('user-1')).toBe(false)
   })
 
+  it('also counts against the day, and refuses once that is used up', async () => {
+    ddbMock
+      .on(UpdateCommand)
+      .resolvesOnce({})
+      .rejects(new ConditionalCheckFailedException({ $metadata: {}, message: 'full' }))
+
+    expect(await countMessage('user-1')).toBe(false)
+
+    const day = Date.parse('2026-01-01T00:00:00Z') / 86_400_000
+    expect(ddbMock.commandCalls(UpdateCommand)[1].args[0].input).toMatchObject({
+      Key: { userMinute: `user-1#day#${day}` },
+      ExpressionAttributeValues: { ':max': 2000, ':expiresAt': (day + 2) * 86_400 },
+    })
+  })
+
   it('passes on any other error', async () => {
     ddbMock.on(UpdateCommand).rejects(new Error('boom'))
 
