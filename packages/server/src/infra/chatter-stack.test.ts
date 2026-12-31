@@ -432,8 +432,8 @@ describe('ChatterStack alarms', () => {
   const everyStage = ['5xx', 'DeliveryFailures', 'Errors', 'Errors', 'SocketJoinFailures', 'ThrottledRequests']
 
   it.each([
-    // The extra 'Errors' is the health check's.
-    ['prod', [...everyStage, 'Errors']],
+    // The extra 'Errors' is the health check's; the counts are the traffic alarms.
+    ['prod', [...everyStage, 'Errors', 'Count', 'MessageCount']],
     ['staging', everyStage],
   ])('notifies the topic from the alarms in %s', (stage, expected) => {
     const template = synth({ stage })
@@ -445,7 +445,7 @@ describe('ChatterStack alarms', () => {
       expect(Properties).toMatchObject({
         Statistic: 'Sum',
         Period: 300,
-        Threshold: Properties.MetricName === 'ThrottledRequests' ? 10 : 1,
+        Threshold: { ThrottledRequests: 10, Count: 500, MessageCount: 500 }[Properties.MetricName as string] ?? 1,
         EvaluationPeriods: 1,
         TreatMissingData: 'notBreaching',
         AlarmActions: [{ Ref: topicId }],
