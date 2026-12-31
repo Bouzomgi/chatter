@@ -69,7 +69,8 @@ export async function listMessages(
   )
 
   const items = (result.Items ?? []) as MessageItem[]
-  const hasMore = items.length > limit
+  // A query also stops at 1 MB, which a page of long messages can reach first.
+  const hasMore = items.length > limit || result.LastEvaluatedKey !== undefined
   const messages = items.slice(0, limit).reverse().map(fromItem)
   return { messages, hasMore }
 }

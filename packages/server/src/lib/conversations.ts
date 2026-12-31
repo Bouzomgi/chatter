@@ -82,7 +82,8 @@ export async function findOrCreateConversation(
   // Someone (possibly this same request racing another) already created a
   // conversation with this exact participant set — look it up instead.
   const lookup = await ddb.send(
-    new GetCommand({ TableName: TableNames.conversationsByKey, Key: { participantSetKey: key } })
+    // Consistent: the loser of two identical creates looks right after the winner.
+    new GetCommand({ TableName: TableNames.conversationsByKey, Key: { participantSetKey: key }, ConsistentRead: true })
   )
   const conversationId = (lookup.Item as { conversationId: string } | undefined)?.conversationId
   if (!conversationId) {
@@ -98,6 +99,8 @@ export async function findOrCreateConversation(
 }
 
 export async function getConversationById(conversationId: string): Promise<Conversation | null> {
-  const result = await ddb.send(new GetCommand({ TableName: TableNames.conversations, Key: { conversationId } }))
+  const result = await ddb.send(
+    new GetCommand({ TableName: TableNames.conversations, Key: { conversationId }, ConsistentRead: true })
+  )
   return (result.Item as Conversation | undefined) ?? null
 }
