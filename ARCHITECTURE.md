@@ -223,7 +223,7 @@ No real fixed costs: no NAT gateway, VPC, WAF, or Secrets Manager. The one stand
 
 ## Shared limits
 
-The HTTP API's throttles are per route for everyone together, so one client flooding a route gets other users 429s too.
+The HTTP API's throttles are for everyone together, so one client flooding it gets other users 429s too. Login and register have their own limits; the other routes appear to share the default one (15 a second, bursts of 30).
 
 ## Known gaps
 
