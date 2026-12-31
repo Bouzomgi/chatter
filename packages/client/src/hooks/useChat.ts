@@ -479,6 +479,8 @@ export function useChat() {
   function setThreadVisible(visible: boolean) {
     threadVisibleRef.current = visible
     const id = shownConvRef.current
+    // A thread nobody can see gets the tab title alert like any other.
+    setActiveConversationId(visible ? id : null)
     if (visible && id && state.conversations.find((c) => c.id === id)?.unread) {
       dispatch({ type: 'MARK_READ', conversationId: id })
       api.patch(`/conversations/${id}/read`)

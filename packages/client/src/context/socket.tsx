@@ -21,7 +21,8 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
   function setActiveConversationId(id: string | null) {
     activeConversationIdRef.current = id
-    document.title = 'chatter'
+    // Opening a conversation clears the alert. Hiding one mustn't.
+    if (id !== null) document.title = 'chatter'
   }
 
   useEffect(() => {
@@ -34,8 +35,9 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     function onDisconnect() {
       setSocketConnected(false)
     }
-    function onMessageNew(message: { conversationId: string }) {
-      if (message.conversationId !== activeConversationIdRef.current) {
+    function onMessageNew(message: { conversationId: string; senderId: string }) {
+      // Not for your own message, sent from another device.
+      if (message.senderId !== userId && message.conversationId !== activeConversationIdRef.current) {
         document.title = 'chatter!!!'
       }
     }
