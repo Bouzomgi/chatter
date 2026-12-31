@@ -62,6 +62,7 @@ export class ChatterStack extends Stack {
           billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
           removalPolicy: RemovalPolicy.RETAIN,
           pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+          deletionProtection: true,
         }
       : ephemeralDefaults
 
