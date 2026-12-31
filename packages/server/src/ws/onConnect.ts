@@ -22,23 +22,30 @@ export const handler: APIGatewayProxyWebsocketHandlerV2 = async (event) => {
   }
 
   const connectionId = event.requestContext.connectionId
-  // Recorded before the conversations are read, so that one created meanwhile is
-  // either in that read or joins this socket itself.
-  await rememberConnectionUser(connectionId, auth.userId)
-  // Counted after recording, so that connections arriving together each see the
-  // others and can't all slip in under the limit.
-  if ((await countConnectionsForUser(auth.userId)) > MAX_CONNECTIONS_PER_USER) {
-    // A refused $connect gets no $disconnect, so clean up here.
-    await forgetConnectionUser(connectionId, auth.userId)
-    console.warn('refused connection: too many open for the user', connectionId)
-    return { statusCode: 429, body: 'too many connections' }
+  // A refused or failed $connect gets no $disconnect, so both clean up here, or
+  // the row would go on counting towards the user's limit.
+  const forget = () => forgetConnectionUser(connectionId, auth.userId)
+  try {
+    // Recorded before the conversations are read, so that one created meanwhile is
+    // either in that read or joins this socket itself.
+    await rememberConnectionUser(connectionId, auth.userId)
+    // Counted after recording, so that connections arriving together each see the
+    // others and can't all slip in under the limit.
+    if ((await countConnectionsForUser(auth.userId)) > MAX_CONNECTIONS_PER_USER) {
+      await forget()
+      console.warn('refused connection: too many open for the user', connectionId)
+      return { statusCode: 429, body: 'too many connections' }
+    }
+    const conversationIds = await getConversationIdsForUser(auth.userId)
+    // A few at a time: all at once, a user in very many conversations would be
+    // throttled or run out of connections before the timeout.
+    await forEachLimited(conversationIds, JOIN_CONCURRENCY, (conversationId) =>
+      joinConversation(conversationId, connectionId)
+    )
+  } catch (err) {
+    await forget().catch((cleanup) => console.error('could not forget a failed connection', connectionId, cleanup))
+    throw err
   }
-  const conversationIds = await getConversationIdsForUser(auth.userId)
-  // A few at a time: all at once, a user in very many conversations would be
-  // throttled or run out of connections before the timeout.
-  await forEachLimited(conversationIds, JOIN_CONCURRENCY, (conversationId) =>
-    joinConversation(conversationId, connectionId)
-  )
 
   return { statusCode: 200, body: 'Connected' }
 }

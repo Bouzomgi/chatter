@@ -88,6 +88,18 @@ describe('onConnect handler', () => {
     expect(most).toBe(25)
   })
 
+  it('forgets the connection when a later step fails, so it stops counting', async () => {
+    ddbMock.on(PutCommand).resolves({})
+    ddbMock.on(QueryCommand).rejects(new Error('throttled'))
+
+    const token = issueWsTicket('user-1')
+    await expect(handler(fakeEvent({ token }), {} as never, () => undefined)).rejects.toThrow('throttled')
+
+    expect(ddbMock.commandCalls(DeleteCommand).map((c) => c.args[0].input.TableName)).toEqual(
+      expect.arrayContaining(['ConnectionUsersTableTest', 'UserConnectionsTableTest'])
+    )
+  })
+
   const openConnections = (count: number) =>
     ddbMock
       .on(QueryCommand, { TableName: 'UserConnectionsTableTest' })
